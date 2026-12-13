@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -38,7 +38,14 @@ typedef struct
     uint8_t firmware_patch;
     uint8_t active_slot;
     uint8_t presets_known;
+    uint8_t blocks_known;
+    uint8_t parameters_known;
     char preset_name[OPENRIG_PRESET_NAME_LENGTH];
+    OpenRigPreset preset[OPENRIG_PRESET_COUNT];
+    OpenRigBlock block[OPENRIG_BLOCK_COUNT];
+    uint8_t chain_order[OPENRIG_BLOCK_COUNT];
+    uint8_t parameters[OPENRIG_PARAMETER_COUNT];
+    uint8_t parameter_valid[OPENRIG_PARAMETER_COUNT];
     uint8_t tuner_on;
     uint8_t tuner_active;
     uint8_t tuner_note;
@@ -55,6 +62,13 @@ void openrig_usb_deinit(void);
 void openrig_usb_handle(class_driver_t* driver_obj);
 
 void openrig_usb_step_preset(int delta);
+void openrig_usb_select_preset(uint8_t slot);
+void openrig_usb_request_blocks(void);
+void openrig_usb_request_parameters(void);
+void openrig_usb_set_parameter(uint8_t parameter, uint8_t value);
+void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled);
+void openrig_usb_toggle_block_enabled(uint8_t block);
+void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value);
 void openrig_usb_set_tuner(uint8_t enabled);
 void openrig_usb_toggle_tuner(void);
 uint8_t openrig_usb_tuner_on(void);

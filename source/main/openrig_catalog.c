@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026 Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
  Catalog labels: Copyright (c) 2026 askit.fun (MIT)
 
 Licensed under the Apache License, Version 2.0 (the "License");

@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -103,6 +103,26 @@ static void connect(OpenRigSession* session)
     feed(session, OPENRIG_CMD_PRESETS, presets, offset);
     assert(strcmp(session->protocol.preset[3].name, "Lead") == 0);
     sent_count = 0;
+}
+
+static void feed_blocks(OpenRigSession* session)
+{
+    uint8_t blocks[2 + (OPENRIG_BLOCK_COUNT * 8)] = { 3, OPENRIG_BLOCK_COUNT };
+    size_t offset = 2;
+
+    for (uint8_t block = 0; block < OPENRIG_BLOCK_COUNT; block++)
+    {
+        blocks[offset++] = block;
+        blocks[offset++] = 1;
+        blocks[offset++] = 9;
+        blocks[offset++] = 0;
+        blocks[offset++] = 10;
+        blocks[offset++] = 20;
+        blocks[offset++] = 30;
+        blocks[offset++] = 40;
+    }
+    feed(session, OPENRIG_CMD_BLOCKS, blocks, sizeof(blocks));
+    assert(session->protocol.blocks_known);
 }
 
 static void test_wire_is_quiet_when_idle(void)
@@ -255,6 +275,81 @@ static void test_pedal_side_tuner_is_followed(void)
     assert(sent[0].payload[0] == 0);
 }
 
+static void test_view_requests_are_on_demand(void)
+{
+    OpenRigSession session;
+
+    connect(&session);
+    openrig_session_request_blocks(&session);
+    openrig_session_request_parameters(&session);
+    openrig_session_tick(&session, 1000, capture_send, NULL);
+    assert(sent_count == 2);
+    assert(sent[0].command == OPENRIG_CMD_BLOCKS_GET);
+    assert(sent[1].command == OPENRIG_CMD_PARAMS_GET);
+
+    sent_count = 0;
+    tick_range(&session, 1010, 60000, 10);
+    assert(sent_count == 0);
+}
+
+static void test_parameter_edits_coalesce_and_rate_limit(void)
+{
+    OpenRigSession session;
+
+    connect(&session);
+    openrig_session_set_parameter(&session, 14, 20);
+    openrig_session_set_parameter(&session, 14, 30);
+    openrig_session_tick(&session, 1000, capture_send, NULL);
+    assert(sent_count == 1);
+    assert(sent[0].command == OPENRIG_CMD_SET_PARAM);
+    assert(sent[0].payload[0] == 14 && sent[0].payload[1] == 30);
+
+    sent_count = 0;
+    openrig_session_set_parameter(&session, 14, 50);
+    openrig_session_tick(&session, 1005, capture_send, NULL);
+    assert(sent_count == 0);
+    openrig_session_tick(&session, 1010, capture_send, NULL);
+    assert(sent_count == 1);
+    assert(sent[0].payload[1] == 50);
+}
+
+static void test_block_edits_use_current_state_and_final_value(void)
+{
+    OpenRigSession session;
+
+    connect(&session);
+    feed_blocks(&session);
+    openrig_session_toggle_block_enabled(&session, 0);
+    openrig_session_toggle_block_enabled(&session, 0);
+    openrig_session_set_block_parameter(&session, 0, 1, 25);
+    openrig_session_set_block_parameter(&session, 0, 1, 55);
+    openrig_session_tick(&session, 1000, capture_send, NULL);
+    assert(sent_count == 1);
+    assert(sent[0].command == OPENRIG_CMD_BLOCK_SET_ENABLE);
+    assert(sent[0].payload[0] == 0 && sent[0].payload[1] == 1);
+    assert((session.protocol.block[0].flags & 1U) != 0);
+
+    openrig_session_tick(&session, 1010, capture_send, NULL);
+    assert(sent_count == 2);
+    assert(sent[1].command == OPENRIG_CMD_BLOCK_SET_PARAM);
+    assert(sent[1].payload[0] == 0 && sent[1].payload[1] == 1 &&
+           sent[1].payload[2] == 55);
+}
+
+static void test_preset_switch_cancels_pending_edits(void)
+{
+    OpenRigSession session;
+
+    connect(&session);
+    openrig_session_set_parameter(&session, 14, 95);
+    openrig_session_select_preset(&session, 1);
+    openrig_session_tick(&session, 1000, capture_send, NULL);
+    assert(sent_count == 1);
+    assert(sent[0].command == OPENRIG_CMD_SELECT_PRESET);
+    assert(sent[0].payload[0] == 1);
+    assert(!session.parameter_pending[14]);
+}
+
 int main(void)
 {
     test_hello_retries_only_until_reply();
@@ -264,6 +359,10 @@ int main(void)
     test_failed_send_is_retried();
     test_tuner_keepalive_only_while_open();
     test_pedal_side_tuner_is_followed();
+    test_view_requests_are_on_demand();
+    test_parameter_edits_coalesce_and_rate_limit();
+    test_block_edits_use_current_state_and_final_value();
+    test_preset_switch_cancels_pending_edits();
     printf("openrig session tests passed\n");
     return 0;
 }

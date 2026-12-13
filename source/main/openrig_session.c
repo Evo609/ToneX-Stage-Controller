@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -36,6 +36,95 @@ static uint8_t openrig_session_streams(const OpenRigSession* session)
     return session->tuner_on ? OPENRIG_STREAM_TUNER : 0;
 }
 
+static void openrig_session_clear_pending_edits(OpenRigSession* session)
+{
+    memset(session->parameter_pending, 0, sizeof(session->parameter_pending));
+    memset(session->block_enable_pending, 0, sizeof(session->block_enable_pending));
+    memset(session->block_parameter_pending, 0, sizeof(session->block_parameter_pending));
+}
+
+static uint8_t openrig_session_edit_ready(uint8_t valid, uint32_t last_tx_ms, uint32_t now_ms)
+{
+    return !valid || ((now_ms - last_tx_ms) >= OPENRIG_SESSION_EDIT_INTERVAL_MS);
+}
+
+static void openrig_session_send_pending_edit(OpenRigSession* session, uint32_t now_ms,
+                                               OpenRigSendFn send, void* context)
+{
+    uint8_t payload[3];
+
+    for (uint8_t attempt = 0; attempt < OPENRIG_SESSION_EDIT_COUNT; attempt++)
+    {
+        uint8_t slot = (uint8_t)((session->edit_cursor + attempt) % OPENRIG_SESSION_EDIT_COUNT);
+
+        if (slot < OPENRIG_SESSION_EDIT_PARAMETER_COUNT)
+        {
+            uint8_t parameter = (uint8_t)(OPENRIG_FIRST_PARAMETER_ID + slot);
+            if (!session->parameter_pending[parameter] ||
+                !openrig_session_edit_ready(session->parameter_last_tx_valid[parameter],
+                                            session->parameter_last_tx_ms[parameter], now_ms))
+                continue;
+
+            payload[0] = parameter;
+            payload[1] = session->protocol.parameters[parameter];
+            if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SET_PARAM,
+                                     payload, 2) != 0)
+                return;
+            session->parameter_pending[parameter] = 0;
+            session->parameter_last_tx_ms[parameter] = now_ms;
+            session->parameter_last_tx_valid[parameter] = 1;
+            session->edit_cursor = (uint8_t)((slot + 1) % OPENRIG_SESSION_EDIT_COUNT);
+            return;
+        }
+
+        slot = (uint8_t)(slot - OPENRIG_SESSION_EDIT_PARAMETER_COUNT);
+        if (slot < OPENRIG_BLOCK_COUNT)
+        {
+            uint8_t block = slot;
+            if (!session->block_enable_pending[block] ||
+                !openrig_session_edit_ready(session->block_enable_last_tx_valid[block],
+                                            session->block_enable_last_tx_ms[block], now_ms))
+                continue;
+
+            payload[0] = block;
+            payload[1] = session->block_enable_value[block];
+            if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_BLOCK_SET_ENABLE,
+                                     payload, 2) != 0)
+                return;
+            session->block_enable_pending[block] = 0;
+            session->block_enable_last_tx_ms[block] = now_ms;
+            session->block_enable_last_tx_valid[block] = 1;
+            session->edit_cursor = (uint8_t)((OPENRIG_SESSION_EDIT_PARAMETER_COUNT + block + 1) %
+                                             OPENRIG_SESSION_EDIT_COUNT);
+            return;
+        }
+
+        slot = (uint8_t)(slot - OPENRIG_BLOCK_COUNT);
+        {
+            uint8_t block = (uint8_t)(slot / OPENRIG_BLOCK_PARAMETER_COUNT);
+            uint8_t index = (uint8_t)(slot % OPENRIG_BLOCK_PARAMETER_COUNT);
+            if (!session->block_parameter_pending[block][index] ||
+                !openrig_session_edit_ready(session->block_parameter_last_tx_valid[block][index],
+                                            session->block_parameter_last_tx_ms[block][index], now_ms))
+                continue;
+
+            payload[0] = block;
+            payload[1] = index;
+            payload[2] = session->block_parameter_value[block][index];
+            if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_BLOCK_SET_PARAM,
+                                     payload, 3) != 0)
+                return;
+            session->block_parameter_pending[block][index] = 0;
+            session->block_parameter_last_tx_ms[block][index] = now_ms;
+            session->block_parameter_last_tx_valid[block][index] = 1;
+            session->edit_cursor = (uint8_t)((OPENRIG_SESSION_EDIT_PARAMETER_COUNT +
+                                              OPENRIG_BLOCK_COUNT + slot + 1) %
+                                             OPENRIG_SESSION_EDIT_COUNT);
+            return;
+        }
+    }
+}
+
 void openrig_session_init(OpenRigSession* session)
 {
     memset(session, 0, sizeof(*session));
@@ -70,6 +159,7 @@ void openrig_session_on_message(OpenRigSession* session, const uint8_t* message,
         case OPENRIG_CMD_PRESET:
             // The pedal changed preset itself; never override it with an older request.
             session->select_pending = 0;
+            openrig_session_clear_pending_edits(session);
             break;
 
         case OPENRIG_CMD_PARAM:
@@ -151,6 +241,17 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
             session->select_pending = 0;
     }
 
+    if (session->blocks_get_pending)
+    {
+        if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_BLOCKS_GET, NULL, 0) == 0)
+            session->blocks_get_pending = 0;
+    }
+    if (session->params_get_pending)
+    {
+        if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_PARAMS_GET, NULL, 0) == 0)
+            session->params_get_pending = 0;
+    }
+
     if (session->tuner_change_pending)
     {
         payload[0] = OPENRIG_TUNER_PARAMETER_ID;
@@ -169,6 +270,8 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
         if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SUBSCRIBE, payload, 1) == 0)
             session->subscribe_pending = 0;
     }
+
+    openrig_session_send_pending_edit(session, now_ms, send, context);
 }
 
 void openrig_session_step_preset(OpenRigSession* session, int delta)
@@ -198,12 +301,96 @@ void openrig_session_step_preset(OpenRigSession* session, int delta)
                 return;
 
             // Controller actions are not echoed, so reflect the selection locally.
+            openrig_session_clear_pending_edits(session);
+            session->protocol.blocks_known = 0;
+            session->protocol.parameters_known = 0;
             session->protocol.active_slot = current;
             session->select_slot = current;
             session->select_pending = 1;
             return;
         }
     }
+}
+
+void openrig_session_select_preset(OpenRigSession* session, uint8_t slot)
+{
+    if (!openrig_session_ready(session) || (slot >= OPENRIG_PRESET_COUNT))
+        return;
+    if (session->protocol.preset_count > 0 &&
+        ((session->protocol.preset[slot].flags & 1U) == 0))
+        return;
+    if ((slot == session->protocol.active_slot) && !session->select_pending)
+        return;
+
+    openrig_session_clear_pending_edits(session);
+    session->protocol.blocks_known = 0;
+    session->protocol.parameters_known = 0;
+    session->protocol.active_slot = slot;
+    session->select_slot = slot;
+    session->select_pending = 1;
+}
+
+void openrig_session_request_blocks(OpenRigSession* session)
+{
+    if (openrig_session_ready(session) && (session->protocol.features & OPENRIG_FEATURE_BLOCKS))
+        session->blocks_get_pending = 1;
+}
+
+void openrig_session_request_parameters(OpenRigSession* session)
+{
+    if (openrig_session_ready(session))
+        session->params_get_pending = 1;
+}
+
+void openrig_session_set_parameter(OpenRigSession* session, uint8_t parameter, uint8_t value)
+{
+    if (!openrig_session_ready(session) || (parameter < OPENRIG_FIRST_PARAMETER_ID) ||
+        (parameter > OPENRIG_LAST_PARAMETER_ID) || (value > 127))
+        return;
+
+    session->protocol.parameters[parameter] = value;
+    session->protocol.parameter_valid[parameter] = 1;
+    session->parameter_pending[parameter] = 1;
+}
+
+void openrig_session_set_block_enabled(OpenRigSession* session, uint8_t block, uint8_t enabled)
+{
+    if (!openrig_session_ready(session) || (block >= OPENRIG_BLOCK_COUNT) ||
+        !session->protocol.blocks_known)
+        return;
+
+    enabled = enabled ? 1 : 0;
+    if (enabled)
+        session->protocol.block[block].flags |= 1U;
+    else
+        session->protocol.block[block].flags &= (uint8_t)~1U;
+    session->block_enable_value[block] = enabled;
+    session->block_enable_pending[block] = 1;
+}
+
+void openrig_session_toggle_block_enabled(OpenRigSession* session, uint8_t block)
+{
+    uint8_t enabled;
+
+    if (!openrig_session_ready(session) || (block >= OPENRIG_BLOCK_COUNT) ||
+        !session->protocol.blocks_known)
+        return;
+
+    enabled = ((session->protocol.block[block].flags & 1U) == 0);
+    openrig_session_set_block_enabled(session, block, enabled);
+}
+
+void openrig_session_set_block_parameter(OpenRigSession* session, uint8_t block, uint8_t index,
+                                          uint8_t value)
+{
+    if (!openrig_session_ready(session) || (block >= OPENRIG_BLOCK_COUNT) ||
+        (index >= OPENRIG_BLOCK_PARAMETER_COUNT) || (value > 127) ||
+        !session->protocol.blocks_known)
+        return;
+
+    session->protocol.block[block].parameter[index] = value;
+    session->block_parameter_value[block][index] = value;
+    session->block_parameter_pending[block][index] = 1;
 }
 
 void openrig_session_set_tuner(OpenRigSession* session, uint8_t enabled)

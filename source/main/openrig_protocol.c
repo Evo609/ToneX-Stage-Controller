@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -34,6 +34,8 @@ void openrig_protocol_state_init(OpenRigProtocolState* state)
     if (state != NULL)
     {
         memset(state, 0, sizeof(*state));
+        for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
+            state->chain_order[index] = index;
     }
 }
 
@@ -157,6 +159,8 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
             if (payload[0] >= OPENRIG_PRESET_COUNT)
                 goto invalid;
             state->active_slot = payload[0];
+            state->blocks_known = 0;
+            state->parameters_known = 0;
         } break;
 
         case OPENRIG_CMD_PRESETS:
@@ -197,6 +201,7 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
                 offset += name_length;
             }
             state->preset_count = count;
+            state->presets_known = 1;
         } break;
 
         case OPENRIG_CMD_PARAM:
@@ -218,18 +223,25 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
                 goto truncated;
             first = payload[0];
             count = payload[1];
-            if ((first >= OPENRIG_PARAMETER_COUNT) || ((first + count) > OPENRIG_PARAMETER_COUNT))
+            if ((first > 127) || (count == 0) || (count > 127) || ((first + count) > 128))
                 goto invalid;
-            if ((count + 2) > payload_length)
+            if (((size_t)count + 2U) > payload_length)
                 goto truncated;
 
             for (uint8_t index = 0; index < count; index++)
             {
                 if (payload[index + 2] > 127)
                     goto invalid;
+            }
+
+            // New firmware appends parameters to the snapshot. Keep the supported range.
+            for (uint8_t index = 0; index < count && (first + index) < OPENRIG_PARAMETER_COUNT; index++)
+            {
                 state->parameters[first + index] = payload[index + 2];
                 state->parameter_valid[first + index] = 1;
             }
+            if (first < OPENRIG_PARAMETER_COUNT)
+                state->parameters_known = 1;
         } break;
 
         case OPENRIG_CMD_BLOCK:
@@ -237,6 +249,7 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
         {
             size_t offset = 0;
             uint8_t count = 1;
+            uint8_t order[OPENRIG_BLOCK_COUNT] = { 0 };
 
             if (command == OPENRIG_CMD_BLOCKS)
             {
@@ -268,7 +281,20 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
                 state->block[block_id].category = record[2];
                 state->block[block_id].model = record[3];
                 memcpy(state->block[block_id].parameter, &record[4], 4);
+                if (command == OPENRIG_CMD_BLOCKS)
+                    order[index] = block_id;
                 offset += 8;
+            }
+            if (command == OPENRIG_CMD_BLOCKS)
+            {
+                // BLOCKS lists records in signal-chain order; keep it only when it is a full,
+                // duplicate-free permutation of the block ids.
+                uint16_t seen = 0;
+                for (uint8_t index = 0; index < count; index++)
+                    seen |= (uint16_t)(1U << order[index]);
+                if ((count == OPENRIG_BLOCK_COUNT) && (seen == ((1U << OPENRIG_BLOCK_COUNT) - 1U)))
+                    memcpy(state->chain_order, order, sizeof(state->chain_order));
+                state->blocks_known = 1;
             }
         } break;
 

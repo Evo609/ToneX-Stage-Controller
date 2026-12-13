@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -29,7 +29,11 @@ extern "C" {
 #define OPENRIG_SESSION_HELLO_TIMEOUT_MS     500
 #define OPENRIG_SESSION_HELLO_RETRY_MS       1000
 #define OPENRIG_SESSION_KEEPALIVE_MS         1500
+#define OPENRIG_SESSION_EDIT_INTERVAL_MS     10
 #define OPENRIG_TUNER_PARAMETER_ID           30
+#define OPENRIG_SESSION_EDIT_PARAMETER_COUNT (OPENRIG_LAST_PARAMETER_ID - OPENRIG_FIRST_PARAMETER_ID + 1)
+#define OPENRIG_SESSION_EDIT_COUNT           (OPENRIG_SESSION_EDIT_PARAMETER_COUNT + OPENRIG_BLOCK_COUNT + \
+                                               (OPENRIG_BLOCK_COUNT * OPENRIG_BLOCK_PARAMETER_COUNT))
 
 enum OpenRigHelloStatus
 {
@@ -47,7 +51,9 @@ typedef int (*OpenRigSendFn)(uint8_t command, const uint8_t* payload, size_t len
  Minimal controller-role session. The only traffic it generates is:
    - HELLO (streams 0) until HELLO_REPLY arrives
    - one PRESETS_GET after a compatible HELLO_REPLY (preset names)
-   - SELECT_PRESET when a step is requested
+   - BLOCKS_GET / PARAMS_GET only when the corresponding UI view is opened
+   - SELECT_PRESET when a preset change is requested
+   - controller edits, coalesced and rate-limited per value
    - SET_PARAM 30 + SUBSCRIBE when the tuner is toggled
    - SUBSCRIBE keep-alive, only while the tuner is open
  The only received messages that cause a send are pedal-side tuner on/off
@@ -60,6 +66,8 @@ typedef struct
     uint32_t hello_sent_ms;
     uint8_t hello_sent;
     uint8_t presets_requested;
+    uint8_t blocks_get_pending;
+    uint8_t params_get_pending;
 
     uint8_t select_pending;
     uint8_t select_slot;
@@ -68,6 +76,19 @@ typedef struct
     uint8_t tuner_change_pending;
     uint8_t subscribe_pending;
     uint32_t last_tx_ms;
+
+    uint8_t parameter_pending[OPENRIG_PARAMETER_COUNT];
+    uint32_t parameter_last_tx_ms[OPENRIG_PARAMETER_COUNT];
+    uint8_t parameter_last_tx_valid[OPENRIG_PARAMETER_COUNT];
+    uint8_t block_enable_pending[OPENRIG_BLOCK_COUNT];
+    uint8_t block_enable_value[OPENRIG_BLOCK_COUNT];
+    uint32_t block_enable_last_tx_ms[OPENRIG_BLOCK_COUNT];
+    uint8_t block_enable_last_tx_valid[OPENRIG_BLOCK_COUNT];
+    uint8_t block_parameter_pending[OPENRIG_BLOCK_COUNT][OPENRIG_BLOCK_PARAMETER_COUNT];
+    uint8_t block_parameter_value[OPENRIG_BLOCK_COUNT][OPENRIG_BLOCK_PARAMETER_COUNT];
+    uint32_t block_parameter_last_tx_ms[OPENRIG_BLOCK_COUNT][OPENRIG_BLOCK_PARAMETER_COUNT];
+    uint8_t block_parameter_last_tx_valid[OPENRIG_BLOCK_COUNT][OPENRIG_BLOCK_PARAMETER_COUNT];
+    uint8_t edit_cursor;
 
     uint32_t sent_count;
     uint32_t received_count;
@@ -79,6 +100,14 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
 
 uint8_t openrig_session_ready(const OpenRigSession* session);
 void openrig_session_step_preset(OpenRigSession* session, int delta);
+void openrig_session_select_preset(OpenRigSession* session, uint8_t slot);
+void openrig_session_request_blocks(OpenRigSession* session);
+void openrig_session_request_parameters(OpenRigSession* session);
+void openrig_session_set_parameter(OpenRigSession* session, uint8_t parameter, uint8_t value);
+void openrig_session_set_block_enabled(OpenRigSession* session, uint8_t block, uint8_t enabled);
+void openrig_session_toggle_block_enabled(OpenRigSession* session, uint8_t block);
+void openrig_session_set_block_parameter(OpenRigSession* session, uint8_t block, uint8_t index,
+                                          uint8_t value);
 void openrig_session_set_tuner(OpenRigSession* session, uint8_t enabled);
 
 #ifdef __cplusplus

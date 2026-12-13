@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -175,6 +175,69 @@ void openrig_usb_step_preset(int delta)
     xSemaphoreGive(state_mutex);
 }
 
+void openrig_usb_select_preset(uint8_t slot)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_select_preset(&session, slot);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_request_blocks(void)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_request_blocks(&session);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_request_parameters(void)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_request_parameters(&session);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_set_parameter(uint8_t parameter, uint8_t value)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_set_parameter(&session, parameter, value);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_set_block_enabled(&session, block, enabled);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_toggle_block_enabled(uint8_t block)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_toggle_block_enabled(&session, block);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_set_block_parameter(&session, block, index, value);
+    xSemaphoreGive(state_mutex);
+}
+
 void openrig_usb_set_tuner(uint8_t enabled)
 {
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
@@ -219,7 +282,14 @@ uint8_t openrig_usb_get_status(OpenRigStatus* status)
     status->firmware_minor = protocol->firmware_minor;
     status->firmware_patch = protocol->firmware_patch;
     status->active_slot = protocol->active_slot;
-    status->presets_known = protocol->preset_count > 0;
+    status->presets_known = protocol->presets_known;
+    status->blocks_known = protocol->blocks_known;
+    status->parameters_known = protocol->parameters_known;
+    memcpy(status->preset, protocol->preset, sizeof(status->preset));
+    memcpy(status->block, protocol->block, sizeof(status->block));
+    memcpy(status->chain_order, protocol->chain_order, sizeof(status->chain_order));
+    memcpy(status->parameters, protocol->parameters, sizeof(status->parameters));
+    memcpy(status->parameter_valid, protocol->parameter_valid, sizeof(status->parameter_valid));
     if (protocol->active_slot < OPENRIG_PRESET_COUNT)
         memcpy(status->preset_name, protocol->preset[protocol->active_slot].name, sizeof(status->preset_name));
     status->tuner_on = session.tuner_on;

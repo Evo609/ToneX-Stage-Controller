@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -79,6 +79,7 @@ static void test_state_messages(void)
         1, 4, 'T', 'e', 's', 't',
         1, 3, 'N', 'e', 'w'
     };
+    const uint8_t preset_change[] = { 2 };
     const uint8_t blocks[] =
     {
         1, 14,
@@ -105,6 +106,12 @@ static void test_state_messages(void)
     assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
     assert(state.parameters[14] == 10);
     assert(state.parameters[18] == 50);
+    assert(state.parameters_known);
+
+    length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_PRESET,
+                                          preset_change, sizeof(preset_change));
+    assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
+    assert(!state.parameters_known && !state.blocks_known);
 
     length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_PRESETS,
                                           preset, sizeof(preset));
@@ -112,12 +119,14 @@ static void test_state_messages(void)
     assert(strcmp(state.preset[0].name, "Test") == 0);
     assert(strcmp(state.preset[1].name, "New") == 0);
     assert(state.active_slot == 1);
+    assert(state.presets_known);
 
     length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_BLOCKS,
                                           blocks, sizeof(blocks));
     assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
     assert(state.block[13].category == 33);
     assert(state.block[13].parameter[3] == 56);
+    assert(state.blocks_known);
 
     length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_TUNER,
                                           tuner, sizeof(tuner));
@@ -130,6 +139,65 @@ static void test_state_messages(void)
     message[length - 1] = 0x01;
     message[length] = 0xF7;
     assert(openrig_protocol_parse(&state, message, length + 1) == OPENRIG_PARSE_OK);
+}
+
+static void test_extended_parameter_snapshot(void)
+{
+    OpenRigProtocolState state;
+    uint8_t payload[2 + 32] = { 14, 32, 45, 50, 55, 60, 65, 127 };
+    uint8_t message[OPENRIG_MAX_SYSEX_LENGTH];
+    size_t length;
+
+    /* v1.3.60 Output Limiter (42 / 43), then two ids beyond this controller's range. */
+    payload[2 + 28] = 127;
+    payload[2 + 29] = 117;
+    payload[2 + 30] = 99;
+    openrig_protocol_state_init(&state);
+    length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_PARAMS,
+                                         payload, sizeof(payload) - 1);
+    assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_TRUNCATED);
+    assert(!state.parameters_known && !state.parameter_valid[14]);
+
+    length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_PARAMS,
+                                         payload, sizeof(payload));
+    assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
+    assert(state.parameters_known);
+    for (uint8_t index = 0; index < 6; index++)
+    {
+        assert(state.parameter_valid[14 + index]);
+        assert(state.parameters[14 + index] == payload[2 + index]);
+    }
+    assert(state.parameter_valid[42] && state.parameters[42] == 127);
+    assert(state.parameter_valid[43] && state.parameters[43] == 117);
+}
+
+static void test_chain_order(void)
+{
+    OpenRigProtocolState state;
+    uint8_t payload[2 + (OPENRIG_BLOCK_COUNT * 8)] = { 0, OPENRIG_BLOCK_COUNT };
+    uint8_t message[OPENRIG_MAX_SYSEX_LENGTH];
+    size_t length;
+
+    openrig_protocol_state_init(&state);
+    assert(state.chain_order[0] == 0 && state.chain_order[13] == 13);
+
+    for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
+    {
+        uint8_t* record = &payload[2 + (index * 8)];
+        record[0] = (uint8_t)(OPENRIG_BLOCK_COUNT - 1 - index);
+        record[2] = 1;
+    }
+    length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_BLOCKS,
+                                          payload, sizeof(payload));
+    assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
+    assert(state.chain_order[0] == 13 && state.chain_order[13] == 0);
+
+    /* A duplicated id is not a valid chain; the previous order is kept. */
+    payload[2] = 0;
+    length = openrig_protocol_build_sysex(message, sizeof(message), OPENRIG_CMD_BLOCKS,
+                                          payload, sizeof(payload));
+    assert(openrig_protocol_parse(&state, message, length) == OPENRIG_PARSE_OK);
+    assert(state.chain_order[0] == 13 && state.chain_order[13] == 0);
 }
 
 static void test_invalid_and_non_openrig_messages(void)
@@ -162,6 +230,8 @@ int main(void)
 {
     test_frame_and_reassembly();
     test_state_messages();
+    test_extended_parameter_snapshot();
+    test_chain_order();
     test_invalid_and_non_openrig_messages();
     test_catalog_labels();
     puts("openrig_protocol_test: ok");

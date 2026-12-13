@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2026  Greg Smith
+ Copyright (C) 2026  buzzyc (fork of TonexOneController by Greg Smith)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -38,7 +38,7 @@ extern "C" {
 #define OPENRIG_BLOCK_COUNT                 14
 #define OPENRIG_BLOCK_PARAMETER_COUNT       4
 #define OPENRIG_FIRST_PARAMETER_ID          14
-#define OPENRIG_LAST_PARAMETER_ID           41
+#define OPENRIG_LAST_PARAMETER_ID           43
 #define OPENRIG_PARAMETER_COUNT             (OPENRIG_LAST_PARAMETER_ID + 1)
 #define OPENRIG_MAX_SYSEX_LENGTH            512
 
@@ -125,9 +125,13 @@ typedef struct
 
     OpenRigPreset preset[OPENRIG_PRESET_COUNT];
     uint8_t preset_count;
+    uint8_t presets_known;
     OpenRigBlock block[OPENRIG_BLOCK_COUNT];
+    uint8_t chain_order[OPENRIG_BLOCK_COUNT];
+    uint8_t blocks_known;
     uint8_t parameters[OPENRIG_PARAMETER_COUNT];
     uint8_t parameter_valid[OPENRIG_PARAMETER_COUNT];
+    uint8_t parameters_known;
 
     uint8_t tuner_active;
     uint8_t tuner_note;
