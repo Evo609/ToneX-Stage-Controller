@@ -122,15 +122,9 @@ float midi_helper_boolean_midi_to_float(uint8_t midi_value)
 esp_err_t midi_helper_adjust_param_via_midi(uint8_t change_num, uint8_t midi_value)
 {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+    // Proof of concept: external MIDI does not control the OpenRig pedal.
     if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
-    {
-        if ((change_num >= OPENRIG_FIRST_PARAMETER_ID) && (change_num <= OPENRIG_LAST_PARAMETER_ID))
-        {
-            openrig_usb_set_parameter(change_num, midi_value);
-            return ESP_OK;
-        }
         return ESP_ERR_NOT_SUPPORTED;
-    }
 #endif
 
     switch (usb_get_connected_modeller_type())
@@ -162,8 +156,7 @@ uint16_t midi_helper_get_param_for_change_num(uint8_t change_num, uint8_t midi_v
 {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
     if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
-        return ((change_num >= OPENRIG_FIRST_PARAMETER_ID) &&
-                (change_num <= OPENRIG_LAST_PARAMETER_ID)) ? change_num : TONEX_UNKNOWN;
+        return TONEX_UNKNOWN;
 #endif
 
     switch (usb_get_connected_modeller_type())

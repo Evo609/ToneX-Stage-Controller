@@ -23,66 +23,42 @@ limitations under the License.
 #include "freertos/queue.h"
 #include "usb_comms.h"
 #include "openrig_protocol.h"
+#include "openrig_session.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define OPENRIG_DIAGNOSTIC_SYSEX_TEXT  192
-
-enum OpenRigHelloStatus
-{
-    OPENRIG_HELLO_NOT_STARTED,
-    OPENRIG_HELLO_WAITING,
-    OPENRIG_HELLO_OK,
-    OPENRIG_HELLO_TIMEOUT,
-    OPENRIG_HELLO_INCOMPATIBLE
-};
-
-enum OpenRigSelectSource
-{
-    OPENRIG_SELECT_SOURCE_NONE,
-    OPENRIG_SELECT_SOURCE_TOUCH,
-    OPENRIG_SELECT_SOURCE_FOOTSWITCH,
-    OPENRIG_SELECT_SOURCE_MIDI_CONTROL
-};
-
 typedef struct
 {
-    OpenRigProtocolState protocol;
-    char last_sent_sysex[OPENRIG_DIAGNOSTIC_SYSEX_TEXT];
-    char last_received_sysex[OPENRIG_DIAGNOSTIC_SYSEX_TEXT];
-    uint32_t sent_count;
-    uint32_t received_count;
-    uint32_t parse_error_count;
-    uint32_t reassembly_overflow_count;
-    uint32_t transport_error_count;
-    uint32_t subscribe_count;
-    uint32_t select_count;
-    uint8_t last_select_source;
-    uint8_t last_select_slot;
-    uint32_t free_heap;
-    uint32_t free_psram;
-    int reset_reason;
     uint8_t connected;
     uint8_t hello_status;
-} OpenRigSnapshot;
+    uint8_t firmware_major;
+    uint8_t firmware_minor;
+    uint8_t firmware_patch;
+    uint8_t active_slot;
+    uint8_t presets_known;
+    char preset_name[OPENRIG_PRESET_NAME_LENGTH];
+    uint8_t tuner_on;
+    uint8_t tuner_active;
+    uint8_t tuner_note;
+    int8_t tuner_cents;
+    uint8_t tuner_locked;
+    uint32_t sent_count;
+    uint32_t received_count;
+    uint32_t transport_error_count;
+} OpenRigStatus;
 
 void openrig_usb_init(class_driver_t* driver_obj, uint16_t vendor_id, uint16_t product_id,
                       uint16_t interface_index, QueueHandle_t comms_queue);
 void openrig_usb_deinit(void);
 void openrig_usb_handle(class_driver_t* driver_obj);
 
-void openrig_usb_select_preset(uint8_t slot);
-void openrig_usb_select_relative(int delta);
-void openrig_usb_footswitch_select_relative(int delta);
-void openrig_usb_set_parameter(uint8_t parameter, uint8_t value);
+void openrig_usb_step_preset(int delta);
 void openrig_usb_set_tuner(uint8_t enabled);
 void openrig_usb_toggle_tuner(void);
-void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled);
-void openrig_usb_set_block_parameter(uint8_t block, uint8_t parameter, uint8_t value);
-void openrig_usb_get_snapshot(OpenRigSnapshot* snapshot);
-uint8_t openrig_usb_ready(void);
+uint8_t openrig_usb_tuner_on(void);
+uint8_t openrig_usb_get_status(OpenRigStatus* status);
 
 #ifdef __cplusplus
 } /*extern "C"*/
