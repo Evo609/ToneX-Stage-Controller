@@ -86,9 +86,8 @@ uses a 0–127 range. Changes are saved by the pedal's own autosave.
 
 ## Install
 
-Download `TonexController.bin` from the
-[latest release](../../releases/latest), then check it against the release's
-`SHA256SUMS.txt`.
+Download `TonexController.bin` from [Releases](../../releases), then check it
+against the release's `SHA256SUMS.txt`.
 
 1. Connect the board's USB-C port to your computer. esptool normally resets it into
    download mode automatically. If it doesn't, hold **BOOT**, tap **RESET**, then
