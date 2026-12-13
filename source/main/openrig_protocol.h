@@ -1,0 +1,169 @@
+/*
+ Copyright (C) 2026  Greg Smith
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+#ifndef _OPENRIG_PROTOCOL_H
+#define _OPENRIG_PROTOCOL_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define OPENRIG_MANUFACTURER_NONCOMMERCIAL   0x7D
+#define OPENRIG_MANUFACTURER_ID_1           0x4E
+#define OPENRIG_MANUFACTURER_ID_2           0x32
+
+#define OPENRIG_PROTOCOL_MAJOR               1
+#define OPENRIG_PROTOCOL_MINOR               0
+#define OPENRIG_CONTROLLER_ROLE             0
+
+#define OPENRIG_PRESET_COUNT                 16
+#define OPENRIG_PRESET_NAME_LENGTH           20
+#define OPENRIG_BLOCK_COUNT                 14
+#define OPENRIG_BLOCK_PARAMETER_COUNT       4
+#define OPENRIG_FIRST_PARAMETER_ID          14
+#define OPENRIG_LAST_PARAMETER_ID           41
+#define OPENRIG_PARAMETER_COUNT             (OPENRIG_LAST_PARAMETER_ID + 1)
+#define OPENRIG_MAX_SYSEX_LENGTH            512
+
+enum OpenRigHostCommand
+{
+    OPENRIG_CMD_SET_PARAM = 0x26,
+    OPENRIG_CMD_SELECT_PRESET = 0x27,
+    OPENRIG_CMD_HELLO = 0x28,
+    OPENRIG_CMD_SUBSCRIBE = 0x29,
+    OPENRIG_CMD_PRESETS_GET = 0x2A,
+    OPENRIG_CMD_BLOCKS_GET = 0x2C,
+    OPENRIG_CMD_PARAMS_GET = 0x2D,
+    OPENRIG_CMD_BLOCK_SET_PARAM = 0x30,
+    OPENRIG_CMD_BLOCK_SET_ENABLE = 0x31,
+};
+
+enum OpenRigPedalCommand
+{
+    OPENRIG_CMD_TUNER = 0x49,
+    OPENRIG_CMD_PARAM = 0x5D,
+    OPENRIG_CMD_PRESET = 0x5E,
+    OPENRIG_CMD_ERROR = 0x5F,
+    OPENRIG_CMD_HELLO_REPLY = 0x65,
+    OPENRIG_CMD_PRESETS = 0x66,
+    OPENRIG_CMD_BLOCKS = 0x70,
+    OPENRIG_CMD_BLOCK = 0x71,
+    OPENRIG_CMD_PARAMS = 0x77,
+};
+
+enum OpenRigFeature
+{
+    OPENRIG_FEATURE_LOOPER = 1U << 0,
+    OPENRIG_FEATURE_TUNER = 1U << 1,
+    OPENRIG_FEATURE_METERS = 1U << 2,
+    OPENRIG_FEATURE_PRESET_NAMES = 1U << 3,
+    OPENRIG_FEATURE_BLOCKS = 1U << 4,
+};
+
+enum OpenRigStream
+{
+    OPENRIG_STREAM_TUNER = 1U << 0,
+    OPENRIG_STREAM_METERS = 1U << 1,
+    OPENRIG_STREAM_LOOPER = 1U << 2,
+};
+
+enum OpenRigParseResult
+{
+    OPENRIG_PARSE_OK,
+    OPENRIG_PARSE_IGNORED,
+    OPENRIG_PARSE_TRUNCATED,
+    OPENRIG_PARSE_INVALID,
+};
+
+typedef struct
+{
+    uint8_t flags;
+    char name[OPENRIG_PRESET_NAME_LENGTH];
+} OpenRigPreset;
+
+typedef struct
+{
+    uint8_t id;
+    uint8_t flags;
+    uint8_t category;
+    uint8_t model;
+    uint8_t parameter[OPENRIG_BLOCK_PARAMETER_COUNT];
+} OpenRigBlock;
+
+typedef struct
+{
+    uint8_t hello_received;
+    uint8_t compatible;
+    uint8_t protocol_major;
+    uint8_t protocol_minor;
+    uint8_t role;
+    uint8_t firmware_major;
+    uint8_t firmware_minor;
+    uint8_t firmware_patch;
+    uint8_t slots;
+    uint8_t active_slot;
+    uint8_t block_count;
+    uint16_t features;
+    uint8_t installed;
+
+    OpenRigPreset preset[OPENRIG_PRESET_COUNT];
+    uint8_t preset_count;
+    OpenRigBlock block[OPENRIG_BLOCK_COUNT];
+    uint8_t parameters[OPENRIG_PARAMETER_COUNT];
+    uint8_t parameter_valid[OPENRIG_PARAMETER_COUNT];
+
+    uint8_t tuner_active;
+    uint8_t tuner_note;
+    int8_t tuner_cents;
+    uint8_t tuner_locked;
+
+    uint8_t error_command;
+    uint8_t error_code;
+    uint32_t parse_error_count;
+    uint32_t sysex_count;
+} OpenRigProtocolState;
+
+typedef struct
+{
+    uint8_t buffer[OPENRIG_MAX_SYSEX_LENGTH];
+    size_t length;
+    uint8_t receiving;
+    uint32_t overflow_count;
+} OpenRigSysexReassembler;
+
+typedef void (*OpenRigSysexCallback)(const uint8_t* message, size_t length, void* context);
+
+void openrig_protocol_state_init(OpenRigProtocolState* state);
+void openrig_reassembler_init(OpenRigSysexReassembler* reassembler);
+uint32_t openrig_reassembler_feed(OpenRigSysexReassembler* reassembler, const uint8_t* usb_data,
+                                   size_t usb_length, OpenRigSysexCallback callback, void* context);
+enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, const uint8_t* message,
+                                               size_t length);
+
+size_t openrig_protocol_build_sysex(uint8_t* output, size_t output_size, uint8_t command,
+                                    const uint8_t* payload, size_t payload_length);
+size_t openrig_protocol_encode_usb_midi(uint8_t* output, size_t output_size,
+                                        const uint8_t* sysex, size_t sysex_length);
+
+#ifdef __cplusplus
+} /*extern "C"*/
+#endif
+
+#endif

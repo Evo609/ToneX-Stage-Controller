@@ -19,6 +19,8 @@ limitations under the License.
 #ifndef _USB_COMMS_H
 #define _USB_COMMS_H
 
+#include "usb/usb_host.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,6 +34,9 @@ extern "C" {
 #define VALETON_USB_VENDOR              0x84EF
 #define VALETON_GP5_PRODUCT_ID          0x0184
 
+#define OPENRIG_USB_VENDOR              0x1209
+#define OPENRIG_TONEX_ONE_PRODUCT_ID    0xA201
+
 
 // Amp Modeller types
 enum AmpModellers
@@ -42,6 +47,7 @@ enum AmpModellers
     AMP_MODELLER_VALETON_GP5,
     AMP_MODELLER_TONEX_ONE_PLUS,
     AMP_MODELLER_TONEX_PLUG,
+    AMP_MODELLER_OPENRIG_TONEX_ONE,
 };
 
 enum USB_Commands

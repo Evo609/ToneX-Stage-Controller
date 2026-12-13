@@ -45,6 +45,7 @@ limitations under the License.
 #include "ws_io_extension.h"
 #include "midi_helper.h"
 #include "tonex_params.h"
+#include "openrig_usb.h"
 
 #define FOOTSWITCH_TASK_STACK_SIZE          (3 * 1024)
 #define FOOTSWITCH_SAMPLE_COUNT             5       // 20 msec per sample
@@ -105,6 +106,20 @@ typedef struct
 
 static tFootswitchControl FootswitchControl;
 static SemaphoreHandle_t I2CMutexHandle;
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#define OPENRIG_LONG_PRESS_SAMPLES    40
+
+enum OpenRigFootswitchState
+{
+    OPENRIG_FOOTSWITCH_IDLE,
+    OPENRIG_FOOTSWITCH_LEFT,
+    OPENRIG_FOOTSWITCH_RIGHT
+};
+
+static uint8_t openrig_footswitch_state;
+static uint16_t openrig_footswitch_pressed_samples;
+static uint8_t openrig_footswitch_long_action;
+#endif
 
 static const __attribute__((unused)) tFootswitchLayoutEntry FootswitchLayouts[FOOTSWITCH_LAYOUT_LAST] = 
 {
@@ -426,6 +441,7 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
                     handler->sample_counter = 0;
                     handler->state = FOOTSWITCH_WAIT_RELEASE_1;
                 }
+
             }
 
             if (handler->state == FOOTSWITCH_IDLE)
@@ -492,6 +508,77 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
         } break;
     }
 }
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+static void footswitch_handle_openrig(tFootswitchHandler* handler)
+{
+    uint16_t values = 0;
+    uint8_t left = 0;
+    uint8_t right = 0;
+
+    if (handler->footswitch_multiple_reader(&values) != ESP_OK)
+        return;
+
+    if (FOOTSWITCH_1 >= 0)
+        left = ((values & (1U << FOOTSWITCH_1)) == 0);
+    if (FOOTSWITCH_2 >= 0)
+        right = ((values & (1U << FOOTSWITCH_2)) == 0);
+
+    switch (openrig_footswitch_state)
+    {
+        case OPENRIG_FOOTSWITCH_IDLE:
+        {
+            if (left && !right)
+            {
+                openrig_footswitch_state = OPENRIG_FOOTSWITCH_LEFT;
+                openrig_footswitch_pressed_samples = 0;
+                openrig_footswitch_long_action = 0;
+            }
+            else if (right && !left)
+            {
+                openrig_footswitch_state = OPENRIG_FOOTSWITCH_RIGHT;
+                openrig_footswitch_pressed_samples = 0;
+                openrig_footswitch_long_action = 0;
+            }
+        } break;
+
+        case OPENRIG_FOOTSWITCH_LEFT:
+        {
+            if (left)
+            {
+                openrig_footswitch_pressed_samples++;
+            }
+            else
+            {
+                if (openrig_footswitch_pressed_samples > 0)
+                    openrig_usb_footswitch_select_relative(-1);
+                openrig_footswitch_state = OPENRIG_FOOTSWITCH_IDLE;
+            }
+        } break;
+
+        case OPENRIG_FOOTSWITCH_RIGHT:
+        {
+            if (right)
+            {
+                openrig_footswitch_pressed_samples++;
+                if (!openrig_footswitch_long_action &&
+                    (openrig_footswitch_pressed_samples >= OPENRIG_LONG_PRESS_SAMPLES))
+                {
+                    openrig_usb_toggle_tuner();
+                    openrig_footswitch_long_action = 1;
+                }
+            }
+            else
+            {
+                if (!openrig_footswitch_long_action &&
+                    (openrig_footswitch_pressed_samples > 0))
+                    openrig_usb_footswitch_select_relative(1);
+                openrig_footswitch_state = OPENRIG_FOOTSWITCH_IDLE;
+            }
+        } break;
+    }
+}
+#endif
 
 /****************************************************************************
 * NAME:        
@@ -903,6 +990,11 @@ void footswitch_task(void *arg)
         {
             case FOOTSWITCH_LAYOUT_1X2:
             {
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                    footswitch_handle_openrig(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_PRESETS]);
+                else
+#endif
                 // run dual mode next/previous
                 footswitch_handle_dual_mode(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_PRESETS]);
             } break;
@@ -935,7 +1027,14 @@ void footswitch_task(void *arg)
         }
 
         // handle effects switching
-        footswitch_handle_effects(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_EFFECTS], FootswitchControl.OnboardFootswitchEffectHandler, MAX_INTERNAL_EFFECT_FOOTSWITCHES);
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+        if (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE)
+#endif
+        {
+            footswitch_handle_effects(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_EFFECTS],
+                                      FootswitchControl.OnboardFootswitchEffectHandler,
+                                      MAX_INTERNAL_EFFECT_FOOTSWITCHES);
+        }
 #endif 
 
         // did we find an IO expander on boot?
@@ -987,7 +1086,11 @@ void footswitch_task(void *arg)
 
 #if !CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_43DEVONLY  
         // Binary footswitch modes always hold button states, so can't check for reset
-        if ((FootswitchControl.onboard_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY) && 
+        if (
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+            (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE) &&
+#endif
+            (FootswitchControl.onboard_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY) &&
             (FootswitchControl.external_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY))
         {
             // check for button held for data reset

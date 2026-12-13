@@ -49,6 +49,7 @@ limitations under the License.
 #include "usb_tonex.h"
 #include "usb_valeton_gp5.h"
 #include "usb_midi_device.h"
+#include "openrig_usb.h"
 #include "control.h"
 #include "task_priorities.h"
 #include "display.h"
@@ -290,6 +291,32 @@ void class_driver_task(void *arg)
             }
 
             // check for IK Multimedia Vendor and Product ID 
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+            if ((dd->idVendor == OPENRIG_USB_VENDOR) && (dd->idProduct == OPENRIG_TONEX_ONE_PRODUCT_ID))
+            {
+                uint16_t midi_interface_index = find_midi_streaming(cd);
+
+                if (midi_interface_index == 0xFF)
+                {
+                    ESP_LOGE(TAG, "OpenRig MIDIStreaming interface not found");
+                    DEBUG_LOG_USB("OpenRig MIDI interface missing");
+                    usb_host_device_close(driver_obj.client_hdl, s->drv.dev_hdl);
+                    s->drv.dev_hdl = NULL;
+                    s->drv.dev_addr = 0;
+                }
+                else
+                {
+                    ESP_LOGI(TAG, "Found OpenRig ToneX One %04X:%04X", OPENRIG_USB_VENDOR,
+                             OPENRIG_TONEX_ONE_PRODUCT_ID);
+                    AmpModellerType = AMP_MODELLER_OPENRIG_TONEX_ONE;
+                    openrig_usb_init(&s->drv, dd->idVendor, dd->idProduct, midi_interface_index,
+                                     usb_input_queue);
+                    s->device_type = DEVICE_TYPE_MODELLER;
+                    control_set_usb_status(1);
+                }
+            }
+            else
+#endif
             if ((dd->idVendor == IK_MULTIMEDIA_USB_VENDOR) && (dd->idProduct == TONEX_ONE_PRODUCT_ID))
             {
                 // found Tonex One
@@ -386,7 +413,12 @@ void class_driver_task(void *arg)
             {
                 ESP_LOGI(TAG, "USB close device");
 
-                usb_host_interface_release(driver_obj.client_hdl, s->drv.dev_hdl, 1);
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                if (AmpModellerType != AMP_MODELLER_OPENRIG_TONEX_ONE)
+#endif
+                {
+                    usb_host_interface_release(driver_obj.client_hdl, s->drv.dev_hdl, 1);
+                }
 
                 if (s->device_type == DEVICE_TYPE_MODELLER)
                 {
@@ -417,6 +449,13 @@ void class_driver_task(void *arg)
                         {
                             usb_tonex_one_plus_deinit();
                         } break;
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                        case AMP_MODELLER_OPENRIG_TONEX_ONE:
+                        {
+                            openrig_usb_deinit();
+                        } break;
+#endif
 
                         default:
                         {
@@ -470,6 +509,13 @@ void class_driver_task(void *arg)
                 {
                     usb_tonex_one_plus_handle(&s->drv);    
                 } break;
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                case AMP_MODELLER_OPENRIG_TONEX_ONE:
+                {
+                    openrig_usb_handle(&s->drv);
+                } break;
+#endif
 
                 default:
                 {
@@ -822,6 +868,13 @@ uint8_t usb_get_max_presets_for_connected_modeller(void)
         {
             max = MAX_PRESETS_TONEX_ONE_PLUS;
         } break;
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+        case AMP_MODELLER_OPENRIG_TONEX_ONE:
+        {
+            max = OPENRIG_PRESET_COUNT;
+        } break;
+#endif
     }
 
     return max;
@@ -865,6 +918,13 @@ uint8_t usb_get_first_preset_index_for_connected_modeller(void)
         {
             first = 1;
         } break;
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+        case AMP_MODELLER_OPENRIG_TONEX_ONE:
+        {
+            first = 0;
+        } break;
+#endif
     }
 
     return first;

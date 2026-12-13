@@ -70,6 +70,7 @@ limitations under the License.
 #include "display.h"
 #include "display_tonex.h"
 #include "display_valeton.h"
+#include "openrig_ui.h"
 #include "CH422G.h"
 #include "control.h"
 #include "task_priorities.h" 
@@ -1233,7 +1234,7 @@ void UI_RefreshParameterValues(void)
 * RETURN:      
 * NOTES:       
 *****************************************************************************/
-static void ui_load_skin_toc(void)
+static void __attribute__((unused)) ui_load_skin_toc(void)
 {
     // Find the skin partition by name
     skin_partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, SKIN_PARTITION_TYPE, SKIN_PARTITION_NAME);
@@ -1961,7 +1962,9 @@ static void __attribute__((unused)) ui_show_toast(char* contents)
 *****************************************************************************/
 void display_task(void *arg)
 {
+#if !CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
     tUIUpdate ui_update;
+#endif
 
     ESP_LOGI(TAG, "Display task start");
  
@@ -1971,6 +1974,10 @@ void display_task(void *arg)
         if (display_lvgl_lock(pdMS_TO_TICKS(1000))) 
         {
             lv_task_handler();
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+            openrig_ui_refresh();
+#else
             ui_tick();
 
             // check for any UI update messages
@@ -1979,6 +1986,7 @@ void display_task(void *arg)
                 // process it
                 update_ui_element(&ui_update);
             }
+#endif
 
             // handle timed toast messages
             if (msgbox_data.active)
@@ -2053,9 +2061,14 @@ void display_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMutex
 
     vTaskDelay(pdMS_TO_TICKS(10));
 
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+    ESP_LOGI(TAG, "Init OpenRig UI");
+    openrig_ui_init();
+#else
     // init GUI
     ESP_LOGI(TAG, "Init UI");
     ui_init();
+#endif
 
     // init mem
     memset((void*)&msgbox_data, 0, sizeof(msgbox_data));
@@ -2063,7 +2076,7 @@ void display_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMutex
     // init toast
     ui_init_toast();
 
-#if CONFIG_TONEX_CONTROLLER_DISPLAY_FULL_UI
+#if CONFIG_TONEX_CONTROLLER_DISPLAY_FULL_UI && !CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
     memset((void*)&SkinTOC, 0, sizeof(SkinTOC));
      
     // load skin table of contents
@@ -2075,7 +2088,7 @@ void display_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMutex
     lv_log_register_print_cb(lv_log_cb);
 #endif  //CONFIG_LV_USE_LOG
 
-#if CONFIG_TONEX_CONTROLLER_SHOW_BPM_INDICATOR
+#if CONFIG_TONEX_CONTROLLER_SHOW_BPM_INDICATOR && !CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
     if (control_get_config_item_int(CONFIG_ITEM_DISABLE_BPM_FLASHER) == 1)
     {
         lv_obj_add_flag(objects.ui_bpm_indicator, LV_OBJ_FLAG_HIDDEN);
