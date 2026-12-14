@@ -14,19 +14,23 @@ behavior remain unchanged. The screen has four touch-selectable views:
    flattened in order.
 2. **Presets:** a 4×4 grid of named slots; tap a filled slot to load it.
 3. **Blocks:** the 14 blocks in signal-chain order with category icons and colours;
-   tap a block to toggle it, long-press for its four catalog-labelled parameter sliders.
+   tap a block to toggle it, long-press for its four catalog-labelled parameter knobs.
 4. **Global:** pedal-wide settings: Volume, Input Trim (dB), Phones Boost and Output
-   Limiter ceiling (dBFS) sliders; Bypass, Volume Source, Trails, Tuner Mute, Delay Kill
+   Limiter ceiling (dBFS) knobs; Bypass, Volume Source, Trails, Tuner Mute, Delay Kill
    Dry and Limiter toggles. Limiter controls show N/A on OpenRig older than v1.3.60.
    Volume is only global when Volume Source is KNOB (OpenRig parameter 23, "Volume
-   follows the knob"); on PRESET, OpenRig saves Volume per preset, so the Volume slider
+   follows the knob"); on PRESET, OpenRig saves Volume per preset, so the Volume knob
    changes the current preset only. The legacy
    Gain/Bass/Mid/Treble parameters are omitted: OpenRig writes them into the Amp 1 and
    EQ block slots, so they are not global and can target the wrong block on split presets.
 
 Block and percentage values match the OpenRig app (raw 0-127 shown as 0-100%).
 
-The tuner remains full screen and is opened by holding FS2 for 3 seconds. The
+The tuner is full screen and is opened by holding FS2 for 3 seconds. It shows a
+-50..+50 cent arc whose ticks light from centre to the current pitch, a needle, a large
+note letter with octave, and arrows pointing the way to tune. Green means within ±3
+cents, amber within ±15 and red beyond. The needle eases toward each reading to hide
+jitter and snaps when the note changes. Colours follow the OpenRig app theme. The
 previous full Phase 1 source is preserved at git tag `openrig-snapshot-pre-poc`.
 
 ## Controls
@@ -41,7 +45,7 @@ previous full Phase 1 source is preserved at git tag `openrig-snapshot-pre-poc`.
 | Touch Stage / Presets / Blocks / Global | Switch UI view |
 | Presets view | Tap a filled preset to load it |
 | Blocks view | Tap a block to toggle it; long-press to edit its parameters |
-| Global view | Drag a slider or tap a toggle |
+| Global view | Turn a knob (drag around its ring) or tap a toggle |
 
 ## USB traffic
 
@@ -64,7 +68,7 @@ therefore sends only:
 | Only while the tuner is open | `SUBSCRIBE` keep-alive every 1.5 s |
 
 No messages are sent while idle, other than the tuner keep-alive while tuning.
-Slider changes are coalesced to their latest value and rate-limited per control;
+Knob changes are coalesced to their latest value and rate-limited per control;
 preset changes cancel unsent edits so they cannot leak into the next preset.
 Global reads accept older and newer `PARAMS` snapshots, ignoring parameters added
 after the controller's supported range.
@@ -118,9 +122,9 @@ python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-r
 3. Open Presets: verify the current slot highlight, empty slots, and touch-select
    behavior.
 4. Open Blocks: verify block names and intuitive on/off contrast; toggle several
-   blocks and confirm sound changes. Long-press a block, move one slider, and
+   blocks and confirm sound changes. Long-press a block, turn one knob, and
    confirm the effect changes.
-5. Open Global: values match the OpenRig app; test each slider and toggle.
+5. Open Global: values match the OpenRig app; test each knob and toggle.
 6. With all views idle, verify no traffic-related pedal LED flicker or preset
    snapback. Recheck tuner entry, tuning display, and exit.
 
