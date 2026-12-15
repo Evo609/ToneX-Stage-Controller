@@ -1,0 +1,12 @@
+{
+  "name": "openrig-controller-uploader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop window of the uploader",
+  "license": "Apache-2.0",
+  "main": "main.js",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  }
+}

@@ -1,211 +1,142 @@
-# OpenRig Controller for Polar Max / Pirate43B
+# OpenRig Controller
 
-**A touchscreen and footswitch controller for the
-[OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one) firmware on the IK
-Multimedia ToneX One.** It runs on the Waveshare ESP32-S3 4.3" (4.3B) board used in
-the DIY Pirate / Polar Max V1 enclosure.
+A touchscreen controller for the IK Multimedia ToneX One running the
+[OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one) firmware. It runs on the
+Waveshare ESP32-S3 4.3B, takes two footswitches and can also be driven by an M-Vave Chocolate over Bluetooth.
 
-This is a fork of Builty's
-[TonexOneController](https://github.com/Builty/TonexOneController) (V2.5.0.2). It
-keeps Builty's board support, display, touch, footswitch, USB host and build
-infrastructure. The IK ToneX protocol layer is replaced with a dedicated OpenRig
-controller-role client.
+![Stage page](docs/controller/stage.png)
 
-> **Status: early testing (v0.1.0).** Tested on one Polar Max V1 with a ToneX One
-> running OpenRig 1.3.60. Keep the stock Builty image available for
-> [rollback](#rollback-to-stock-builty).
+Current version: **1.0.0**. See the [changelog](CHANGELOG.md).
 
-<p align="center">
-  <img src="docs/openrig/screenshots/01-stage.png" width="720" alt="Stage view">
-</p>
+> This firmware talks only to a ToneX One with OpenRig on it. For a pedal with the original IK Multimedia
+> firmware use [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
 
-## Highlights
+## Features
 
-- **Stage view for live use:** large preset number and name, with long names
-  wrapped to two lines. An *active signal chain* strip shows only the enabled
-  blocks, in order, with category icons.
-- **Full block control:** all 14 OpenRig blocks in signal-chain order. Tap to toggle
-  a block; long-press to open its four parameters as rotary knobs using OpenRig's own
-  labels.
-- **16-slot preset grid:** tap any filled slot to load it.
-- **Global settings:** Volume, Input Trim, Phones Boost and Limiter Ceiling knobs, and
-  Bypass, Volume Source, Trails, Tuner Mute, Delay Kill Dry and Limiter toggles.
-- **Graphical tuner:** hold FS2 for 3 seconds to open it. A -50 to +50 cent arc lights
-  up from centre to the current pitch, with a large note letter, octave, and arrows
-  pointing the way to tune. It turns green within ±3 cents, amber within ±15 cents and
-  red beyond that.
-- **OpenRig colour palette:** background, panel, text and accent colours come from the
-  OpenRig desktop app's theme, so the controller matches the editor.
-- **Footswitches:** FS1 selects the previous preset and FS2 the next. Empty slots are
-  skipped.
-- **Custom icon set:** original monochrome icons for 16 effect categories, each with
-  its own colour. They are drawn at runtime and use about 57 KB of flash.
-- **Quiet USB traffic:** nothing is sent while idle. The pedal pushes its own
-  changes, so the controller never polls.
-- **Public protocol only:** controller role 0, as documented by OpenRig. It does not
-  impersonate the editor and sends no private commands.
+- **Stage page** readable from standing height: preset number and name, amp picture, tone values, and a tile for
+  every effect in use. Tap a tile to switch the effect, hold it for its settings, swipe to change the preset.
+- **Presets, Blocks, Tone, Looper and Pedal pages**, and a full-screen **tuner**.
+- **Buttons you assign yourself**: press and hold for both footswitches, and 16 program changes from a MIDI pedal.
+  Actions: any preset, previous, next, tuner, bypass, freeze, looper, or one effect on and off.
+- **Amp pictures**, one per preset.
+- **Screen lock** for the stage: touch is off, footswitches still work.
+- **Clip warning** for the input and the output.
+- **Phone panel** over Wi-Fi with the same settings.
+- **Six languages**: English, Polish, German, Spanish, French, Italian.
 
-## Screenshots
-
-| Stage | Presets |
+| | |
 |---|---|
-| ![Stage](docs/openrig/screenshots/01-stage.png) | ![Presets](docs/openrig/screenshots/02-presets.png) |
-| **Blocks** | **Block editor** |
-| ![Blocks](docs/openrig/screenshots/03-blocks.png) | ![Block editor](docs/openrig/screenshots/04-block-editor.png) |
-| **Global** | **Tuner** |
-| ![Global](docs/openrig/screenshots/06-global.png) | ![Tuner](docs/openrig/screenshots/07-tuner.png) |
-| **Waiting for pedal** | |
-| ![Waiting](docs/openrig/screenshots/05-waiting.png) | |
+| ![Presets](docs/controller/presets.png) | ![Blocks](docs/controller/blocks.png) |
+| ![Tone](docs/controller/tone.png) | ![Looper](docs/controller/looper.png) |
+| ![Pedal](docs/controller/pedal.png) | ![Tuner](docs/controller/tuner.png) |
+| ![Effect settings](docs/controller/effect.png) | ![Buttons](docs/controller/buttons.png) |
 
-*Screenshots are rendered from the firmware's own LVGL UI code with sample preset
-data, at the panel's native 800×480.*
+The pictures are drawn by the firmware's own interface code on a computer, with sample presets.
 
 ## Hardware
 
-| Item | Details |
+| Part | Notes |
 |---|---|
-| Controller | Waveshare ESP32-S3-Touch-LCD-4.3B (800×480 RGB, GT911 touch, CH422G I/O, 16 MB flash, 8 MB PSRAM) |
-| Enclosure | DIY Pirate / Polar Max V1 (`V2.5.0.2_PirateMidi_PolarMax` layout) |
-| Pedal | IK Multimedia ToneX One running [OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one) (USB `1209:A201`) |
-| Footswitches | CH422G inputs FS1 and FS2 |
-| Connection | Polar USB-C host port → ToneX One |
+| Waveshare ESP32-S3-Touch-LCD-4.3B | The **B** version, 16 MB flash, 8 MB PSRAM |
+| IK Multimedia ToneX One with OpenRig | Connected to the USB-C port of the board |
+| Two momentary footswitches | Optional, through an SX1509 expander board |
+| M-Vave Chocolate | Optional, connects over Bluetooth by itself |
 
-> ⚠️ **Power the Polar from 9 V only.** The Polar's USB-C host port supplies VBUS to
-> the ToneX One. Don't connect a second USB power source to the pedal.
-
-## Controls
-
-| Action | Result |
-|---|---|
-| FS1 press | Previous filled preset |
-| FS2 press | Next filled preset |
-| FS2 hold 3 s | Toggle tuner |
-| Either footswitch or screen tap while tuning | Close tuner |
-| Bottom navigation | Switch between Stage, Presets, Blocks and Global |
-| Presets: tap | Load preset |
-| Blocks: tap | Enable or bypass the block |
-| Blocks: long-press | Edit the block's four parameters |
-| Global: drag or tap | Change a global setting |
-
-Block parameters are shown as 0–100%, matching the OpenRig app; the pedal itself
-uses a 0–127 range. Changes are saved by the pedal's own autosave.
+Wiring, power supply and the SX1509 address: [HardwarePlatform_Waveshare4.3B.md](HardwarePlatform_Waveshare4.3B.md).
+The switches go to SX1509 inputs 0 (left) and 1 (right). Other inputs can be chosen in the phone panel.
 
 ## Install
 
-Download `TonexController.bin` from [Releases](../../releases), then check it
-against the release's `SHA256SUMS.txt`.
+Download the package for your computer from the releases page and unpack it.
 
-1. Connect the board's USB-C port to your computer. esptool normally resets it into
-   download mode automatically. If it doesn't, hold **BOOT**, tap **RESET**, then
-   release **BOOT**.
-2. Flash only the application. The bootloader, partition table, OTA data and skins
-   stay as in Builty's `V2.5.0.2_PirateMidi_PolarMax` layout.
+1. Start **OpenRig Controller Uploader**. It works without the internet and has the firmware inside.
+2. Hold **BOOT** on the board, plug its USB cable into the computer, release **BOOT**. The screen stays dark.
+3. Click **Connect**. The uploader checks the board and highlights the right choice:
+   **Update** keeps your settings, **Full install** erases them.
+4. After "Done!" unplug the cable and start the controller as usual.
+
+![Uploader](docs/controller/uploader.png)
+
+The programs are not signed by a registered publisher. On Windows choose *More info*, *Run anyway*.
+On macOS open *System Settings*, *Privacy & Security* and choose *Open Anyway*.
+
+<details>
+<summary>Without the uploader</summary>
+
+The `firmware` folder of the package holds two files for esptool or any other ESP32 flashing tool. Use one of them:
+
+| File | Address | Settings |
+|---|---|---|
+| `openrig-controller-ws43b-v1.0.0-full.bin` | `0x0` | erased |
+| `openrig-controller-ws43b-v1.0.0-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
 
 ```text
-python -m esptool --chip esp32s3 --port COMx -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x10000 TonexController.bin
+python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.0.0-full.bin
 ```
+</details>
 
-The board must already have Builty's V2.5.0.2 Polar Max firmware installed. For a
-blank board, flash the full Builty image first; see
-[FirmwareUploading.md](FirmwareUploading.md).
+To go back to another firmware, install that firmware's full image in the same BOOT mode.
 
-### Rollback to stock Builty
+## Use
 
-```text
-cd Releases\V2.5.0.2\TonexController_V2.5.0.2_PirateMidi_PolarMax
-python -m esptool --chip esp32s3 --port COMx -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 bootloader.bin 0x8000 partition-table.bin 0xd000 ota_data_initial.bin 0x10000 TonexController.bin 0x4f2000 skins.bin
-```
+| Do this | To |
+|---|---|
+| Press the left or right footswitch | Previous or next preset |
+| Hold the right footswitch | Open the tuner |
+| Swipe the Stage page | Previous or next preset |
+| Tap / hold an effect tile | Switch it / open its settings |
+| Hold the amp picture on the Stage page | Choose another picture |
+| Touch the padlock | Lock or unlock the screen |
+| Pedal page, Buttons | Change what the footswitches and the Chocolate do |
+| Pedal page, Language | Change the language |
 
-Don't select **Erase** for a normal rollback.
+**Phone panel:** within a minute of starting the controller join the Wi-Fi network `TonexConfig` (password
+`12345678`) and open <http://tonex.local/openrig>. The password is the same on every controller, so change it or
+turn Wi-Fi off in the controller settings if that matters where you play.
 
-## Build from source
+## Build
 
-- ESP-IDF **v6.0.2**
-- Configuration: `source/sdkconfig.pirate43B` (enables
-  `CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER`)
-- On Windows, use a short build directory such as `C:\t\p43` to avoid
-  command-length limits.
+ESP-IDF 6.0.2:
 
 ```text
 cd source
-idf.py -B C:\t\p43 -DSDKCONFIG=C:\t\p43\sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.pirate43B" set-target esp32s3 build
+idf.py -B build -DSDKCONFIG=build/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ws43B_openrig" set-target esp32s3 build
 ```
 
-### Host tests
-
-The protocol parser and session logic have plain-C tests that need no hardware:
+Uploader and release packages (Node.js 22 or newer, Python 3 with `esptool` and `pillow`):
 
 ```text
-cd source/main
-gcc -std=c11 -Wall -Wextra -Werror -I. -o protocol_test ../../tests/openrig_protocol_test.c openrig_protocol.c openrig_catalog.c
-gcc -std=c11 -Wall -Wextra -Werror -I. -o session_test  ../../tests/openrig_session_test.c openrig_session.c openrig_protocol.c
-./protocol_test && ./session_test
+cd uploader && npm ci && (cd desk && npm ci) && cd ..
+python3 uploader/build.py windows
+python3 uploader/build.py macos
 ```
 
-### Icons
+Run the macOS one on a Mac: it has to be signed there, otherwise macOS refuses to open it.
 
-`source/main/openrig_icons.c/.h` are generated. Regenerate them with:
-
-```text
-cd source/main
-python3 openrig_icons.py
-```
-
-## How it works
-
-| Module | Role |
+| Where | What |
 |---|---|
-| `openrig_protocol.c/.h` | SysEx framing (`F0 7D 4E 32 … F7`), reassembly and state parsing |
-| `openrig_session.c/.h` | HELLO, subscribe, reconnect and rate-limited parameter queue |
-| `openrig_usb.c/.h` | USB host glue and thread-safe status snapshots for the UI |
-| `openrig_catalog.c/.h` | Model and parameter labels from OpenRig's public `sysex-catalog.json` |
-| `openrig_ui.c/.h` | LVGL 8.3 views: Stage, Presets, Blocks, Global, editor and tuner |
-| `openrig_icons.*` | Generated category icons (A8 alpha, recoloured at runtime) |
-| `openrig_note_font.c` | 120 px Montserrat note letters for the tuner, generated by `tools/gen_openrig_note_font.py` |
+| `source/main/openrig_ui.c` | Touchscreen pages |
+| `source/main/openrig_lang.c` | Texts in six languages |
+| `source/main/openrig_session.c`, `openrig_protocol.c`, `openrig_usb.c` | Connection with the pedal |
+| `source/main/openrig_buttons.c` | Button actions |
+| `source/main/openrig_skins.c` | Amp pictures and saved settings |
+| `source/main/openrig_web.c`, `web/openrig.html` | Phone panel |
+| `uploader/` | Uploader for Windows and macOS |
 
-Only documented controller-role messages are used:
+## Credits
 
-- **Sent:** `HELLO`, `SUBSCRIBE`, `PRESETS_GET`, `BLOCKS_GET`, `PARAMS_GET`,
-  `SELECT_PRESET`, `SET_PARAM`, `BLOCK_SET_ENABLE` and `BLOCK_SET_PARAM`.
-- **Parsed:** `HELLO_REPLY`, `PRESETS`, `PARAMS`, `BLOCKS`, `BLOCK`, `PRESET`,
-  `PARAM`, `TUNER` and `ERROR`.
+- [Greg Smith (Builty)](https://github.com/Builty/TonexOneController): the original TonexOneController, its board
+  support and the amp pictures. His README: [README-Builty.md](README-Builty.md).
+- [buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig): the OpenRig port this project started from.
+  Its README: [README-buzzyc.md](README-buzzyc.md).
+- [OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one): the pedal firmware and its public protocol.
+  The catalog labels are used under the MIT licence.
+- [LVGL](https://lvgl.io), [esptool-js](https://github.com/espressif/esptool-js), [Electron](https://www.electronjs.org),
+  Montserrat font.
 
-Knob updates are coalesced and rate-limited per control, and the final value is
-always sent. See [OpenRigPOC.md](OpenRigPOC.md) for the full traffic table and a
-validation checklist.
+## Licence
 
-## Known limitations
+[Apache License 2.0](LICENSE). Files from the original projects keep their notices.
 
-- **Linear chain only:** the public protocol reports chain order but not A/B
-  routing, so split presets are shown in order rather than as parallel paths.
-- **Editor-only operations:** model or type changes (for example Hall → Plate) and
-  block reordering are editor-only in OpenRig. They aren't supported here.
-- **Tap tempo:** not included, because the public protocol doesn't document a tap
-  command.
-- **MIDI and Wi-Fi:** TRS MIDI and Wi-Fi control requests from Builty's control
-  layer are ignored while an OpenRig pedal is connected.
-- **Global EQ:** legacy Gain/Bass/Mid/Treble globals are hidden. OpenRig writes them
-  into specific block slots, which can target the wrong block on split presets.
-- **Board support:** only the Pirate43B / Polar Max V1 target is built and tested.
-
-## Roadmap ideas
-
-- MIDI CC/PC mapping to OpenRig actions
-- Optional diagnostics page (USB, HELLO, counters, heap)
-- Parallel-path chain rendering if OpenRig exposes routing publicly
-
-## Credits and license
-
-- **[Builty / Greg Smith](https://github.com/Builty/TonexOneController):** the
-  original TonexOneController firmware, board support and build system (Apache-2.0).
-  Builty's original README is kept as [README-Builty.md](README-Builty.md).
-- **[OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one) by askit.fun:**
-  the ToneX One firmware and public SysEx protocol. Catalog labels in
-  `openrig_catalog.c` are used under the MIT license, with the notice retained.
-- **[LVGL](https://lvgl.io):** graphics library (MIT).
-
-This project is released under the [Apache License 2.0](LICENSE). Builty source
-files keep their original notices.
-
-*Not affiliated with or endorsed by IK Multimedia, Pirate MIDI or the OpenRig
-project. TONEX is a registered trademark of IK Multimedia Production Srl.*
+Independent project, not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or OpenRig.
+TONEX is a trademark of IK Multimedia.

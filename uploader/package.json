@@ -1,0 +1,13 @@
+{
+  "name": "openrig-controller-uploader-page",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Firmware uploader for the OpenRig Controller",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "esptool-js": "^0.7.1",
+    "pako": "^3.0.3",
+    "spark-md5": "^3.0.2"
+  }
+}
