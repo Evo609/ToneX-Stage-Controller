@@ -21,10 +21,12 @@ limitations under the License.
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 
 #include "openrig_buttons.h"
 #include "openrig_catalog.h"
+#include "openrig_lang.h"
 #include "openrig_skins.h"
 #include "openrig_usb.h"
 #include "control.h"
@@ -117,7 +119,12 @@ static void build_state(Json* json, const OpenRigStatus* status)
         }
         json_add(json, "]}");
     }
-    json_add(json, "],\"hold\":%u,\"swap\":%u,\"last\":", openrig_settings_hold_seconds(),
+    json_add(json, "],\"lang\":%u,\"langs\":[", openrig_settings_language());
+    for (uint8_t language = 0; language < OPENRIG_LANG_COUNT; language++)
+        json_add(json, "%s\"%s\"", language ? "," : "", openrig_lang_name(language));
+    json_add(json, "],\"version\":");
+    json_add_string(json, esp_app_get_description()->version);
+    json_add(json, ",\"hold\":%u,\"swap\":%u,\"last\":", openrig_settings_hold_seconds(),
              openrig_settings_swap_footswitches());
     {
         uint8_t count;
@@ -195,6 +202,8 @@ static uint8_t run_command(const char* text)
         openrig_usb_set_tuner((uint8_t)a);
     else if ((command == 'h') && (count == 2))
         openrig_settings_set_hold_seconds((uint8_t)a);
+    else if ((command == 'l') && (count == 2) && (a < OPENRIG_LANG_COUNT))
+        openrig_settings_set_language((uint8_t)a);
     else if ((command == 'w') && (count == 2))
         openrig_settings_set_swap_footswitches((uint8_t)a);
     else if ((command == 'i') && (count == 3) && (a < 2) && (b < 16))

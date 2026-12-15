@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f1e1d"><title>OpenRig ToneX One</title>
 <style>
@@ -28,29 +28,108 @@ nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid
 nav button{flex:1;max-width:150px;padding:8px 4px}
 a{color:var(--accent)}
 </style></head><body>
-<header><h1><b id="num"></b><span id="name">OpenRig</span></h1><div id="info" role="status">Łączenie…</div></header>
+<header><h1><b id="num"></b><span id="name">OpenRig</span></h1><div id="info" role="status" data-t="connecting"></div></header>
 <main>
 <section id="presety" class="on"><div class="grid" id="presets"></div></section>
 <section id="brzmienie"><div class="card" id="tone"></div></section>
 <section id="efekty"><div id="blocks"></div></section>
 <section id="pedal"><div class="card" id="pedalset"></div>
-<div class="card"><h2>Przyciski</h2><p id="hint">Naciśnij przycisk na podłodze, a zaznaczy się na liście.</p><div id="buttons"></div></div>
-<div class="card" id="wiring"><h2>Podłączenie przycisków (SX1509)</h2><p id="extinfo"></p><div id="inputs"></div></div>
-<div class="card"><h2>Sterownik</h2><p>Bluetooth, MIDI, przyciski, obrót ekranu i Wi-Fi:</p><p><a href="/">Ustawienia sterownika</a></p></div></section>
+<div class="card"><h2 data-t="buttons"></h2><p data-t="find"></p><div id="buttons"></div></div>
+<div class="card" id="wiring"><h2 data-t="wiring"></h2><p id="extinfo"></p><div id="inputs"></div></div>
+<div class="card"><h2><span data-t="controller"></span> <span id="ver"></span></h2><div id="langs"></div><p data-t="ctext"></p><p><a href="/" data-t="clink"></a></p></div></section>
 </main>
-<nav><button data-v="presety" class="on">Presety</button><button data-v="brzmienie">Brzmienie</button><button data-v="efekty">Efekty</button><button data-v="pedal">Pedał</button></nav>
+<nav><button data-v="presety" class="on" data-t="presets"></button><button data-v="brzmienie" data-t="tone"></button><button data-v="efekty" data-t="effects"></button><button data-v="pedal" data-t="pedal"></button></nav>
 <script>
 const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %';
-const TONE=[[14,'Gain'],[15,'Bass'],[16,'Mid'],[17,'Treble'],[18,'Głośność']];
-const OUT=[['Stereo, wzmacniacz',0,0],['L wzmacniacz, P czysty',1,1],['Stereo, czysty',2,2],['Wyłączone',3,127]],ONOFF=[['Wył.',0,63],['Wł.',127,127]];
-const PEDAL=[[25,'Czułość wejścia'],[24,'Wzmocnienie słuchawek'],
-[26,'Przełącznik pedału',[['A/B',0,29],['Stomp',45,59],['Cykl presetów',74,87],['Looper',100,113],['Pedalboard',127,127]]],
-[27,'Preset A','slot'],[28,'Preset B','slot'],[34,'Przytrzymanie 3 s',[['Tuner',0,63],['Bypass',127,127]]],
-[29,'Trails (wybrzmiewanie)',ONOFF],[32,'Wyciszenie przy strojeniu',ONOFF],[36,'Delay bez sygnału czystego',ONOFF],
-[23,'Głośność wg gałki pedału',ONOFF],[38,'Słuchawki / wyjście',OUT],[37,'Wyjście USB',OUT]];
-const CMD=[[2,'Następny preset'],[1,'Poprzedni preset'],[3,'Tuner'],[4,'Bypass'],[5,'Freeze'],[6,'Looper: nagraj / graj'],[7,'Looper: stop'],[8,'Looper: wyczyść'],[0,'Nic']];
-const FX=[[3,'Drive'],[13,'Boost / Fuzz'],[9,'Delay'],[10,'Reverb'],[6,'Modulacja'],[2,'Kompresor'],[4,'EQ'],[5,'Filtr / Wah'],[8,'Pitch'],[1,'Bramka'],[14,'Feedbacker'],[11,'Symulator akustyka'],[15,'Dynamic EQ'],[32,'Wzmacniacz'],[33,'Kolumna']];
-const BTN=['Lewy: wciśnięcie','Lewy: przytrzymanie','Prawy: wciśnięcie','Prawy: przytrzymanie'];
+// English, Polish, German, Spanish, French, Italian, in the order of openrig_lang.h
+const L={connecting:["Connecting…","Łączenie…","Verbinde…","Conectando…","Connexion…","Connessione…"],
+presets:["Presets","Presety","Presets","Presets","Presets","Preset"],
+tone:["Tone","Brzmienie","Klang","Tono","Son","Suono"],
+effects:["Effects","Efekty","Effekte","Efectos","Effets","Effetti"],
+pedal:["Pedal","Pedał","Pedal","Pedal","Pédale","Pedale"],
+buttons:["Buttons","Przyciski","Tasten","Botones","Boutons","Pulsanti"],
+find:["Press a footswitch and it is marked in the list.","Naciśnij przycisk na podłodze, a zaznaczy się na liście.","Einen Fußschalter drücken: Er wird in der Liste markiert.","Pulsa un botón y se marcará en la lista.","Appuyez sur un footswitch : il est marqué dans la liste.","Premi un pulsante e verrà evidenziato nella lista."],
+wiring:["Switch wiring (SX1509)","Podłączenie przycisków (SX1509)","Anschluss der Taster (SX1509)","Conexión de los botones (SX1509)","Câblage des boutons (SX1509)","Collegamento dei pulsanti (SX1509)"],
+controller:["Controller","Sterownik","Controller","Controlador","Contrôleur","Controller"],
+ctext:["Bluetooth, MIDI, switches, screen rotation and Wi-Fi (in English):","Bluetooth, MIDI, przyciski, obrót ekranu i Wi-Fi (po angielsku):","Bluetooth, MIDI, Taster, Bildschirmdrehung und WLAN (auf Englisch):","Bluetooth, MIDI, botones, giro de pantalla y Wi-Fi (en inglés):","Bluetooth, MIDI, boutons, rotation de l’écran et Wi-Fi (en anglais) :","Bluetooth, MIDI, pulsanti, rotazione dello schermo e Wi-Fi (in inglese):"],
+clink:["Controller settings","Ustawienia sterownika","Controller-Einstellungen","Ajustes del controlador","Réglages du contrôleur","Impostazioni del controller"],
+language:["Language","Język","Sprache","Idioma","Langue","Lingua"],
+volume:["Volume","Głośność","Lautstärke","Volumen","Volume","Volume"],
+amp:["Stereo, amp","Stereo, wzmacniacz","Stereo, Amp","Estéreo, ampli","Stéréo, ampli","Stereo, ampli"],
+ampdry:["L amp, R dry","L wzmacniacz, P czysty","L Amp, R direkt","I ampli, D directo","G ampli, D direct","S ampli, D diretto"],
+dry:["Stereo, dry","Stereo, czysty","Stereo, direkt","Estéreo, directo","Stéréo, direct","Stereo, diretto"],
+disabled:["Off","Wyłączone","Aus","Apagado","Désactivé","Spento"],
+off:["Off","Wył.","Aus","No","Non","No"],
+on:["On","Wł.","Ein","Sí","Oui","Sì"],
+trim:["Input level","Poziom wejścia","Eingangspegel","Nivel de entrada","Niveau d’entrée","Livello ingresso"],
+boost:["Headphone boost","Wzmocnienie słuchawek","Kopfhörer-Verstärkung","Refuerzo de auriculares","Boost du casque","Boost delle cuffie"],
+fsw:["Pedal footswitch","Przełącznik pedału","Fußschalter am Pedal","Pulsador del pedal","Footswitch de la pédale","Footswitch del pedale"],
+cycle:["Preset cycle","Cykl presetów","Presets reihum","Ciclo de presets","Cycle de presets","Ciclo dei preset"],
+hold3:["Pedal held 3 s","Przytrzymanie 3 s","Pedal 3 s halten","Mantener 3 s el pedal","Maintien 3 s (pédale)","Pedale premuto 3 s"],
+trails:["Trails","Trails (wybrzmiewanie)","Trails (Ausklingen)","Trails (colas)","Trails (résonance)","Trails (code)"],
+mute:["Mute while tuning","Wyciszenie przy strojeniu","Stumm beim Stimmen","Silencio al afinar","Muet à l’accordage","Muto in accordatura"],
+kill:["Delay without dry signal","Delay bez sygnału czystego","Delay ohne Direktsignal","Delay sin señal directa","Delay sans signal direct","Delay senza segnale diretto"],
+volknob:["Volume follows the pedal knob","Głośność wg gałki pedału","Lautstärke vom Pedalregler","Volumen según el mando","Volume selon le bouton","Volume dalla manopola"],
+phones:["Headphones / line out","Słuchawki / wyjście","Kopfhörer / Line-Out","Auriculares / salida","Casque / sortie ligne","Cuffie / uscita"],
+usb:["USB output","Wyjście USB","USB-Ausgang","Salida USB","Sortie USB","Uscita USB"],
+next:["Next preset","Następny preset","Nächstes Preset","Preset siguiente","Preset suivant","Preset successivo"],
+prev:["Previous preset","Poprzedni preset","Voriges Preset","Preset anterior","Preset précédent","Preset precedente"],
+tuner:["Tuner","Tuner","Tuner","Afinador","Accordeur","Accordatore"],
+ltap:["Looper: record / play","Looper: nagraj / graj","Looper: Aufnahme / Play","Looper: grabar / tocar","Looper : enregistrer / jouer","Looper: registra / suona"],
+lstop:["Looper: stop","Looper: stop","Looper: Stopp","Looper: parar","Looper : arrêt","Looper: stop"],
+lclear:["Looper: clear","Looper: wyczyść","Looper: löschen","Looper: borrar","Looper : effacer","Looper: cancella"],
+none:["Nothing","Nic","Nichts","Nada","Rien","Niente"],
+modulation:["Modulation","Modulacja","Modulation","Modulación","Modulation","Modulazione"],
+comp:["Compressor","Kompresor","Kompressor","Compresor","Compresseur","Compressore"],
+filter:["Filter / Wah","Filtr / Wah","Filter / Wah","Filtro / Wah","Filtre / Wah","Filtro / Wah"],
+gate:["Gate","Bramka","Gate","Puerta","Gate","Gate"],
+acoustic:["Acoustic simulator","Symulator akustyka","Akustik-Simulator","Simulador acústico","Simulateur acoustique","Simulatore acustico"],
+ampfx:["Amp","Wzmacniacz","Amp","Ampli","Ampli","Ampli"],
+cab:["Cab","Kolumna","Box","Pantalla","Baffle","Cassa"],
+lp:["Left: press","Lewy: wciśnięcie","Links: drücken","Izquierdo: pulsar","Gauche : appui","Sinistro: premi"],
+lh:["Left: hold","Lewy: przytrzymanie","Links: halten","Izquierdo: mantener","Gauche : maintien","Sinistro: tieni"],
+rp:["Right: press","Prawy: wciśnięcie","Rechts: drücken","Derecho: pulsar","Droite : appui","Destro: premi"],
+rh:["Right: hold","Prawy: przytrzymanie","Rechts: halten","Derecho: mantener","Droite : maintien","Destro: tieni"],
+nosend:["The change was not sent. Check the Wi-Fi connection.","Nie wysłano zmiany. Sprawdź połączenie Wi-Fi.","Änderung nicht gesendet. WLAN-Verbindung prüfen.","No se envió el cambio. Revisa la conexión Wi-Fi.","Modification non envoyée. Vérifiez la connexion Wi-Fi.","Modifica non inviata. Controlla la connessione Wi-Fi."],
+default:["(default)","(domyślny)","(Standard)","(por defecto)","(par défaut)","(predefinito)"],
+commands:["Commands","Polecenia","Befehle","Órdenes","Commandes","Comandi"],
+fxonoff:["Effect on / off","Efekt wł. / wył.","Effekt ein / aus","Efecto sí / no","Effet oui / non","Effetto sì / no"],
+empty:["(empty)","(pusty)","(leer)","(vacío)","(vide)","(vuoto)"],
+unnamed:["(unnamed)","(bez nazwy)","(ohne Namen)","(sin nombre)","(sans nom)","(senza nome)"],
+holdtime:["Hold time","Czas przytrzymania","Haltezeit","Tiempo de pulsación","Durée du maintien","Durata pressione"],
+swap:["Swap left / right","Zamiana lewy / prawy","Links / rechts tauschen","Cambiar izq. / der.","Inverser gauche / droite","Scambia sinistro / destro"],
+reset:["Restore defaults","Przywróć domyślne","Standard wiederherstellen","Restaurar valores","Rétablir par défaut","Ripristina predefiniti"],
+sure:["Sure? Tap once more","Na pewno? Dotknij jeszcze raz","Sicher? Noch einmal tippen","¿Seguro? Toca otra vez","Sûr ? Touchez encore","Sicuro? Tocca ancora"],
+lbtn:["Left switch","Lewy przycisk","Linker Taster","Botón izquierdo","Bouton gauche","Pulsante sinistro"],
+rbtn:["Right switch","Prawy przycisk","Rechter Taster","Botón derecho","Bouton droit","Pulsante destro"],
+input:["Input","Wejście","Eingang","Entrada","Entrée","Ingresso"],
+params:["Parameters","Parametry","Parameter","Parámetros","Paramètres","Parametri"],
+nosx:["No SX1509 board found.","Nie wykryto płytki SX1509.","Keine SX1509-Platine gefunden.","No se encontró la placa SX1509.","Carte SX1509 introuvable.","Scheda SX1509 non trovata."],
+layout:["Inputs can be chosen here when External FS in the controller settings is “1x2 Next/Previous”.","Wejścia można tu wybrać, gdy w ustawieniach sterownika External FS ma układ „1x2 Next/Previous”.","Eingänge sind hier wählbar, wenn External FS in den Controller-Einstellungen auf „1x2 Next/Previous“ steht.","Las entradas se eligen aquí cuando External FS es “1x2 Next/Previous” en los ajustes del controlador.","Les entrées se choisissent ici quand External FS vaut « 1x2 Next/Previous » dans les réglages.","Gli ingressi si scelgono qui quando External FS è “1x2 Next/Previous” nelle impostazioni."],
+pressme:["Press a switch to see the number of its input.","Naciśnij przycisk, a pokażę numer jego wejścia.","Einen Taster drücken, um die Nummer seines Eingangs zu sehen.","Pulsa un botón para ver el número de su entrada.","Appuyez sur un bouton pour voir le numéro de son entrée.","Premi un pulsante per vedere il numero del suo ingresso."],
+lastin:["Last pressed: input","Ostatnio wciśnięte: wejście","Zuletzt gedrückt: Eingang","Última pulsada: entrada","Dernier appui : entrée","Ultimo premuto: ingresso"],
+bypon:["Bypass is on","Bypass włączony","Bypass ist an","Bypass activado","Bypass activé","Bypass attivo"],
+bypoff:["Bypass is off","Bypass wyłączony","Bypass ist aus","Bypass desactivado","Bypass désactivé","Bypass spento"],
+tunoff:["Tuner off","Wyłącz tuner","Tuner ausschalten","Apagar afinador","Arrêter l’accordeur","Spegni accordatore"],
+tunon:["Tuner on","Włącz tuner","Tuner einschalten","Encender afinador","Lancer l’accordeur","Accendi accordatore"],
+connected:["Connected, OpenRig","Połączono, OpenRig","Verbunden, OpenRig","Conectado, OpenRig","Connecté, OpenRig","Connesso, OpenRig"],
+noreply:["The pedal does not answer. Update its OpenRig firmware.","Pedał nie odpowiada. Zaktualizuj firmware OpenRig.","Das Pedal antwortet nicht. OpenRig-Firmware aktualisieren.","El pedal no responde. Actualiza su firmware OpenRig.","La pédale ne répond pas. Mettez à jour son firmware OpenRig.","Il pedale non risponde. Aggiorna il firmware OpenRig."],
+waiting:["Waiting for the pedal. Connect the ToneX One to the controller.","Czekam na pedał. Podłącz Tonexa do sterownika.","Warte auf das Pedal. ToneX One am Controller anschließen.","Esperando el pedal. Conecta el ToneX One al controlador.","En attente de la pédale. Branchez le ToneX One au contrôleur.","In attesa del pedale. Collega il ToneX One al controller."],
+lost:["No connection to the controller. Join its Wi-Fi with this phone.","Brak połączenia ze sterownikiem. Połącz telefon z jego Wi-Fi.","Keine Verbindung zum Controller. Dieses Telefon mit seinem WLAN verbinden.","Sin conexión con el controlador. Conecta el teléfono a su Wi-Fi.","Pas de connexion au contrôleur. Connectez le téléphone à son Wi-Fi.","Nessuna connessione al controller. Collega il telefono al suo Wi-Fi."]},CODE=['en','pl','de','es','fr','it'];
+let lang=Math.max(0,CODE.indexOf((navigator.language||'').slice(0,2)));
+const t=k=>L[k][lang];
+let TONE,PEDAL,CMD,FX,BTN;
+function texts(){
+  document.documentElement.lang=CODE[lang];document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  const OUT=[[t('amp'),0,0],[t('ampdry'),1,1],[t('dry'),2,2],[t('disabled'),3,127]],ONOFF=[[t('off'),0,63],[t('on'),127,127]];
+  TONE=[[14,'Gain'],[15,'Bass'],[16,'Mid'],[17,'Treble'],[18,t('volume')]];
+  PEDAL=[[25,t('trim')],[24,t('boost')],
+[26,t('fsw'),[['A/B',0,29],['Stomp',45,59],[t('cycle'),74,87],['Looper',100,113],['Pedalboard',127,127]]],
+[27,'A/B: preset A','slot'],[28,'A/B: preset B','slot'],[34,t('hold3'),[[t('tuner'),0,63],['Bypass',127,127]]],
+[29,t('trails'),ONOFF],[32,t('mute'),ONOFF],[36,t('kill'),ONOFF],[23,t('volknob'),ONOFF],[38,t('phones'),OUT],[37,t('usb'),OUT]];
+  CMD=[[2,t('next')],[1,t('prev')],[3,t('tuner')],[4,'Bypass'],[5,'Freeze'],[6,t('ltap')],[7,t('lstop')],[8,t('lclear')],[0,t('none')]];
+  FX=[[3,'Drive'],[13,'Boost / Fuzz'],[9,'Delay'],[10,'Reverb'],[6,t('modulation')],[2,t('comp')],[4,'EQ'],[5,t('filter')],[8,'Pitch'],[1,t('gate')],[14,'Feedbacker'],[11,t('acoustic')],[15,'Dynamic EQ'],[32,t('ampfx')],[33,t('cab')]];
+  BTN=[t('lp'),t('lh'),t('rp'),t('rh')];$('tone').replaceChildren()}
 let seen=null;
 let S=null,busy=0,shape='',pending={},timer=0;
 // One request per control at a time, always ending with the newest value
@@ -59,7 +138,7 @@ async function send(key,cmd){
   pending[key]=null;
   for(let c=cmd;c;){
     try{const r=await fetch('/openrig/set',{method:'POST',headers:{'X-OpenRig':'1'},body:c});if(!r.ok)throw 0}
-    catch(e){$('info').textContent='Nie wysłano zmiany. Sprawdź połączenie Wi-Fi.'}
+    catch(e){$('info').textContent=t('nosend')}
     c=pending[key];pending[key]=null}
   delete pending[key];clearTimeout(timer);timer=setTimeout(load,300)}
 function knob(name,id,cmd){
@@ -77,73 +156,79 @@ function buildButtons(){
   const box=$('buttons');if(!S.buttons)return;
   box.replaceChildren(...S.buttons.map((a,i)=>{
     const d=pick(BTN[i]||'Chocolate '+(i-3),'a'+i,v=>send('a'+i,'a '+i+' '+v)),s=d.querySelector('select');
-    if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' (domyślny)',255));
-    group(s,'Polecenia',CMD);group(s,'Efekt wł. / wył.',FX.map(([c,n])=>[64+c,n]));
-    group(s,'Presety',Array.from({length:16},(_,k)=>[32+k,(k+1)+'. '+((S.presets[k]||{}).on?S.presets[k].name:'(pusty)')]));return d}));
-  const h=pick('Czas przytrzymania','hold',v=>send('hold','h '+v));[1,2,3].forEach(n=>h.querySelector('select').add(new Option(n+' s',n)));
-  const w=pick('Zamiana lewy / prawy','swap',v=>send('swap','w '+v));[['Wył.',0],['Wł.',1]].forEach(o=>w.querySelector('select').add(new Option(...o)));
-  const x=document.createElement('button');x.textContent='Przywróć domyślne';x.style.cssText='width:100%;margin-top:12px';let sure=0;
-  x.onclick=()=>{if(!sure){sure=1;x.textContent='Na pewno? Dotknij jeszcze raz';setTimeout(()=>{sure=0;x.textContent='Przywróć domyślne'},4000);return}
-    sure=0;x.textContent='Przywróć domyślne';send('d','d 1')};
+    if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' '+t('default'),255));
+    group(s,t('commands'),CMD);group(s,t('fxonoff'),FX.map(([c,n])=>[64+c,n]));
+    group(s,t('presets'),Array.from({length:16},(_,k)=>[32+k,(k+1)+'. '+((S.presets[k]||{}).on?S.presets[k].name:t('empty'))]));return d}));
+  const h=pick(t('holdtime'),'hold',v=>send('hold','h '+v));[1,2,3].forEach(n=>h.querySelector('select').add(new Option(n+' s',n)));
+  const w=pick(t('swap'),'swap',v=>send('swap','w '+v));[[t('off'),0],[t('on'),1]].forEach(o=>w.querySelector('select').add(new Option(...o)));
+  const x=document.createElement('button');x.textContent=t('reset');x.style.cssText='width:100%;margin-top:12px';let sure=0;
+  x.onclick=()=>{if(!sure){sure=1;x.textContent=t('sure');setTimeout(()=>{sure=0;x.textContent=t('reset')},4000);return}
+    sure=0;x.textContent=t('reset');send('d','d 1')};
   box.append(h,w,x)}
 function buildInputs(){
   if(!S.ext)return;
-  $('inputs').replaceChildren(...['Lewy przycisk','Prawy przycisk'].map((n,i)=>{
+  $('inputs').replaceChildren(...[t('lbtn'),t('rbtn')].map((n,i)=>{
     const d=pick(n,'in'+i,v=>send('in'+i,'i '+i+' '+v));
-    for(let k=0;k<16;k++)d.querySelector('select').add(new Option('Wejście '+(k+1)+' (IO'+k+')',k));return d}))}
+    for(let k=0;k<16;k++)d.querySelector('select').add(new Option(t('input')+' '+(k+1)+' (IO'+k+')',k));return d}))}
+function buildLanguage(){
+  if(!S.langs)return;
+  const d=pick(t('language'),'lang',v=>send('lang','l '+v));S.langs.forEach((n,i)=>d.querySelector('select').add(new Option(n,i)));
+  $('langs').replaceChildren(d);$('ver').textContent=(S.version||'').split('-').pop()}
 function build(){
+  buildLanguage();
   buildButtons();buildInputs();
   $('presets').replaceChildren(...S.presets.map((p,i)=>{const b=document.createElement('button');b.innerHTML='<small></small><span></span>';
-    b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||'(bez nazwy)':'pusty';b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
+    b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||t('unnamed'):t('empty');b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
   if(!$('p14')){
     $('tone').append(...TONE.map(([id,n])=>knob(n,'p'+id,'p '+id)));
     const by=document.createElement('button');by.id='bypass';by.style.cssText='width:100%;margin-top:16px';
     by.onclick=()=>send('p19','p 19 '+(S.params[19]>63?0:127));$('tone').append(by);
-    const t=document.createElement('button');t.id='tuner';t.style.cssText='width:100%;margin-top:8px';
-    t.onclick=()=>send('t','t '+(S.tuner?0:1));$('tone').append(t)}
+    const tu=document.createElement('button');tu.id='tuner';tu.style.cssText='width:100%;margin-top:8px';
+    tu.onclick=()=>send('t','t '+(S.tuner?0:1));$('tone').append(tu)}
   $('pedalset').replaceChildren(...PEDAL.map(([id,n,opt])=>{
     if(!opt)return knob(n,'p'+id,'p '+id);
     const d=document.createElement('label');d.className='row';d.textContent=n;const s=document.createElement('select');s.id='p'+id;
-    (opt=='slot'?S.presets.map((p,i)=>[(i+1)+' '+(p.on?p.name:'(pusty)'),i]):opt).forEach(o=>s.add(new Option(o[0],o[1])));
+    (opt=='slot'?S.presets.map((p,i)=>[(i+1)+' '+(p.on?p.name:t('empty')),i]):opt).forEach(o=>s.add(new Option(o[0],o[1])));
     s.onchange=()=>send('p'+id,'p '+id+' '+s.value);d.append(s);return d}));
   $('blocks').replaceChildren(...S.blocks.map(b=>{const c=document.createElement('div');c.className='card';
     c.innerHTML='<div class="row"><div><h2></h2><p></p></div><button></button></div>';
     c.querySelector('h2').textContent=b.category;c.querySelector('p').textContent=b.model;
-    const t=c.querySelector('button');t.id='b'+b.id;t.setAttribute('aria-label',b.category);
-    t.onclick=()=>{const n=S.blocks.find(x=>x.id==b.id);n.on=n.on?0:1;values();send('b'+b.id,'b '+b.id+' '+n.on)};
-    if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">Parametry</summary>';
+    const sw=c.querySelector('button');sw.id='b'+b.id;sw.setAttribute('aria-label',b.category);
+    sw.onclick=()=>{const n=S.blocks.find(x=>x.id==b.id);n.on=n.on?0:1;values();send('b'+b.id,'b '+b.id+' '+n.on)};
+    if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">'+t('params')+'</summary>';
       d.append(...b.knobs.map(k=>knob(k.name,'k'+b.id+'_'+k.i,'k '+b.id+' '+k.i)));c.append(d)}return c}))}
 function values(){
+  if($('lang')&&document.activeElement!=$('lang'))$('lang').value=S.lang;
   if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(s&&document.activeElement!=s)s.value=v;s.disabled=!found||!used});
-    $('extinfo').textContent=!found?'Nie wykryto płytki SX1509.':!used?'Wejścia można tu wybrać, gdy w ustawieniach sterownika External FS ma układ „1x2 Next/Previous”.':
-      last==255?'Naciśnij przycisk, a pokażę numer jego wejścia.':'Ostatnio wciśnięte: wejście '+(last+1)+' (IO'+last+').'}
+    $('extinfo').textContent=!found?t('nosx'):!used?t('layout'):
+      last==255?t('pressme'):t('lastin')+' '+(last+1)+' (IO'+last+').'}
   if(S.buttons){S.buttons.forEach((a,i)=>{const s=$('a'+i);if(s&&document.activeElement!=s)s.value=a});
     $('hold').value=S.hold;$('swap').value=S.swap;
     if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i==S.last[0]));
     seen=S.last[1]}
   [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i==S.slot));
   TONE.forEach(([id])=>setKnob('p'+id,S.params[id]));
-  const by=S.params[19]>63;$('bypass').textContent=by?'Bypass włączony':'Bypass wyłączony';$('bypass').classList.toggle('on',by);
-  $('tuner').textContent=S.tuner?'Wyłącz tuner':'Włącz tuner';$('tuner').classList.toggle('on',!!S.tuner);
+  const by=S.params[19]>63;$('bypass').textContent=t(by?'bypon':'bypoff');$('bypass').classList.toggle('on',by);
+  $('tuner').textContent=t(S.tuner?'tunoff':'tunon');$('tuner').classList.toggle('on',!!S.tuner);
   PEDAL.forEach(([id,,opt])=>{const v=S.params[id];if(!opt)return setKnob('p'+id,v);const s=$('p'+id);s.disabled=v==null;
     if(v!=null)s.value=opt=='slot'?v:(opt.find(o=>v<=o[2])||opt[opt.length-1])[1]});
-  S.blocks.forEach(b=>{const t=$('b'+b.id);t.textContent=b.on?'Wł.':'Wył.';t.classList.toggle('on',!!b.on);t.setAttribute('aria-pressed',!!b.on);
+  S.blocks.forEach(b=>{const e=$('b'+b.id);e.textContent=t(b.on?'on':'off');e.classList.toggle('on',!!b.on);e.setAttribute('aria-pressed',!!b.on);
     b.knobs.forEach(k=>setKnob('k'+b.id+'_'+k.i,k.v))})}
 async function load(){
   clearTimeout(timer);
   if(!busy&&!Object.keys(pending).length&&!document.hidden){
     try{const r=await fetch('/openrig/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
-      if(!busy&&!Object.keys(pending).length){S=n;
-        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||'(bez nazwy)':'OpenRig';
-        $('info').textContent=S.ready?'Połączono, OpenRig '+S.fw:S.connected?'Pedał nie odpowiada. Zaktualizuj firmware OpenRig.':'Czekam na pedał. Podłącz Tonexa do sterownika.';
+      if(!busy&&!Object.keys(pending).length){S=n;if(S.lang!=null&&S.lang!=lang){lang=S.lang;texts();shape=''}
+        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):'OpenRig';
+        $('info').textContent=S.ready?t('connected')+' '+S.fw:S.connected?t('noreply'):t('waiting');
         // rebuild only when names or models change, so open details and focus survive
         const k=JSON.stringify([S.map,S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
         if(S.blocks.length||!S.ready){if(k!=shape){shape=k;build()}values()}}}
-    catch(e){$('info').textContent='Brak połączenia ze sterownikiem. Połącz telefon z jego Wi-Fi.'}}
+    catch(e){$('info').textContent=t('lost')}}
   clearTimeout(timer);timer=setTimeout(load,1500)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.v));
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
-load();
+texts();load();
 </script></body></html>

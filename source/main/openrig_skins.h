@@ -59,6 +59,9 @@ void openrig_settings_reset_buttons(void);
 uint8_t openrig_settings_hold_seconds(void);
 void openrig_settings_set_hold_seconds(uint8_t seconds);
 
+uint8_t openrig_settings_language(void);       // OpenRigLanguage
+void openrig_settings_set_language(uint8_t language);
+
 // Inputs of the external board (SX1509, 0 to 15) that the left and right switch are wired to.
 // Choosing the input of the other one exchanges them.
 uint8_t openrig_settings_input(uint8_t right);

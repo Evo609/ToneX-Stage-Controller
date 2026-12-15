@@ -9,6 +9,9 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # Force Ninja to use response files so command lines stay under the Windows limit
 set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON CACHE INTERNAL "")
 
+# The version in the image header: the board in it tells a flashing tool what it is looking at
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/version.txt" OPENRIG_CONTROLLER_VERSION LIMIT_COUNT 1)
+set(PROJECT_VER "openrig-ws43b-${OPENRIG_CONTROLLER_VERSION}")
 project(TonexController)
 
 if(CONFIG_TONEX_CONTROLLER_DISPLAY_FULL_UI)

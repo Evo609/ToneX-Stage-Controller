@@ -15,7 +15,9 @@ TTF = os.path.join(ROOT, "source", "components", "lvgl__lvgl", "scripts", "built
                    "Montserrat-Medium.ttf")
 MAIN = os.path.join(ROOT, "source", "main")
 BOLD = os.path.join(ROOT, "tools", "fonts", "Montserrat-Bold.ttf")
-ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
+# ASCII and the letters of the languages in openrig_lang.c
+ASCII = "".join(chr(c) for c in range(0x20, 0x7F)) + (
+    "\u00a1\u00bf\u2019" "ÀÁÂÄÇÈÉÊËÌÍÎÏÑÒÓÔÖÙÚÛÜßàáâäçèéêëìíîïñòóôöùúûü" "ŒœĄąĆćĘęŁłŃńŚśŹźŻż")
 # file, font name, size, glyphs, face, built-in font for the symbols
 FONTS = [
     ("openrig_note_font.c", "openrig_font_note", 120, "-ABCDEFG", TTF, None),
@@ -27,6 +29,7 @@ FONTS = [
     ("openrig_bold_36.c", "openrig_bold_36", 36, ASCII, BOLD, "lv_font_montserrat_36"),
     ("openrig_bold_28.c", "openrig_bold_28", 28, ASCII, BOLD, "lv_font_montserrat_30"),
     ("openrig_bold_22.c", "openrig_bold_22", 22, ASCII, BOLD, "lv_font_montserrat_24"),
+    ("openrig_medium_16.c", "openrig_medium_16", 16, ASCII, TTF, "lv_font_montserrat_16"),
     ("openrig_bold_18.c", "openrig_bold_18", 18, ASCII, BOLD, "lv_font_montserrat_20"),
 ]
 

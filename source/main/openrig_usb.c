@@ -333,7 +333,10 @@ uint8_t openrig_usb_get_status(OpenRigStatus* status)
     const OpenRigProtocolState* protocol = &session.protocol;
 
     memset(status, 0, sizeof(*status));
-    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(20)) != pdTRUE))
+    // Created with the first connection. Until then the answer is "not connected", not "unknown".
+    if (state_mutex == NULL)
+        return 1;
+    if (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(20)) != pdTRUE)
         return 0;
 
     status->connected = connected;

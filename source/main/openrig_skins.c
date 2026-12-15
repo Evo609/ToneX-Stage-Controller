@@ -25,6 +25,7 @@ limitations under the License.
 #include "nvs.h"
 
 #include "openrig_buttons.h"
+#include "openrig_lang.h"
 #include "openrig_protocol.h"
 
 // Written by skin_images/16bit/build_skins.py: a table of offset and size, then LVGL images
@@ -36,9 +37,10 @@ limitations under the License.
 
 #define SETTINGS_NAMESPACE      "openrig"
 #define SETTINGS_KEY            "ui"
-#define SETTINGS_VERSION        3
+#define SETTINGS_VERSION        4
 #define SETTINGS_SIZE_1         offsetof(Settings, hold_seconds)
 #define SETTINGS_SIZE_2         offsetof(Settings, input)
+#define SETTINGS_SIZE_3         offsetof(Settings, language)
 #define INPUT_COUNT             16
 #define HOLD_SECONDS            3
 
@@ -58,6 +60,8 @@ typedef struct
     uint8_t button[OPENRIG_BUTTON_COUNT];
     // since version 3: left, right
     uint8_t input[2];
+    // since version 4
+    uint8_t language;
 } Settings;
 
 static const char* TAG = "openrig_skins";
@@ -99,7 +103,8 @@ static void load_settings(void)
         if ((size == sizeof(stored)) && (stored.version == SETTINGS_VERSION))
             settings = stored;
         else if (((size == SETTINGS_SIZE_1) && (stored.version == 1)) ||
-                 ((size == SETTINGS_SIZE_2) && (stored.version == 2)))
+                 ((size == SETTINGS_SIZE_2) && (stored.version == 2)) ||
+                 ((size == SETTINGS_SIZE_3) && (stored.version == 3)))
         {
             // what came later keeps its defaults
             memcpy(&settings, &stored, size);
@@ -317,6 +322,20 @@ void openrig_settings_set_hold_seconds(uint8_t seconds)
     if ((seconds >= 1) && (seconds <= 3) && (seconds != settings.hold_seconds))
     {
         settings.hold_seconds = seconds;
+        settings_changed = 1;
+    }
+}
+
+uint8_t openrig_settings_language(void)
+{
+    return (settings.language < OPENRIG_LANG_COUNT) ? settings.language : OPENRIG_LANG_EN;
+}
+
+void openrig_settings_set_language(uint8_t language)
+{
+    if ((language < OPENRIG_LANG_COUNT) && (settings.language != language))
+    {
+        settings.language = language;
         settings_changed = 1;
     }
 }
