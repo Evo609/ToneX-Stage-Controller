@@ -524,6 +524,15 @@ void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMute
     ESP_LOGI(TAG, "Initialize LVGL library");
     lv_init();
     
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+    // The flush copies and returns at once, so a second buffer would never be used. One buffer of twice
+    // the height takes the same memory and draws the screen in half as many passes.
+    const uint32_t buffer_pixels = DISPLAY_LCD_H_RES * DRAW_BUFFER_SIZE * 2;
+    void* buf1 = heap_caps_malloc(buffer_pixels * sizeof(lv_color_t), MALLOC_CAP_DMA | MALLOC_CAP_32BIT);
+    assert(buf1);
+
+    lv_disp_draw_buf_init(&disp_buf, buf1, NULL, buffer_pixels);
+#else
     void *buf1 = NULL;
     void *buf2 = NULL;
     ESP_LOGI(TAG, "Allocate separate LVGL draw buffers from DMA capable ram");
@@ -535,6 +544,7 @@ void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMute
 
     // initialize LVGL draw buffers
     lv_disp_draw_buf_init(&disp_buf, buf1, buf2, DISPLAY_LCD_H_RES * DRAW_BUFFER_SIZE);
+#endif
 
     ESP_LOGI(TAG, "Register display driver to LVGL");
     lv_disp_drv_init(disp_drv);

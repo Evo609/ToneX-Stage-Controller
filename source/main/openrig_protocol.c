@@ -308,6 +308,14 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
             state->tuner_locked = payload[3] != 0;
         } break;
 
+        case OPENRIG_CMD_METERS:
+        {
+            if (payload_length < 2)
+                goto truncated;
+            state->meter_in = payload[0];
+            state->meter_out = payload[1];
+        } break;
+
         case OPENRIG_CMD_LOOPER_STATE:
         {
             if (payload_length < (3 + (4 * OPENRIG_LOOP_COUNT)))

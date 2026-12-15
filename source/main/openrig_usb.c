@@ -280,6 +280,15 @@ void openrig_usb_toggle_tuner(void)
     xSemaphoreGive(state_mutex);
 }
 
+void openrig_usb_set_meters(uint8_t on)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_set_meters(&session, on);
+    xSemaphoreGive(state_mutex);
+}
+
 void openrig_usb_set_looper_view(uint8_t open)
 {
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
@@ -339,6 +348,8 @@ uint8_t openrig_usb_get_status(OpenRigStatus* status)
     status->tuner_note = protocol->tuner_note;
     status->tuner_cents = protocol->tuner_cents;
     status->tuner_locked = protocol->tuner_locked;
+    status->clip_in = session.clip_in;
+    status->clip_out = session.clip_out;
     status->has_looper = (protocol->features & OPENRIG_FEATURE_LOOPER) != 0;
     status->looper = protocol->looper;
     status->sent_count = session.sent_count;

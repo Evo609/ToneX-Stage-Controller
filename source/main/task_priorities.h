@@ -28,7 +28,12 @@ extern "C" {
 #define DISPLAY_TASK_PRIORITY           (tskIDLE_PRIORITY + 2)
 #define CTRL_TASK_PRIORITY              (tskIDLE_PRIORITY + 3)
 #define MIDI_SERIAL_TASK_PRIORITY       (tskIDLE_PRIORITY + 2)
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+// above the display, so that a press is not read late while the screen is drawn
+#define FOOTSWITCH_TASK_PRIORITY        (tskIDLE_PRIORITY + 3)
+#else
 #define FOOTSWITCH_TASK_PRIORITY        (tskIDLE_PRIORITY + 1)
+#endif
 #define WIFI_TASK_PRIORITY              (tskIDLE_PRIORITY + 1)
 
 #ifdef __cplusplus

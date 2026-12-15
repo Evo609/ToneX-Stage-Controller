@@ -18,6 +18,10 @@ limitations under the License.
 
 #include <string.h>
 
+#define PARAMETER_LIMITER       42
+#define CLIP_LEVEL_IN           126         // -0.5 dBFS
+#define CLIP_LEVEL_OUT          127         // 0 dBFS
+
 #ifdef OPENRIG_CONTROLLER_NAME
 static const uint8_t controller_name[] = OPENRIG_CONTROLLER_NAME;
 #else
@@ -38,7 +42,21 @@ static int openrig_session_send(OpenRigSession* session, uint32_t now_ms, OpenRi
 static uint8_t openrig_session_streams(const OpenRigSession* session)
 {
     return (session->tuner_on ? OPENRIG_STREAM_TUNER : 0) |
+           (session->meters_on ? OPENRIG_STREAM_METERS : 0) |
            (session->looper_view ? OPENRIG_STREAM_LOOPER : 0);
+}
+
+static uint8_t openrig_session_selecting(const OpenRigSession* session)
+{
+    return session->select_pending || (session->select_state != OPENRIG_SELECT_IDLE);
+}
+
+// Shows the preset at once and forgets what belonged to the one before
+static void openrig_session_show_slot(OpenRigSession* session, uint8_t slot)
+{
+    session->protocol.active_slot = slot;
+    session->protocol.blocks_known = 0;
+    session->protocol.parameters_known = 0;
 }
 
 static void openrig_session_clear_pending_edits(OpenRigSession* session)
@@ -144,6 +162,7 @@ uint8_t openrig_session_ready(const OpenRigSession* session)
 
 void openrig_session_on_message(OpenRigSession* session, const uint8_t* message, size_t length)
 {
+    uint8_t shown_slot = session->protocol.active_slot;
     uint8_t tuner_was_valid = session->protocol.parameter_valid[OPENRIG_TUNER_PARAMETER_ID];
     uint8_t tuner_before = session->protocol.parameters[OPENRIG_TUNER_PARAMETER_ID];
     uint8_t command;
@@ -164,7 +183,79 @@ void openrig_session_on_message(OpenRigSession* session, const uint8_t* message,
         case OPENRIG_CMD_PRESET:
             // The pedal changed preset itself; never override it with an older request.
             session->select_pending = 0;
+            session->select_state = OPENRIG_SELECT_IDLE;
             openrig_session_clear_pending_edits(session);
+            break;
+
+        case OPENRIG_CMD_PRESETS:
+            if (openrig_session_selecting(session))
+                session->protocol.active_slot = shown_slot;
+            if (session->early_steps != 0)
+            {
+                int8_t steps = session->early_steps;
+
+                session->early_steps = 0;
+                for (; steps > 0; steps--)
+                    openrig_session_step_preset_wrap(session, 1, session->early_wrap);
+                for (; steps < 0; steps++)
+                    openrig_session_step_preset_wrap(session, -1, session->early_wrap);
+            }
+            break;
+
+        case OPENRIG_CMD_BLOCKS:
+        {
+            uint8_t slot = session->protocol.active_slot;
+
+            if (!openrig_session_selecting(session))
+                break;
+            if (!session->select_pending && (slot == session->select_slot))
+            {
+                session->select_state = OPENRIG_SELECT_IDLE;
+            }
+            else if (!session->select_pending && (session->select_state == OPENRIG_SELECT_CHECK))
+            {
+                // It really plays another one. Ask again, and in the end show what plays.
+                if (session->select_tries < OPENRIG_SESSION_SELECT_TRIES)
+                {
+                    session->select_pending = 1;
+                    openrig_session_show_slot(session, session->select_slot);
+                }
+                else
+                {
+                    session->select_state = OPENRIG_SELECT_IDLE;
+                    session->params_get_pending = 1;
+                }
+            }
+            else
+            {
+                // the late answer to an earlier change
+                openrig_session_show_slot(session, session->select_slot);
+            }
+        } break;
+
+        case OPENRIG_CMD_ERROR:
+            if (session->protocol.error_code != OPENRIG_ERROR_BUSY)
+                break;
+            if (session->protocol.error_command == OPENRIG_CMD_SELECT_PRESET)
+            {
+                if (session->select_state == OPENRIG_SELECT_SENT)
+                    session->select_state = OPENRIG_SELECT_REFUSED;
+            }
+            else if ((session->protocol.error_command == OPENRIG_CMD_SET_PARAM) ||
+                     (session->protocol.error_command == OPENRIG_CMD_BLOCK_SET_PARAM) ||
+                     (session->protocol.error_command == OPENRIG_CMD_BLOCK_SET_ENABLE))
+            {
+                // the edit was not made: read back what the pedal has
+                session->blocks_get_pending = (session->protocol.features & OPENRIG_FEATURE_BLOCKS) != 0;
+                session->params_get_pending = 1;
+            }
+            break;
+
+        case OPENRIG_CMD_METERS:
+            session->clip_in_seen |= session->protocol.meter_in >= CLIP_LEVEL_IN;
+            // the limiter holds the output below the point where it clips
+            session->clip_out_seen |= (session->protocol.meter_out >= CLIP_LEVEL_OUT) &&
+                                      (session->protocol.parameters[PARAMETER_LIMITER] < 64);
             break;
 
         case OPENRIG_CMD_PARAM:
@@ -199,6 +290,77 @@ void openrig_session_on_message(OpenRigSession* session, const uint8_t* message,
     }
 }
 
+static void openrig_session_hold_clip(uint8_t* seen, uint8_t* shown, uint32_t* since, uint32_t now_ms)
+{
+    if (*seen)
+    {
+        *seen = 0;
+        *shown = 1;
+        *since = now_ms;
+    }
+    else if (*shown && ((now_ms - *since) >= OPENRIG_SESSION_CLIP_HOLD_MS))
+    {
+        *shown = 0;
+    }
+}
+
+// Makes sure that the preset on the screen is the one that plays
+static void openrig_session_follow_select(OpenRigSession* session, uint32_t now_ms)
+{
+    uint32_t waited = now_ms - session->select_ms;
+
+    if (session->select_pending)
+        return;
+
+    switch (session->select_state)
+    {
+        case OPENRIG_SELECT_REFUSED:
+            if (waited < OPENRIG_SESSION_SELECT_RETRY_MS)
+                break;
+            if (session->select_tries < OPENRIG_SESSION_SELECT_TRIES)
+            {
+                session->select_pending = 1;
+                break;
+            }
+            session->select_state = OPENRIG_SELECT_CHECK;
+            session->select_ms = now_ms;
+            session->blocks_get_pending = 1;
+            break;
+
+        case OPENRIG_SELECT_SENT:
+        case OPENRIG_SELECT_CHECK:
+            if (waited < OPENRIG_SESSION_SELECT_TIMEOUT_MS)
+                break;
+            session->select_state = OPENRIG_SELECT_CHECK;
+            session->select_ms = now_ms;
+            session->blocks_get_pending = 1;
+            break;
+
+        default:
+            break;
+    }
+}
+
+// An answer can get lost. Without this the screen would wait for it forever.
+static void openrig_session_resync(OpenRigSession* session, uint32_t now_ms)
+{
+    uint8_t has_blocks = (session->protocol.features & OPENRIG_FEATURE_BLOCKS) != 0;
+
+    if (openrig_session_selecting(session) ||
+        ((session->protocol.blocks_known || !has_blocks) && session->protocol.parameters_known))
+    {
+        session->resync_ms = now_ms;
+    }
+    else if ((now_ms - session->resync_ms) >= OPENRIG_SESSION_RESYNC_MS)
+    {
+        session->resync_ms = now_ms;
+        if (has_blocks && !session->protocol.blocks_known)
+            session->blocks_get_pending = 1;
+        if (!session->protocol.parameters_known)
+            session->params_get_pending = 1;
+    }
+}
+
 void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendFn send, void* context)
 {
     uint8_t payload[5 + sizeof(controller_name) - 1];
@@ -227,23 +389,40 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
         {
             session->hello_status = OPENRIG_HELLO_TIMEOUT;
         }
+        session->resync_ms = now_ms;
         return;
     }
 
     if (!session->protocol.compatible)
         return;
 
-    if (!session->presets_requested)
+    openrig_session_hold_clip(&session->clip_in_seen, &session->clip_in, &session->clip_in_ms, now_ms);
+    openrig_session_hold_clip(&session->clip_out_seen, &session->clip_out, &session->clip_out_ms, now_ms);
+    openrig_session_follow_select(session, now_ms);
+    openrig_session_resync(session, now_ms);
+
+    if (!session->presets_requested ||
+        (!session->protocol.presets_known && ((now_ms - session->presets_sent_ms) >= OPENRIG_SESSION_RESYNC_MS)))
     {
         if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_PRESETS_GET, NULL, 0) == 0)
+        {
             session->presets_requested = 1;
+            session->presets_sent_ms = now_ms;
+        }
     }
 
     if (session->select_pending)
     {
         payload[0] = session->select_slot;
         if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SELECT_PRESET, payload, 1) == 0)
+        {
             session->select_pending = 0;
+            session->select_tries++;
+            session->select_ms = now_ms;
+            // without BLOCKS there is nothing to check it with
+            session->select_state = (session->protocol.features & OPENRIG_FEATURE_BLOCKS) ?
+                                    OPENRIG_SELECT_SENT : OPENRIG_SELECT_IDLE;
+        }
     }
 
     if (session->blocks_get_pending)
@@ -269,7 +448,7 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
     }
 
     if (session->subscribe_pending ||
-        ((session->tuner_on || session->looper_view) && ((now_ms - session->last_tx_ms) >= OPENRIG_SESSION_KEEPALIVE_MS)))
+        ((openrig_session_streams(session) != 0) && ((now_ms - session->last_tx_ms) >= OPENRIG_SESSION_KEEPALIVE_MS)))
     {
         payload[0] = openrig_session_streams(session);
         if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SUBSCRIBE, payload, 1) == 0)
@@ -298,12 +477,20 @@ void openrig_session_step_preset(OpenRigSession* session, int delta)
 void openrig_session_step_preset_wrap(OpenRigSession* session, int delta, uint8_t wrap)
 {
     uint8_t current;
-    uint8_t known = session->protocol.preset_count > 0;
 
     if (!openrig_session_ready(session) || (delta == 0))
         return;
 
-    current = session->select_pending ? session->select_slot : session->protocol.active_slot;
+    // Without the list an empty slot could be chosen, so the press waits for it
+    if (!session->protocol.presets_known)
+    {
+        if ((session->early_steps > -OPENRIG_PRESET_COUNT) && (session->early_steps < OPENRIG_PRESET_COUNT))
+            session->early_steps += (delta > 0) ? 1 : -1;
+        session->early_wrap = wrap;
+        return;
+    }
+
+    current = openrig_session_selecting(session) ? session->select_slot : session->protocol.active_slot;
     if (current >= OPENRIG_PRESET_COUNT)
         current = 0;
 
@@ -318,18 +505,9 @@ void openrig_session_step_preset_wrap(OpenRigSession* session, int delta, uint8_
             next -= OPENRIG_PRESET_COUNT;
         current = (uint8_t)next;
 
-        if (!known || ((session->protocol.preset[current].flags & 1U) != 0))
+        if ((session->protocol.preset[current].flags & 1U) != 0)
         {
-            if (current == session->protocol.active_slot && !session->select_pending)
-                return;
-
-            // Controller actions are not echoed, so reflect the selection locally.
-            openrig_session_clear_pending_edits(session);
-            session->protocol.blocks_known = 0;
-            session->protocol.parameters_known = 0;
-            session->protocol.active_slot = current;
-            session->select_slot = current;
-            session->select_pending = 1;
+            openrig_session_select_preset(session, current);
             return;
         }
     }
@@ -342,14 +520,16 @@ void openrig_session_select_preset(OpenRigSession* session, uint8_t slot)
     if (session->protocol.preset_count > 0 &&
         ((session->protocol.preset[slot].flags & 1U) == 0))
         return;
-    if ((slot == session->protocol.active_slot) && !session->select_pending)
+    if ((slot == session->protocol.active_slot) && !openrig_session_selecting(session))
+        return;
+    if (openrig_session_selecting(session) && (slot == session->select_slot))
         return;
 
+    // Controller actions are not echoed, so reflect the selection locally.
     openrig_session_clear_pending_edits(session);
-    session->protocol.blocks_known = 0;
-    session->protocol.parameters_known = 0;
-    session->protocol.active_slot = slot;
+    openrig_session_show_slot(session, slot);
     session->select_slot = slot;
+    session->select_tries = 0;
     session->select_pending = 1;
 }
 
@@ -429,6 +609,18 @@ void openrig_session_set_tuner(OpenRigSession* session, uint8_t enabled)
     session->tuner_change_pending = 1;
     if (!enabled)
         session->protocol.tuner_active = 0;
+}
+
+void openrig_session_set_meters(OpenRigSession* session, uint8_t on)
+{
+    if (!openrig_session_ready(session) || !(session->protocol.features & OPENRIG_FEATURE_METERS))
+        return;
+
+    on = on ? 1 : 0;
+    if (on == session->meters_on)
+        return;
+    session->meters_on = on;
+    session->subscribe_pending = 1;
 }
 
 void openrig_session_set_looper_view(OpenRigSession* session, uint8_t open)

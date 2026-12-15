@@ -51,6 +51,8 @@ typedef struct
     uint8_t tuner_note;
     int8_t tuner_cents;
     uint8_t tuner_locked;
+    uint8_t clip_in;            // the input or output clipped a moment ago
+    uint8_t clip_out;
     uint8_t has_looper;
     OpenRigLooper looper;
     uint32_t sent_count;
@@ -75,6 +77,7 @@ void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value
 void openrig_usb_set_tuner(uint8_t enabled);
 void openrig_usb_toggle_tuner(void);
 uint8_t openrig_usb_tuner_on(void);
+void openrig_usb_set_meters(uint8_t on);
 void openrig_usb_set_looper_view(uint8_t open);
 void openrig_usb_looper(uint8_t op, uint8_t loop, uint8_t value);
 uint8_t openrig_usb_get_status(OpenRigStatus* status);

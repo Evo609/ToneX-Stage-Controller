@@ -124,9 +124,16 @@ enum OpenRigFootswitchState
     OPENRIG_FOOTSWITCH_WAIT_RELEASE
 };
 
-static uint8_t openrig_footswitch_state;
-static uint32_t openrig_footswitch_press_ms;
-static uint8_t openrig_footswitch_fired;
+typedef struct
+{
+    uint8_t state;
+    uint8_t fired;
+    uint32_t press_ms;
+} tOpenRigFootswitch;
+
+// two switches on the board, or two on the external expander
+static tOpenRigFootswitch openrig_onboard;
+static tOpenRigFootswitch openrig_external;
 #endif
 
 static const __attribute__((unused)) tFootswitchLayoutEntry FootswitchLayouts[FOOTSWITCH_LAYOUT_LAST] = 
@@ -535,9 +542,9 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
 }
 
 #if OPENRIG_FOOTSWITCH_HANDLER
-// Left (FS2 input, or FS1 when swapped): previous preset, fires once after a short debounce.
-// Right (the other one): next preset on release; held 3 s toggles the tuner.
-// While the tuner is open, a short press of either switch closes it instead.
+// Left: previous preset, fires once after a short debounce.
+// Right: next preset on release; held 3 s toggles the tuner instead.
+// While the tuner is open, a short press of either switch closes it.
 static void openrig_footswitch_short_press(int delta)
 {
     if (openrig_usb_tuner_on())
@@ -546,13 +553,82 @@ static void openrig_footswitch_short_press(int delta)
         openrig_usb_step_preset(delta);
 }
 
+static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, uint8_t right, uint32_t now)
+{
+    uint32_t held = now - control->press_ms;
+
+    switch (control->state)
+    {
+        case OPENRIG_FOOTSWITCH_IDLE:
+        {
+            if (left || right)
+            {
+                control->state = (left && right) ? OPENRIG_FOOTSWITCH_WAIT_RELEASE :
+                                 (left ? OPENRIG_FOOTSWITCH_LEFT : OPENRIG_FOOTSWITCH_RIGHT);
+                control->press_ms = now;
+                control->fired = 0;
+            }
+        } break;
+
+        case OPENRIG_FOOTSWITCH_LEFT:
+        {
+            if (!left)
+            {
+                control->state = OPENRIG_FOOTSWITCH_IDLE;
+            }
+            else if (right)
+            {
+                control->state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
+            }
+            else if (!control->fired && (held >= OPENRIG_PRESS_MIN_MS))
+            {
+                control->fired = 1;
+                openrig_footswitch_short_press(-1);
+            }
+        } break;
+
+        case OPENRIG_FOOTSWITCH_RIGHT:
+        {
+            if (left)
+            {
+                control->state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
+            }
+            else if (right)
+            {
+                if (!control->fired && (held >= OPENRIG_TUNER_HOLD_MS))
+                {
+                    control->fired = 1;
+                    openrig_usb_toggle_tuner();
+                }
+            }
+            else
+            {
+                if (!control->fired && (held >= OPENRIG_PRESS_MIN_MS))
+                    openrig_footswitch_short_press(1);
+                control->state = OPENRIG_FOOTSWITCH_IDLE;
+            }
+        } break;
+
+        case OPENRIG_FOOTSWITCH_WAIT_RELEASE:
+        default:
+        {
+            if (!left && !right)
+                control->state = OPENRIG_FOOTSWITCH_IDLE;
+        } break;
+    }
+}
+
+static uint32_t openrig_footswitch_now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000U);
+}
+
+// Onboard inputs: left is FS2 and right is FS1, or the other way round when swapped
 static void footswitch_handle_openrig(tFootswitchHandler* handler)
 {
     uint16_t values = 0;
     uint8_t left = 0;
     uint8_t right = 0;
-    uint32_t now = (uint32_t)(esp_timer_get_time() / 1000U);
-    uint32_t held;
 
     if (handler->footswitch_multiple_reader(&values) != ESP_OK)
         return;
@@ -567,68 +643,18 @@ static void footswitch_handle_openrig(tFootswitchHandler* handler)
         left = right;
         right = other;
     }
+    openrig_footswitch_run(&openrig_onboard, left, right, openrig_footswitch_now_ms());
+}
 
-    held = now - openrig_footswitch_press_ms;
+// External switches: left is input 0 and right is input 1; the reader exchanges them when swapped
+static void footswitch_handle_openrig_external(tFootswitchHandler* handler)
+{
+    uint8_t left;
+    uint8_t right;
 
-    switch (openrig_footswitch_state)
-    {
-        case OPENRIG_FOOTSWITCH_IDLE:
-        {
-            if (left || right)
-            {
-                openrig_footswitch_state = (left && right) ? OPENRIG_FOOTSWITCH_WAIT_RELEASE :
-                                           (left ? OPENRIG_FOOTSWITCH_LEFT : OPENRIG_FOOTSWITCH_RIGHT);
-                openrig_footswitch_press_ms = now;
-                openrig_footswitch_fired = 0;
-            }
-        } break;
-
-        case OPENRIG_FOOTSWITCH_LEFT:
-        {
-            if (!left)
-            {
-                openrig_footswitch_state = OPENRIG_FOOTSWITCH_IDLE;
-            }
-            else if (right)
-            {
-                openrig_footswitch_state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
-            }
-            else if (!openrig_footswitch_fired && (held >= OPENRIG_PRESS_MIN_MS))
-            {
-                openrig_footswitch_fired = 1;
-                openrig_footswitch_short_press(-1);
-            }
-        } break;
-
-        case OPENRIG_FOOTSWITCH_RIGHT:
-        {
-            if (left)
-            {
-                openrig_footswitch_state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
-            }
-            else if (right)
-            {
-                if (!openrig_footswitch_fired && (held >= OPENRIG_TUNER_HOLD_MS))
-                {
-                    openrig_footswitch_fired = 1;
-                    openrig_usb_toggle_tuner();
-                }
-            }
-            else
-            {
-                if (!openrig_footswitch_fired && (held >= OPENRIG_PRESS_MIN_MS))
-                    openrig_footswitch_short_press(1);
-                openrig_footswitch_state = OPENRIG_FOOTSWITCH_IDLE;
-            }
-        } break;
-
-        case OPENRIG_FOOTSWITCH_WAIT_RELEASE:
-        default:
-        {
-            if (!left && !right)
-                openrig_footswitch_state = OPENRIG_FOOTSWITCH_IDLE;
-        } break;
-    }
+    if ((handler->footswitch_single_reader(0, &left) == ESP_OK) &&
+        (handler->footswitch_single_reader(1, &right) == ESP_OK))
+        openrig_footswitch_run(&openrig_external, left, right, openrig_footswitch_now_ms());
 }
 #endif
 
@@ -1111,6 +1137,11 @@ void footswitch_task(void *arg)
             {
                 case FOOTSWITCH_LAYOUT_1X2:
                 {
+#if OPENRIG_FOOTSWITCH_HANDLER
+                    if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                        footswitch_handle_openrig_external(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS]);
+                    else
+#endif
                     // run dual mode next/previous
                     footswitch_handle_dual_mode(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS]);
                 } break;

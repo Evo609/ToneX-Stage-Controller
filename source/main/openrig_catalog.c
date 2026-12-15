@@ -120,6 +120,7 @@ static const OpenRigCatalogModel k_models[] = {
     { 14, 5, "Octave (Hold)", { "Level", "Onset", "Sensitivity", "Drift" }, 0x0F },
     { 14, 6, "Octave + 5th (Hold)", { "Level", "Onset", "Sensitivity", "Drift" }, 0x0F },
     { 14, 7, "Two Octaves (Hold)", { "Level", "Onset", "Sensitivity", "Drift" }, 0x0F },
+    { 15, 0, "Dynamic EQ", { "Amount", "Level", "Threshold", "Unused" }, 0x07 },
     { 32, 0, "NAM A2-Lite Capture (.nam / .namb)", { "Input", "Output", "Mix", "Align Delay" }, 0x0F },
     { 32, 1, "Fender '65 Twin Reverb (Blackface Clean)", { "Preamp Gain", "Master", "Presence", "Level" }, 0x0F },
     { 32, 2, "Fender '59 Bassman Tweed (Warm Blues Breakup)", { "Preamp Gain", "Master", "Presence", "Level" }, 0x0F },
@@ -183,6 +184,7 @@ const char* openrig_catalog_category_name(uint8_t category)
         { 12, "Audio Freeze" },
         { 13, "Boost / Fuzz" },
         { 14, "Feedbacker" },
+        { 15, "Dynamic EQ" },
         { 32, "Amp" },
         { 33, "Cab" },
     };

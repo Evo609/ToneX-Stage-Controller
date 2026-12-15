@@ -58,6 +58,7 @@ enum OpenRigHostCommand
 
 enum OpenRigPedalCommand
 {
+    OPENRIG_CMD_METERS = 0x42,
     OPENRIG_CMD_TUNER = 0x49,
     OPENRIG_CMD_LOOPER_STATE = 0x5C,
     OPENRIG_CMD_PARAM = 0x5D,
@@ -109,6 +110,7 @@ typedef struct
     uint8_t parameter[OPENRIG_BLOCK_PARAMETER_COUNT];
 } OpenRigBlock;
 
+#define OPENRIG_ERROR_BUSY                  4
 #define OPENRIG_LOOP_COUNT                  3
 
 enum OpenRigLoopState
@@ -170,6 +172,9 @@ typedef struct
     uint8_t tuner_note;
     int8_t tuner_cents;
     uint8_t tuner_locked;
+
+    uint8_t meter_in;                           // peaks in 0.5 dB steps, 127 = 0 dBFS
+    uint8_t meter_out;
 
     OpenRigLooper looper;
 
