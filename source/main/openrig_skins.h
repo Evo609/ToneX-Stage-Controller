@@ -59,6 +59,11 @@ void openrig_settings_reset_buttons(void);
 uint8_t openrig_settings_hold_seconds(void);
 void openrig_settings_set_hold_seconds(uint8_t seconds);
 
+// Inputs of the external board (SX1509, 0 to 15) that the left and right switch are wired to.
+// Choosing the input of the other one exchanges them.
+uint8_t openrig_settings_input(uint8_t right);
+void openrig_settings_set_input(uint8_t right, uint8_t input);
+
 // Writes changed settings to flash. Not from an LVGL event: it needs the stack.
 void openrig_settings_save(void);
 

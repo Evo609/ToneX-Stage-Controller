@@ -36,8 +36,10 @@ limitations under the License.
 
 #define SETTINGS_NAMESPACE      "openrig"
 #define SETTINGS_KEY            "ui"
-#define SETTINGS_VERSION        2
+#define SETTINGS_VERSION        3
 #define SETTINGS_SIZE_1         offsetof(Settings, hold_seconds)
+#define SETTINGS_SIZE_2         offsetof(Settings, input)
+#define INPUT_COUNT             16
 #define HOLD_SECONDS            3
 
 typedef struct
@@ -54,6 +56,8 @@ typedef struct
     // since version 2
     uint8_t hold_seconds;
     uint8_t button[OPENRIG_BUTTON_COUNT];
+    // since version 3: left, right
+    uint8_t input[2];
 } Settings;
 
 static const char* TAG = "openrig_skins";
@@ -76,7 +80,8 @@ static Settings settings =
     {
         OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, OPENRIG_ACTION_TUNER,
         [OPENRIG_BUTTON_PROGRAM ... (OPENRIG_BUTTON_COUNT - 1)] = OPENRIG_ACTION_DEFAULT
-    }
+    },
+    .input = { 0, 1 }
 };
 static uint8_t settings_changed;
 
@@ -93,10 +98,11 @@ static void load_settings(void)
     {
         if ((size == sizeof(stored)) && (stored.version == SETTINGS_VERSION))
             settings = stored;
-        else if ((size == SETTINGS_SIZE_1) && (stored.version == 1))
+        else if (((size == SETTINGS_SIZE_1) && (stored.version == 1)) ||
+                 ((size == SETTINGS_SIZE_2) && (stored.version == 2)))
         {
-            // the buttons came later and keep their defaults
-            memcpy(&settings, &stored, SETTINGS_SIZE_1);
+            // what came later keeps its defaults
+            memcpy(&settings, &stored, size);
             settings.version = SETTINGS_VERSION;
         }
     }
@@ -313,6 +319,25 @@ void openrig_settings_set_hold_seconds(uint8_t seconds)
         settings.hold_seconds = seconds;
         settings_changed = 1;
     }
+}
+
+uint8_t openrig_settings_input(uint8_t right)
+{
+    uint8_t input = settings.input[right ? 1 : 0];
+
+    return (input < INPUT_COUNT) ? input : (right ? 1 : 0);
+}
+
+void openrig_settings_set_input(uint8_t right, uint8_t input)
+{
+    uint8_t before = openrig_settings_input(right);
+
+    if ((input >= INPUT_COUNT) || (input == before))
+        return;
+    if (openrig_settings_input(!right) == input)
+        settings.input[right ? 0 : 1] = before;
+    settings.input[right ? 1 : 0] = input;
+    settings_changed = 1;
 }
 
 void openrig_settings_save(void)

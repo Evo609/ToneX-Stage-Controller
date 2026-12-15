@@ -127,6 +127,14 @@ static void build_state(Json* json, const OpenRigStatus* status)
     }
     for (uint8_t button = 0; button < OPENRIG_BUTTON_COUNT; button++)
         json_add(json, "%s%u", button ? "," : "", openrig_button_action(button));
+    {
+        OpenRigInputs inputs;
+
+        // the external board: found, used, left, right, pressed last (255: none yet)
+        openrig_inputs_get(&inputs);
+        json_add(json, "],\"ext\":[%u,%u,%u,%u,%u", inputs.found, inputs.used, openrig_settings_input(0),
+                 openrig_settings_input(1), inputs.last);
+    }
     // what the program numbers do by default
     json_add(json, "],\"map\":[");
     for (uint8_t program = 0; program < (OPENRIG_BUTTON_COUNT - OPENRIG_BUTTON_PROGRAM); program++)
@@ -189,6 +197,8 @@ static uint8_t run_command(const char* text)
         openrig_settings_set_hold_seconds((uint8_t)a);
     else if ((command == 'w') && (count == 2))
         openrig_settings_set_swap_footswitches((uint8_t)a);
+    else if ((command == 'i') && (count == 3) && (a < 2) && (b < 16))
+        openrig_settings_set_input((uint8_t)a, (uint8_t)b);
     else if ((command == 'd') && (count == 2))
         openrig_settings_reset_buttons();
     else

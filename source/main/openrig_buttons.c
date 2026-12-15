@@ -35,6 +35,7 @@ limitations under the License.
 
 static uint8_t last_button;
 static uint8_t last_count;
+static OpenRigInputs external = { .last = OPENRIG_INPUT_NONE };
 
 static uint8_t is_effect(uint8_t category)
 {
@@ -199,6 +200,30 @@ uint8_t openrig_button_program(uint8_t program)
         return 0;
     openrig_action_run(action);
     return 1;
+}
+
+void openrig_inputs_found(uint8_t found, uint8_t used)
+{
+    external.found = found;
+    external.used = used;
+}
+
+void openrig_inputs_update(uint16_t pressed)
+{
+    uint16_t fresh = pressed & (uint16_t)~external.pressed;
+
+    for (uint8_t input = 0; input < 16; input++)
+    {
+        // a single switch; more at once is a chord or a bad read
+        if (fresh == (1U << input))
+            external.last = input;
+    }
+    external.pressed = pressed;
+}
+
+void openrig_inputs_get(OpenRigInputs* inputs)
+{
+    *inputs = external;
 }
 
 uint8_t openrig_button_last(uint8_t* count)

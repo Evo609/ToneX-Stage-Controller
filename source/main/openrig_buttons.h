@@ -68,6 +68,21 @@ void openrig_button_run(uint8_t button);
 // A program change. Returns 0 when the normal handling should select a preset.
 uint8_t openrig_button_program(uint8_t program);
 
+// The external board as the footswitch task sees it, for the page that tells which input is which
+#define OPENRIG_INPUT_NONE      0xFF
+
+typedef struct
+{
+    uint8_t found;              // the board answered at startup
+    uint8_t used;               // its layout is the one with a left and a right switch
+    uint8_t last;               // input pressed last, or OPENRIG_INPUT_NONE
+    uint16_t pressed;           // inputs that are pressed now
+} OpenRigInputs;
+
+void openrig_inputs_found(uint8_t found, uint8_t used);
+void openrig_inputs_update(uint16_t pressed);
+void openrig_inputs_get(OpenRigInputs* inputs);
+
 // The button used last, for the screen that assigns them; "count" changes with every use
 uint8_t openrig_button_last(uint8_t* count);
 

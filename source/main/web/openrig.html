@@ -35,6 +35,7 @@ a{color:var(--accent)}
 <section id="efekty"><div id="blocks"></div></section>
 <section id="pedal"><div class="card" id="pedalset"></div>
 <div class="card"><h2>Przyciski</h2><p id="hint">Naciśnij przycisk na podłodze, a zaznaczy się na liście.</p><div id="buttons"></div></div>
+<div class="card" id="wiring"><h2>Podłączenie przycisków (SX1509)</h2><p id="extinfo"></p><div id="inputs"></div></div>
 <div class="card"><h2>Sterownik</h2><p>Bluetooth, MIDI, przyciski, obrót ekranu i Wi-Fi:</p><p><a href="/">Ustawienia sterownika</a></p></div></section>
 </main>
 <nav><button data-v="presety" class="on">Presety</button><button data-v="brzmienie">Brzmienie</button><button data-v="efekty">Efekty</button><button data-v="pedal">Pedał</button></nav>
@@ -85,8 +86,13 @@ function buildButtons(){
   x.onclick=()=>{if(!sure){sure=1;x.textContent='Na pewno? Dotknij jeszcze raz';setTimeout(()=>{sure=0;x.textContent='Przywróć domyślne'},4000);return}
     sure=0;x.textContent='Przywróć domyślne';send('d','d 1')};
   box.append(h,w,x)}
+function buildInputs(){
+  if(!S.ext)return;
+  $('inputs').replaceChildren(...['Lewy przycisk','Prawy przycisk'].map((n,i)=>{
+    const d=pick(n,'in'+i,v=>send('in'+i,'i '+i+' '+v));
+    for(let k=0;k<16;k++)d.querySelector('select').add(new Option('Wejście '+(k+1)+' (IO'+k+')',k));return d}))}
 function build(){
-  buildButtons();
+  buildButtons();buildInputs();
   $('presets').replaceChildren(...S.presets.map((p,i)=>{const b=document.createElement('button');b.innerHTML='<small></small><span></span>';
     b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||'(bez nazwy)':'pusty';b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
   if(!$('p14')){
@@ -108,6 +114,9 @@ function build(){
     if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">Parametry</summary>';
       d.append(...b.knobs.map(k=>knob(k.name,'k'+b.id+'_'+k.i,'k '+b.id+' '+k.i)));c.append(d)}return c}))}
 function values(){
+  if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(s&&document.activeElement!=s)s.value=v;s.disabled=!found||!used});
+    $('extinfo').textContent=!found?'Nie wykryto płytki SX1509.':!used?'Wejścia można tu wybrać, gdy w ustawieniach sterownika External FS ma układ „1x2 Next/Previous”.':
+      last==255?'Naciśnij przycisk, a pokażę numer jego wejścia.':'Ostatnio wciśnięte: wejście '+(last+1)+' (IO'+last+').'}
   if(S.buttons){S.buttons.forEach((a,i)=>{const s=$('a'+i);if(s&&document.activeElement!=s)s.value=a});
     $('hold').value=S.hold;$('swap').value=S.swap;
     if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i==S.last[0]));

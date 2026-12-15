@@ -643,15 +643,17 @@ static void footswitch_handle_openrig(tFootswitchHandler* handler)
     openrig_footswitch_run(&openrig_onboard, left, right, openrig_footswitch_now_ms());
 }
 
-// External switches: left is input 0 and right is input 1; the reader exchanges them when swapped
+// External switches: which input is left and which is right is a setting
 static void footswitch_handle_openrig_external(tFootswitchHandler* handler)
 {
-    uint8_t left;
-    uint8_t right;
+    uint16_t pressed;
+    uint8_t swap = openrig_settings_swap_footswitches();
 
-    if ((handler->footswitch_single_reader(0, &left) == ESP_OK) &&
-        (handler->footswitch_single_reader(1, &right) == ESP_OK))
-        openrig_footswitch_run(&openrig_external, left, right, openrig_footswitch_now_ms());
+    if (handler->footswitch_multiple_reader(&pressed) != ESP_OK)
+        return;
+    openrig_inputs_update(pressed);
+    openrig_footswitch_run(&openrig_external, (pressed >> openrig_settings_input(swap)) & 1U,
+                           (pressed >> openrig_settings_input(!swap)) & 1U, openrig_footswitch_now_ms());
 }
 #endif
 
@@ -1025,6 +1027,11 @@ void footswitch_task(void *arg)
 
     // get preset switching layout for external footswitches
     FootswitchControl.external_switch_mode = control_get_config_item_int(CONFIG_ITEM_EXT_FOOTSW_PRESET_LAYOUT);
+
+#if OPENRIG_FOOTSWITCH_HANDLER
+    openrig_inputs_found(FootswitchControl.io_expander_ok,
+                         FootswitchControl.external_switch_mode == FOOTSWITCH_LAYOUT_1X2);
+#endif
 
     // load config for external effect buttons
     for (configs = 0; configs < MAX_EXTERNAL_EFFECT_FOOTSWITCHES; configs++)
