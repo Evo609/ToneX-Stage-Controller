@@ -48,6 +48,7 @@ limitations under the License.
 #include <esp_http_server.h>
 #include "control.h"
 #include "wifi_config.h"
+#include "openrig_web.h"
 #include "usb_comms.h"
 #include "task_priorities.h"
 #include "tonex_params.h"
@@ -1796,7 +1797,7 @@ static esp_err_t embedded_files_handler(httpd_req_t *req)
         httpd_resp_set_hdr(req, "Cache-Control", "public, max-age=604800");
         return httpd_resp_send(req, (const char*)web_bootstrap_css_start, web_bootstrap_css_end - web_bootstrap_css_start);
     }
-    else if (strcmp(requested, "script.js") == 0) 
+    else if ((strcmp(requested, "script.js") == 0) || (strcmp(requested, "script.js?openrig1") == 0)) 
     {
         extern const unsigned char web_script_js_start[] asm("_binary_script_js_start");
         extern const unsigned char web_script_js_end[]   asm("_binary_script_js_end");
@@ -1930,6 +1931,10 @@ static esp_err_t http_server_init(void)
     http_config.ctrl_port          = 32768;
     http_config.max_open_sockets   = 6;
     http_config.max_uri_handlers   = 2;
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+    http_config.max_uri_handlers   += OPENRIG_WEB_HANDLERS;
+    http_config.stack_size         += 1024;
+#endif
     http_config.max_resp_headers   = 8;
     http_config.backlog_conn       = 1;
     http_config.keep_alive_enable  = true;
@@ -1948,6 +1953,10 @@ static esp_err_t http_server_init(void)
             // Registering the ws handler
             ESP_LOGI(TAG, "Registering ws handler");
             httpd_register_uri_handler(http_server, &ws);
+
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+            openrig_web_register(http_server);
+#endif
 
             ESP_LOGI(TAG, "Http register uri 1");
     	    //httpd_register_uri_handler(http_server, &index_get);

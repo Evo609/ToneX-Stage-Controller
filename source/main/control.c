@@ -36,6 +36,7 @@ limitations under the License.
 #include "main.h"
 #include "control.h"
 #include "usb_comms.h"
+#include "openrig_usb.h"
 #include "usb/usb_host.h"
 #include "usb_tonex_one.h"
 #include "footswitches.h"
@@ -304,6 +305,14 @@ static uint8_t process_control_command(tControlMessage* message)
         {
             if (ControlData.USBStatus != 0)
             {
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                {
+                    // same as the pedal itself: skip empty slots and wrap around
+                    openrig_usb_step_preset(-1);
+                    break;
+                }
+#endif
                 if (control_get_config_item_int(CONFIG_ITEM_LOOP_AROUND))
                 {
                     uint8_t newIndex = (ControlData.PresetIndex > 0) ? (ControlData.PresetIndex - 1) : (usb_get_max_presets_for_connected_modeller() - 1);
@@ -326,6 +335,14 @@ static uint8_t process_control_command(tControlMessage* message)
         {
             if (ControlData.USBStatus != 0)
             {
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                {
+                    // same as the pedal itself: skip empty slots and wrap around
+                    openrig_usb_step_preset(1);
+                    break;
+                }
+#endif
                 if (control_get_config_item_int(CONFIG_ITEM_LOOP_AROUND))
                 {
                     uint8_t newIndex = (ControlData.PresetIndex < (usb_get_max_presets_for_connected_modeller() - 1)) ? (ControlData.PresetIndex + 1) : 0;
@@ -3032,7 +3049,11 @@ void control_set_default_config(void)
     ControlData.ConfigData.GeneralConfig.GeneralSavePresetToSlot = SAVE_PRESET_SLOT_C;
     ControlData.ConfigData.GeneralConfig.GeneralEnableTouchHigherSensitivity = 0;
     ControlData.ConfigData.GeneralConfig.GeneralHideBPM = 0;
+#if CONFIG_TONEX_CONTROLLER_EXT_FOOTSWITCH_PREV_NEXT
+    ControlData.ConfigData.FootSwitchConfig.ExternalFootswitchPresetLayout = FOOTSWITCH_LAYOUT_1X2;
+#else
     ControlData.ConfigData.FootSwitchConfig.ExternalFootswitchPresetLayout = FOOTSWITCH_LAYOUT_1X4;
+#endif
     memset((void*)ControlData.ConfigData.FootSwitchConfig.ExternalFootswitchEffectConfig, 0, sizeof(ControlData.ConfigData.FootSwitchConfig.ExternalFootswitchEffectConfig));
     memset((void*)ControlData.ConfigData.FootSwitchConfig.InternalFootswitchEffectConfig, 0, sizeof(ControlData.ConfigData.FootSwitchConfig.InternalFootswitchEffectConfig));
 

@@ -91,10 +91,29 @@ static void openrig_drain_queue(void)
 {
     tUSBMessage message;
 
-    // Proof of concept: only the onboard footswitches drive the pedal. Requests from
-    // TRS MIDI, Wi-Fi config or the Builty control task are discarded, not forwarded.
+    // Preset and tuner requests come from the Builty control task: Bluetooth MIDI (M-Vave
+    // Chocolate etc), serial MIDI, banked footswitches and the web page. Everything else is
+    // specific to the IK protocol and is discarded.
     while ((input_queue != NULL) && (xQueueReceive(input_queue, &message, 0) == pdPASS))
     {
+        switch (message.Command)
+        {
+            case USB_COMMAND_SET_PRESET:
+            {
+                if (message.Payload < OPENRIG_PRESET_COUNT)
+                    openrig_usb_select_preset((uint8_t)message.Payload);
+            } break;
+
+            case USB_COMMAND_REQUEST_TUNER:
+            {
+                openrig_usb_set_tuner(message.Payload != 0);
+            } break;
+
+            default:
+            {
+                // not supported by OpenRig
+            } break;
+        }
     }
 }
 
@@ -168,10 +187,15 @@ void openrig_usb_handle(class_driver_t* driver_obj)
 
 void openrig_usb_step_preset(int delta)
 {
+    openrig_usb_step_preset_wrap(delta, 1);
+}
+
+void openrig_usb_step_preset_wrap(int delta, uint8_t wrap)
+{
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
-        openrig_session_step_preset(&session, delta);
+        openrig_session_step_preset_wrap(&session, delta, wrap);
     xSemaphoreGive(state_mutex);
 }
 
@@ -256,6 +280,24 @@ void openrig_usb_toggle_tuner(void)
     xSemaphoreGive(state_mutex);
 }
 
+void openrig_usb_set_looper_view(uint8_t open)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_set_looper_view(&session, open);
+    xSemaphoreGive(state_mutex);
+}
+
+void openrig_usb_looper(uint8_t op, uint8_t loop, uint8_t value)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_looper(&session, op, loop, value);
+    xSemaphoreGive(state_mutex);
+}
+
 uint8_t openrig_usb_tuner_on(void)
 {
     uint8_t on = 0;
@@ -297,6 +339,8 @@ uint8_t openrig_usb_get_status(OpenRigStatus* status)
     status->tuner_note = protocol->tuner_note;
     status->tuner_cents = protocol->tuner_cents;
     status->tuner_locked = protocol->tuner_locked;
+    status->has_looper = (protocol->features & OPENRIG_FEATURE_LOOPER) != 0;
+    status->looper = protocol->looper;
     status->sent_count = session.sent_count;
     status->received_count = session.received_count;
     status->transport_error_count = transport_error_count;

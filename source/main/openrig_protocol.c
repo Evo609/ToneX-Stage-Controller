@@ -308,6 +308,23 @@ enum OpenRigParseResult openrig_protocol_parse(OpenRigProtocolState* state, cons
             state->tuner_locked = payload[3] != 0;
         } break;
 
+        case OPENRIG_CMD_LOOPER_STATE:
+        {
+            if (payload_length < (3 + (4 * OPENRIG_LOOP_COUNT)))
+                goto truncated;
+            state->looper.selected = payload[0];
+            state->looper.memory_used = payload[1];
+            for (uint8_t loop = 0; loop < OPENRIG_LOOP_COUNT; loop++)
+            {
+                const uint8_t* record = &payload[3 + (4 * loop)];
+
+                state->looper.state[loop] = record[0];
+                state->looper.level[loop] = record[1] & 0x7F;
+                state->looper.tenths[loop] = (uint16_t)((record[2] & 0x7F) | ((record[3] & 0x7F) << 7));
+            }
+            state->looper.known = 1;
+        } break;
+
         case OPENRIG_CMD_ERROR:
         {
             if (payload_length < 2)

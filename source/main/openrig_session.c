@@ -18,7 +18,11 @@ limitations under the License.
 
 #include <string.h>
 
+#ifdef OPENRIG_CONTROLLER_NAME
+static const uint8_t controller_name[] = OPENRIG_CONTROLLER_NAME;
+#else
 static const uint8_t controller_name[] = "Polar Max V1";
+#endif
 
 static int openrig_session_send(OpenRigSession* session, uint32_t now_ms, OpenRigSendFn send,
                                 void* context, uint8_t command, const uint8_t* payload, size_t length)
@@ -33,7 +37,8 @@ static int openrig_session_send(OpenRigSession* session, uint32_t now_ms, OpenRi
 
 static uint8_t openrig_session_streams(const OpenRigSession* session)
 {
-    return session->tuner_on ? OPENRIG_STREAM_TUNER : 0;
+    return (session->tuner_on ? OPENRIG_STREAM_TUNER : 0) |
+           (session->looper_view ? OPENRIG_STREAM_LOOPER : 0);
 }
 
 static void openrig_session_clear_pending_edits(OpenRigSession* session)
@@ -264,17 +269,33 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
     }
 
     if (session->subscribe_pending ||
-        (session->tuner_on && ((now_ms - session->last_tx_ms) >= OPENRIG_SESSION_KEEPALIVE_MS)))
+        ((session->tuner_on || session->looper_view) && ((now_ms - session->last_tx_ms) >= OPENRIG_SESSION_KEEPALIVE_MS)))
     {
         payload[0] = openrig_session_streams(session);
         if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SUBSCRIBE, payload, 1) == 0)
             session->subscribe_pending = 0;
     }
 
+    if (session->looper_queued > 0)
+    {
+        if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_LOOPER,
+                                 session->looper_queue[0], 3) == 0)
+        {
+            session->looper_queued--;
+            memmove(session->looper_queue[0], session->looper_queue[1],
+                    session->looper_queued * sizeof(session->looper_queue[0]));
+        }
+    }
+
     openrig_session_send_pending_edit(session, now_ms, send, context);
 }
 
 void openrig_session_step_preset(OpenRigSession* session, int delta)
+{
+    openrig_session_step_preset_wrap(session, delta, 1);
+}
+
+void openrig_session_step_preset_wrap(OpenRigSession* session, int delta, uint8_t wrap)
 {
     uint8_t current;
     uint8_t known = session->protocol.preset_count > 0;
@@ -289,6 +310,8 @@ void openrig_session_step_preset(OpenRigSession* session, int delta)
     for (uint8_t attempts = 0; attempts < OPENRIG_PRESET_COUNT; attempts++)
     {
         int next = (int)current + ((delta > 0) ? 1 : -1);
+        if (!wrap && ((next < 0) || (next >= OPENRIG_PRESET_COUNT)))
+            return;
         if (next < 0)
             next += OPENRIG_PRESET_COUNT;
         else if (next >= OPENRIG_PRESET_COUNT)
@@ -406,4 +429,51 @@ void openrig_session_set_tuner(OpenRigSession* session, uint8_t enabled)
     session->tuner_change_pending = 1;
     if (!enabled)
         session->protocol.tuner_active = 0;
+}
+
+void openrig_session_set_looper_view(OpenRigSession* session, uint8_t open)
+{
+    if (!openrig_session_ready(session) || !(session->protocol.features & OPENRIG_FEATURE_LOOPER))
+        return;
+
+    open = open ? 1 : 0;
+    if (open == session->looper_view)
+        return;
+
+    session->looper_view = open;
+    session->subscribe_pending = 1;
+    if (open)
+        openrig_session_looper(session, OPENRIG_LOOPER_REQUEST, 0, 0);
+}
+
+void openrig_session_looper(OpenRigSession* session, uint8_t op, uint8_t loop, uint8_t value)
+{
+    if (!openrig_session_ready(session) || !(session->protocol.features & OPENRIG_FEATURE_LOOPER) ||
+        (op > 127) || (loop > 127) || (value > 127))
+        return;
+
+    if (op == OPENRIG_LOOPER_LEVEL)
+    {
+        if (loop >= OPENRIG_LOOP_COUNT)
+            return;
+        session->protocol.looper.level[loop] = value;
+
+        // a knob being turned: only the newest value matters
+        for (uint8_t index = 0; index < session->looper_queued; index++)
+        {
+            if ((session->looper_queue[index][0] == op) && (session->looper_queue[index][1] == loop))
+            {
+                session->looper_queue[index][2] = value;
+                return;
+            }
+        }
+    }
+
+    if (session->looper_queued >= OPENRIG_SESSION_LOOPER_QUEUE)
+        return;
+
+    session->looper_queue[session->looper_queued][0] = op;
+    session->looper_queue[session->looper_queued][1] = loop;
+    session->looper_queue[session->looper_queued][2] = value;
+    session->looper_queued++;
 }

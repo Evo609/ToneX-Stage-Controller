@@ -108,6 +108,13 @@ menu "Tonex Controller Configuration"
         help
             Enable this option if the platform has footswitches directly connected to GPIO
            
+    config TONEX_CONTROLLER_EXT_FOOTSWITCH_PREV_NEXT
+       bool "External footswitches default to previous/next, swapped"
+        default "n"
+        help
+            For two footswitches on an SX1509: default the external layout to 1x2 (previous / next
+            preset) instead of 1x4 banked, with input 1 as previous and input 0 as next
+
     config TONEX_CONTROLLER_DEFAULT_MIDI_ENABLE
         bool "Enable Midi by default"
         default "n"

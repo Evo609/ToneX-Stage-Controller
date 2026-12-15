@@ -34,6 +34,7 @@ limitations under the License.
 #include "main.h"
 #include "control.h"
 #include "usb_comms.h"
+#include "openrig_midi.h"
 #include "usb/usb_host.h"
 #include "usb_tonex_one.h"
 #include "tonex_params.h"
@@ -122,9 +123,8 @@ float midi_helper_boolean_midi_to_float(uint8_t midi_value)
 esp_err_t midi_helper_adjust_param_via_midi(uint8_t change_num, uint8_t midi_value)
 {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-    // Proof of concept: external MIDI does not control the OpenRig pedal.
     if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
-        return ESP_ERR_NOT_SUPPORTED;
+        return openrig_midi_cc(change_num, midi_value) ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 #endif
 
     switch (usb_get_connected_modeller_type())

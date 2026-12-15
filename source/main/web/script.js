@@ -4,6 +4,7 @@ const AMP_MODELLER_TONEX = 2;
 const AMP_MODELLER_VALETON_GP5 = 3;
 const AMP_MODELLER_TONEX_ONE_PLUS = 4;
 const AMP_MODELLER_TONEX_PLUG = 5;
+const AMP_MODELLER_OPENRIG_TONEX_ONE = 6;
 
 var gateway = `ws://${window.location.hostname}/ws`;
 var websocket;
@@ -811,6 +812,26 @@ let throttleTimeout = null;
 
 // menu contents, different for each modeller
 const DEVICE_MENUS = {
+    // tone controls for OpenRig are on their own page
+    openrig: `
+        <li class="nav-item">
+            <a class="nav-link" href="/openrig">OpenRig</a>
+        </li>
+        <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Config</a>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item menu-link" data-target="Presets" href="#">Preset Map</a></li>
+                <li><a class="dropdown-item menu-link" data-target="PCMap" href="#">PC Map</a></li>
+                <li><a class="dropdown-item menu-link" data-target="Bluetooth" href="#">Bluetooth</a></li>
+                <li><a class="dropdown-item menu-link" data-target="Midi" href="#">Midi</a></li>
+                <li><a class="dropdown-item menu-link" data-target="Internal" href="#">Direct FS</a></li>
+                <li><a class="dropdown-item menu-link" data-target="External" href="#">External FS</a></li>
+                <li><a class="dropdown-item menu-link" data-target="WiFi" href="#">WiFi</a></li>
+                <li><a class="dropdown-item menu-link" data-target="Misc" href="#">Misc</a></li>
+            </ul>
+        </li>
+    `,
+
     tonex: `
         <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Amp</a>
@@ -3666,6 +3687,10 @@ function processReturnCmd(data) {
                     console.log("Setting Valeton menu");
                     menuContainer.innerHTML = DEVICE_MENUS['valeton'];
                     break;
+
+                case AMP_MODELLER_OPENRIG_TONEX_ONE:
+                    menuContainer.innerHTML = DEVICE_MENUS['openrig'];
+                    break;
             }
 
             //console.log('Injected HTML:', menuContainer.innerHTML);
@@ -3689,6 +3714,8 @@ function processReturnCmd(data) {
                 toggle.dropdown = new bootstrap.Dropdown(toggle);
             });
             
+            if (modellerType == AMP_MODELLER_OPENRIG_TONEX_ONE) addOpenRigControlChanges();
+
             // now we know modeller type, update footswitch stuff
             populateExternalFootswitches();
             populateInternalFootswitches();
@@ -4482,6 +4509,16 @@ function modulationAnimate() {
 }
 
 // External footswitch control
+// CC numbers that only OpenRig has (openrig_midi.c)
+function addOpenRigControlChanges() {
+    const map = tonexMidiControlChangeAssociations;
+    if (map.has("OPENRIG")) return;
+    map.set("OPENRIG", null);
+    [[9, "TUNER"], [12, "BYPASS"], [57, "DRIVE POWER"], [58, "BOOST POWER"], [96, "EQ POWER"], [97, "FILTER POWER"],
+     [98, "PITCH POWER"], [101, "FREEZE"], [105, "FEEDBACKER POWER"], [89, "LOOPER TAP"], [90, "LOOPER STOP ALL"]]
+        .forEach(([cc, name]) => { map.delete(cc); map.set(cc, { param: name, value: { type: "TOGGLE" } }); });
+}
+
 function populateExternalFootswitches() {
     var midi_map;
 

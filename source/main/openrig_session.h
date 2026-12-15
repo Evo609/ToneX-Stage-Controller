@@ -31,6 +31,7 @@ extern "C" {
 #define OPENRIG_SESSION_KEEPALIVE_MS         1500
 #define OPENRIG_SESSION_EDIT_INTERVAL_MS     10
 #define OPENRIG_TUNER_PARAMETER_ID           30
+#define OPENRIG_SESSION_LOOPER_QUEUE         8
 #define OPENRIG_SESSION_EDIT_PARAMETER_COUNT (OPENRIG_LAST_PARAMETER_ID - OPENRIG_FIRST_PARAMETER_ID + 1)
 #define OPENRIG_SESSION_EDIT_COUNT           (OPENRIG_SESSION_EDIT_PARAMETER_COUNT + OPENRIG_BLOCK_COUNT + \
                                                (OPENRIG_BLOCK_COUNT * OPENRIG_BLOCK_PARAMETER_COUNT))
@@ -55,7 +56,8 @@ typedef int (*OpenRigSendFn)(uint8_t command, const uint8_t* payload, size_t len
    - SELECT_PRESET when a preset change is requested
    - controller edits, coalesced and rate-limited per value
    - SET_PARAM 30 + SUBSCRIBE when the tuner is toggled
-   - SUBSCRIBE keep-alive, only while the tuner is open
+   - LOOPER commands, and its state stream while the looper view is open
+   - SUBSCRIBE keep-alive, only while the tuner or the looper view is open
  The only received messages that cause a send are pedal-side tuner on/off
  changes, which are followed by one SUBSCRIBE so the tuner stream matches.
 */
@@ -76,6 +78,10 @@ typedef struct
     uint8_t tuner_change_pending;
     uint8_t subscribe_pending;
     uint32_t last_tx_ms;
+
+    uint8_t looper_view;
+    uint8_t looper_queue[OPENRIG_SESSION_LOOPER_QUEUE][3];
+    uint8_t looper_queued;
 
     uint8_t parameter_pending[OPENRIG_PARAMETER_COUNT];
     uint32_t parameter_last_tx_ms[OPENRIG_PARAMETER_COUNT];
@@ -100,6 +106,8 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
 
 uint8_t openrig_session_ready(const OpenRigSession* session);
 void openrig_session_step_preset(OpenRigSession* session, int delta);
+// As above; with wrap 0 it stops at the first / last filled preset.
+void openrig_session_step_preset_wrap(OpenRigSession* session, int delta, uint8_t wrap);
 void openrig_session_select_preset(OpenRigSession* session, uint8_t slot);
 void openrig_session_request_blocks(OpenRigSession* session);
 void openrig_session_request_parameters(OpenRigSession* session);
@@ -109,6 +117,8 @@ void openrig_session_toggle_block_enabled(OpenRigSession* session, uint8_t block
 void openrig_session_set_block_parameter(OpenRigSession* session, uint8_t block, uint8_t index,
                                           uint8_t value);
 void openrig_session_set_tuner(OpenRigSession* session, uint8_t enabled);
+void openrig_session_set_looper_view(OpenRigSession* session, uint8_t open);
+void openrig_session_looper(OpenRigSession* session, uint8_t op, uint8_t loop, uint8_t value);
 
 #ifdef __cplusplus
 } /*extern "C"*/

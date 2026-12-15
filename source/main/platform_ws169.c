@@ -96,6 +96,9 @@ static const char *TAG = "platform Waveshare 1.69";
 #define WAVESHARE_240_280_LCD_DRAW_BUFF_HEIGHT    (50)
 #define WAVESHARE_240_280_LCD_BL_ON_LEVEL         (1)
 
+#define OPENRIG_LANDSCAPE_ROTATION                LV_DISP_ROT_90
+#define OPENRIG_LANDSCAPE_ROTATION_FLIPPED        LV_DISP_ROT_270
+
 static lv_disp_draw_buf_t disp_buf; // contains internal graphic buffer(s) called draw buffer(s)
 static lv_disp_drv_t* disp_drv;      // contains callback functions
 static esp_lcd_panel_io_handle_t lcd_io = NULL;
@@ -379,6 +382,15 @@ void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMute
     } 
 #endif  // CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_169TOUCH  
 
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && CONFIG_TONEX_CONTROLLER_WAVESHARE_169_LANDSCAPE
+    // The generated landscape UI is drawn pre-rotated; the OpenRig UI is not, so LVGL rotates it
+    // to the same orientation.
+    disp_drv->sw_rotate = 1;
+    if (control_get_config_item_int(CONFIG_ITEM_SCREEN_ROTATION) == SCREEN_ROTATION_180)
+        lv_disp_set_rotation(disp, OPENRIG_LANDSCAPE_ROTATION_FLIPPED);
+    else
+        lv_disp_set_rotation(disp, OPENRIG_LANDSCAPE_ROTATION);
+#else
     if (control_get_config_item_int(CONFIG_ITEM_SCREEN_ROTATION) == SCREEN_ROTATION_180)
     {
         disp_drv->rotated = LV_DISP_ROT_180;
@@ -386,6 +398,7 @@ void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMute
         // can only do software rotation, with a drop in frame rate
         disp_drv->sw_rotate = 1;
     }
+#endif
 }
 
 #endif //CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_169TOUCH || CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_169

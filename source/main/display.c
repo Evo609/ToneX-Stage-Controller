@@ -1962,9 +1962,7 @@ static void __attribute__((unused)) ui_show_toast(char* contents)
 *****************************************************************************/
 void display_task(void *arg)
 {
-#if !CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
     tUIUpdate ui_update;
-#endif
 
     ESP_LOGI(TAG, "Display task start");
  
@@ -1976,6 +1974,13 @@ void display_task(void *arg)
             lv_task_handler();
 
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+            // the generated UI is not loaded, so only take the status that the OpenRig UI shows
+            while (xQueueReceive(ui_update_queue, (void*)&ui_update, 0) == pdPASS)
+            {
+                if (ui_update.ElementID == UI_ELEMENT_BT_STATUS)
+                    openrig_ui_set_bt_status(ui_update.Value != 0);
+            }
+
             openrig_ui_refresh();
 #else
             ui_tick();

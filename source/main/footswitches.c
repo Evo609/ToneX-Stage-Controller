@@ -46,6 +46,7 @@ limitations under the License.
 #include "midi_helper.h"
 #include "tonex_params.h"
 #include "openrig_usb.h"
+#include "openrig_midi.h"
 #include "esp_timer.h"
 
 #define FOOTSWITCH_TASK_STACK_SIZE          (3 * 1024)
@@ -107,7 +108,10 @@ typedef struct
 
 static tFootswitchControl FootswitchControl;
 static SemaphoreHandle_t I2CMutexHandle;
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && !CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES
+// CH422G boards only: this handler expects active-low bits numbered by expander input. GPIO boards
+// use the standard handlers, which go through the control task.
+#define OPENRIG_FOOTSWITCH_HANDLER    1
 #define OPENRIG_PRESS_MIN_MS          30
 #define OPENRIG_TUNER_HOLD_MS         3000
 
@@ -369,6 +373,17 @@ static esp_err_t footswitch_read_single_offboard(uint8_t pin, uint8_t* switch_st
     return result;
 }
 
+#if CONFIG_TONEX_CONTROLLER_EXT_FOOTSWITCH_PREV_NEXT
+// In previous / next mode, inputs 0 and 1 are exchanged: the left switch is on input 1
+static esp_err_t footswitch_read_single_offboard_swapped(uint8_t pin, uint8_t* switch_state)
+{
+    if ((FootswitchControl.external_switch_mode == FOOTSWITCH_LAYOUT_1X2) && (pin < 2))
+        pin = 1 - pin;
+
+    return footswitch_read_single_offboard(pin, switch_state);
+}
+#endif
+
 /****************************************************************************
 * NAME:        
 * DESCRIPTION: 
@@ -512,7 +527,7 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
     }
 }
 
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#if OPENRIG_FOOTSWITCH_HANDLER
 // FS1 (left): previous preset, fires once after a short debounce.
 // FS2 (right): next preset on release; held 3 s toggles the tuner.
 // While the tuner is open, a short press of either switch closes it instead.
@@ -816,6 +831,16 @@ static void footswitch_handle_effects(tFootswitchHandler* handler, tFootswitchEf
                     {
                         if (value == 1)
                         {
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+                            if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                            {
+                                openrig_midi_cc_toggle(fx_handler[loop].config.CC, fx_handler[loop].config.Value_1,
+                                                       fx_handler[loop].config.Value_2);
+                                handler->index_pending = fx_handler[loop].config.Switch;
+                                handler->state = FOOTSWITCH_WAIT_RELEASE_1;
+                                break;
+                            }
+#endif
                             // get the parameter that corresponds to this Midi control change value
                             param = midi_helper_get_param_for_change_num(fx_handler[loop].config.CC, fx_handler[loop].config.Value_1, fx_handler[loop].config.Value_2);
 
@@ -998,7 +1023,11 @@ void footswitch_task(void *arg)
     FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_EFFECTS].footswitch_multiple_reader = &footswitch_read_multiple_onboard;
 
     // setup handler for external IO Expander footswitches
+#if CONFIG_TONEX_CONTROLLER_EXT_FOOTSWITCH_PREV_NEXT
+    FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS].footswitch_single_reader = &footswitch_read_single_offboard_swapped;
+#else
     FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS].footswitch_single_reader = &footswitch_read_single_offboard;
+#endif
     FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS].footswitch_multiple_reader = &footswitch_read_multiple_offboard;
 
     FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_EFFECTS].footswitch_single_reader = &footswitch_read_single_offboard;
@@ -1014,7 +1043,7 @@ void footswitch_task(void *arg)
         {
             case FOOTSWITCH_LAYOUT_1X2:
             {
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#if OPENRIG_FOOTSWITCH_HANDLER
                 if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
                     footswitch_handle_openrig(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_PRESETS]);
                 else
@@ -1051,7 +1080,8 @@ void footswitch_task(void *arg)
         }
 
         // handle effects switching
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#if OPENRIG_FOOTSWITCH_HANDLER
+        // the two onboard switches are always previous / next (and tuner) here
         if (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE)
 #endif
         {
@@ -1111,7 +1141,7 @@ void footswitch_task(void *arg)
 #if !CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_43DEVONLY  
         // Binary footswitch modes always hold button states, so can't check for reset
         if (
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
+#if OPENRIG_FOOTSWITCH_HANDLER
             (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE) &&
 #endif
             (FootswitchControl.onboard_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY) &&

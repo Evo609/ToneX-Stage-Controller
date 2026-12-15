@@ -44,6 +44,7 @@ extern "C" {
 
 enum OpenRigHostCommand
 {
+    OPENRIG_CMD_LOOPER = 0x0B,
     OPENRIG_CMD_SET_PARAM = 0x26,
     OPENRIG_CMD_SELECT_PRESET = 0x27,
     OPENRIG_CMD_HELLO = 0x28,
@@ -58,6 +59,7 @@ enum OpenRigHostCommand
 enum OpenRigPedalCommand
 {
     OPENRIG_CMD_TUNER = 0x49,
+    OPENRIG_CMD_LOOPER_STATE = 0x5C,
     OPENRIG_CMD_PARAM = 0x5D,
     OPENRIG_CMD_PRESET = 0x5E,
     OPENRIG_CMD_ERROR = 0x5F,
@@ -107,6 +109,37 @@ typedef struct
     uint8_t parameter[OPENRIG_BLOCK_PARAMETER_COUNT];
 } OpenRigBlock;
 
+#define OPENRIG_LOOP_COUNT                  3
+
+enum OpenRigLoopState
+{
+    OPENRIG_LOOP_EMPTY,
+    OPENRIG_LOOP_RECORDING,
+    OPENRIG_LOOP_PLAYING,
+    OPENRIG_LOOP_MUTED
+};
+
+enum OpenRigLooperOp
+{
+    OPENRIG_LOOPER_STOP_ALL = 4,
+    OPENRIG_LOOPER_LEVEL = 5,
+    OPENRIG_LOOPER_REQUEST = 6,
+    OPENRIG_LOOPER_TAP = 9,
+    OPENRIG_LOOPER_CLEAR = 10
+};
+
+#define OPENRIG_LOOPER_SELECTED             4       // "the selected loop" as loop number
+
+typedef struct
+{
+    uint8_t known;
+    uint8_t selected;
+    uint8_t memory_used;
+    uint8_t state[OPENRIG_LOOP_COUNT];
+    uint8_t level[OPENRIG_LOOP_COUNT];
+    uint16_t tenths[OPENRIG_LOOP_COUNT];
+} OpenRigLooper;
+
 typedef struct
 {
     uint8_t hello_received;
@@ -137,6 +170,8 @@ typedef struct
     uint8_t tuner_note;
     int8_t tuner_cents;
     uint8_t tuner_locked;
+
+    OpenRigLooper looper;
 
     uint8_t error_command;
     uint8_t error_code;

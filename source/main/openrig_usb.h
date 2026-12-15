@@ -51,6 +51,8 @@ typedef struct
     uint8_t tuner_note;
     int8_t tuner_cents;
     uint8_t tuner_locked;
+    uint8_t has_looper;
+    OpenRigLooper looper;
     uint32_t sent_count;
     uint32_t received_count;
     uint32_t transport_error_count;
@@ -62,6 +64,7 @@ void openrig_usb_deinit(void);
 void openrig_usb_handle(class_driver_t* driver_obj);
 
 void openrig_usb_step_preset(int delta);
+void openrig_usb_step_preset_wrap(int delta, uint8_t wrap);
 void openrig_usb_select_preset(uint8_t slot);
 void openrig_usb_request_blocks(void);
 void openrig_usb_request_parameters(void);
@@ -72,6 +75,8 @@ void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value
 void openrig_usb_set_tuner(uint8_t enabled);
 void openrig_usb_toggle_tuner(void);
 uint8_t openrig_usb_tuner_on(void);
+void openrig_usb_set_looper_view(uint8_t open);
+void openrig_usb_looper(uint8_t op, uint8_t loop, uint8_t value);
 uint8_t openrig_usb_get_status(OpenRigStatus* status);
 
 #ifdef __cplusplus

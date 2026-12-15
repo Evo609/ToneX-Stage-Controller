@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121418"><title>OpenRig ToneX One</title>
+<style>
+:root{--bg:#121418;--panel:#1a1d23;--off:#22262e;--line:#333843;--text:#e6e8ec;--muted:#9aa1ad;--accent:#4bd7eb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding-bottom:84px}
+main{max-width:640px;margin:auto;padding:12px 16px}
+header{max-width:640px;margin:auto;padding:16px 16px 0}
+h1{margin:0;font-size:26px;overflow-wrap:anywhere}h1 b{color:var(--accent);margin-right:8px}
+#info{color:var(--muted);min-height:22px}
+section{display:none}section.on{display:block}
+button,select{font:inherit;color:inherit;background:var(--off);border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 12px}
+button.on{border:2px solid var(--accent);background:#1c3940}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{text-align:left;min-height:60px;overflow-wrap:anywhere}
+.grid small{color:var(--muted);margin-right:8px}
+.card{background:var(--panel);border-radius:12px;padding:12px;margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0}
+.row select{max-width:60%}
+.card h2{font-size:18px;margin:0}.card p{margin:0;color:var(--muted);font-size:14px}
+label.knob{display:block;margin-top:12px}label.knob span{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:36px;accent-color:var(--accent);margin:0}
+nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:8px}
+nav button{flex:1;max-width:150px;padding:8px 4px}
+a{color:var(--accent)}
+</style></head><body>
+<header><h1><b id="num"></b><span id="name">OpenRig</span></h1><div id="info" role="status">Łączenie…</div></header>
+<main>
+<section id="presety" class="on"><div class="grid" id="presets"></div></section>
+<section id="brzmienie"><div class="card" id="tone"></div></section>
+<section id="efekty"><div id="blocks"></div></section>
+<section id="pedal"><div class="card" id="pedalset"></div>
+<div class="card"><h2>Sterownik</h2><p>Bluetooth, MIDI, przyciski, obrót ekranu i Wi-Fi:</p><p><a href="/">Ustawienia sterownika</a></p></div></section>
+</main>
+<nav><button data-v="presety" class="on">Presety</button><button data-v="brzmienie">Brzmienie</button><button data-v="efekty">Efekty</button><button data-v="pedal">Pedał</button></nav>
+<script>
+const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %';
+const TONE=[[14,'Gain'],[15,'Bass'],[16,'Mid'],[17,'Treble'],[18,'Głośność']];
+const OUT=[['Stereo, wzmacniacz',0,0],['L wzmacniacz, P czysty',1,1],['Stereo, czysty',2,2],['Wyłączone',3,127]],ONOFF=[['Wył.',0,63],['Wł.',127,127]];
+const PEDAL=[[25,'Czułość wejścia'],[24,'Wzmocnienie słuchawek'],
+[26,'Przełącznik pedału',[['A/B',0,29],['Stomp',45,59],['Cykl presetów',74,87],['Looper',100,113],['Pedalboard',127,127]]],
+[27,'Preset A','slot'],[28,'Preset B','slot'],[34,'Przytrzymanie 3 s',[['Tuner',0,63],['Bypass',127,127]]],
+[29,'Trails (wybrzmiewanie)',ONOFF],[32,'Wyciszenie przy strojeniu',ONOFF],[36,'Delay bez sygnału czystego',ONOFF],
+[23,'Głośność wg gałki pedału',ONOFF],[38,'Słuchawki / wyjście',OUT],[37,'Wyjście USB',OUT]];
+let S=null,busy=0,shape='',pending={},timer=0;
+// One request per control at a time, always ending with the newest value
+async function send(key,cmd){
+  if(key in pending){pending[key]=cmd;return}
+  pending[key]=null;
+  for(let c=cmd;c;){
+    try{const r=await fetch('/openrig/set',{method:'POST',headers:{'X-OpenRig':'1'},body:c});if(!r.ok)throw 0}
+    catch(e){$('info').textContent='Nie wysłano zmiany. Sprawdź połączenie Wi-Fi.'}
+    c=pending[key];pending[key]=null}
+  delete pending[key];clearTimeout(timer);timer=setTimeout(load,300)}
+function knob(name,id,cmd){
+  const l=document.createElement('label');l.className='knob';
+  l.innerHTML='<span><span></span><output></output></span><input type="range" min="0" max="127">';
+  l.querySelector('span span').textContent=name;const r=l.querySelector('input'),o=l.querySelector('output');
+  r.id=id;r.oninput=()=>{o.textContent=pct(r.value);send(id,cmd+' '+r.value)};
+  r.onpointerdown=()=>busy++;r.onpointerup=r.onpointercancel=()=>busy=0;return l}
+function setKnob(id,v){const r=$(id);if(!r)return;r.disabled=v==null;if(v!=null){r.value=v;r.parentNode.querySelector('output').textContent=pct(v)}}
+function build(){
+  $('presets').replaceChildren(...S.presets.map((p,i)=>{const b=document.createElement('button');b.innerHTML='<small></small><span></span>';
+    b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||'(bez nazwy)':'pusty';b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
+  if(!$('p14')){
+    $('tone').append(...TONE.map(([id,n])=>knob(n,'p'+id,'p '+id)));
+    const by=document.createElement('button');by.id='bypass';by.style.cssText='width:100%;margin-top:16px';
+    by.onclick=()=>send('p19','p 19 '+(S.params[19]>63?0:127));$('tone').append(by);
+    const t=document.createElement('button');t.id='tuner';t.style.cssText='width:100%;margin-top:8px';
+    t.onclick=()=>send('t','t '+(S.tuner?0:1));$('tone').append(t)}
+  $('pedalset').replaceChildren(...PEDAL.map(([id,n,opt])=>{
+    if(!opt)return knob(n,'p'+id,'p '+id);
+    const d=document.createElement('label');d.className='row';d.textContent=n;const s=document.createElement('select');s.id='p'+id;
+    (opt=='slot'?S.presets.map((p,i)=>[(i+1)+' '+(p.on?p.name:'(pusty)'),i]):opt).forEach(o=>s.add(new Option(o[0],o[1])));
+    s.onchange=()=>send('p'+id,'p '+id+' '+s.value);d.append(s);return d}));
+  $('blocks').replaceChildren(...S.blocks.map(b=>{const c=document.createElement('div');c.className='card';
+    c.innerHTML='<div class="row"><div><h2></h2><p></p></div><button></button></div>';
+    c.querySelector('h2').textContent=b.category;c.querySelector('p').textContent=b.model;
+    const t=c.querySelector('button');t.id='b'+b.id;t.setAttribute('aria-label',b.category);
+    t.onclick=()=>{const n=S.blocks.find(x=>x.id==b.id);n.on=n.on?0:1;values();send('b'+b.id,'b '+b.id+' '+n.on)};
+    if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">Parametry</summary>';
+      d.append(...b.knobs.map(k=>knob(k.name,'k'+b.id+'_'+k.i,'k '+b.id+' '+k.i)));c.append(d)}return c}))}
+function values(){
+  [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i==S.slot));
+  TONE.forEach(([id])=>setKnob('p'+id,S.params[id]));
+  const by=S.params[19]>63;$('bypass').textContent=by?'Bypass włączony':'Bypass wyłączony';$('bypass').classList.toggle('on',by);
+  $('tuner').textContent=S.tuner?'Wyłącz tuner':'Włącz tuner';$('tuner').classList.toggle('on',!!S.tuner);
+  PEDAL.forEach(([id,,opt])=>{const v=S.params[id];if(!opt)return setKnob('p'+id,v);const s=$('p'+id);s.disabled=v==null;
+    if(v!=null)s.value=opt=='slot'?v:(opt.find(o=>v<=o[2])||opt[opt.length-1])[1]});
+  S.blocks.forEach(b=>{const t=$('b'+b.id);t.textContent=b.on?'Wł.':'Wył.';t.classList.toggle('on',!!b.on);t.setAttribute('aria-pressed',!!b.on);
+    b.knobs.forEach(k=>setKnob('k'+b.id+'_'+k.i,k.v))})}
+async function load(){
+  clearTimeout(timer);
+  if(!busy&&!Object.keys(pending).length&&!document.hidden){
+    try{const r=await fetch('/openrig/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
+      if(!busy&&!Object.keys(pending).length){S=n;
+        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||'(bez nazwy)':'OpenRig';
+        $('info').textContent=S.ready?'Połączono, OpenRig '+S.fw:S.connected?'Pedał nie odpowiada. Zaktualizuj firmware OpenRig.':'Czekam na pedał. Podłącz Tonexa do sterownika.';
+        // rebuild only when names or models change, so open details and focus survive
+        const k=JSON.stringify([S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
+        if(S.blocks.length||!S.ready){if(k!=shape){shape=k;build()}values()}}}
+    catch(e){$('info').textContent='Brak połączenia ze sterownikiem. Połącz telefon z jego Wi-Fi.'}}
+  clearTimeout(timer);timer=setTimeout(load,1500)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.v));
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));scrollTo(0,0)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+load();
+</script></body></html>

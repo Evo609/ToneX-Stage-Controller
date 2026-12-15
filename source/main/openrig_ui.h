@@ -17,7 +17,10 @@ limitations under the License.
 #ifndef _OPENRIG_UI_H
 #define _OPENRIG_UI_H
 
+#include <stdint.h>
+
 void openrig_ui_init(void);
 void openrig_ui_refresh(void);
+void openrig_ui_set_bt_status(uint8_t connected);
 
 #endif
