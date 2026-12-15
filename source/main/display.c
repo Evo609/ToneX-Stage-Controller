@@ -81,7 +81,7 @@ limitations under the License.
 
 static const char *TAG = "app_display";
 
-#define DISPLAY_TASK_STACK_SIZE   (6 * 1024)
+#define DISPLAY_TASK_STACK_SIZE   (8 * 1024)
 
 #if CONFIG_TONEX_CONTROLLER_SHOW_BPM_INDICATOR
     //static lv_anim_t *ui_BPMAnimation = NULL;

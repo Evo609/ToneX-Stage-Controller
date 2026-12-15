@@ -1,0 +1,61 @@
+/*
+ Amp and pedal pictures for presets, and the settings of the OpenRig UI.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+#ifndef _OPENRIG_SKINS_H
+#define _OPENRIG_SKINS_H
+
+#include <stdint.h>
+
+#include "lvgl.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define OPENRIG_SKIN_NONE       0xFF
+
+// A picture scaled to fit a box, kept in PSRAM
+typedef struct
+{
+    lv_img_dsc_t image;
+    uint8_t* data;
+    uint32_t capacity;
+    uint8_t index;
+    uint8_t valid;
+} OpenRigSkin;
+
+void openrig_skins_init(void);
+
+// Pictures in the skins partition, 0 when it is empty
+uint8_t openrig_skins_count(void);
+
+// Scales picture "index" into the box. Returns 0 when there is no such picture.
+uint8_t openrig_skin_load(OpenRigSkin* skin, uint8_t index, uint16_t max_width, uint16_t max_height);
+void openrig_skin_free(OpenRigSkin* skin);
+
+uint8_t openrig_settings_skin(uint8_t slot);
+void openrig_settings_set_skin(uint8_t slot, uint8_t index);
+uint8_t openrig_settings_swap_footswitches(void);
+void openrig_settings_set_swap_footswitches(uint8_t swap);
+
+// Writes changed settings to flash. Not from an LVGL event: it needs the stack.
+void openrig_settings_save(void);
+
+#ifdef __cplusplus
+} /*extern "C"*/
+#endif
+
+#endif

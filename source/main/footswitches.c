@@ -47,6 +47,7 @@ limitations under the License.
 #include "tonex_params.h"
 #include "openrig_usb.h"
 #include "openrig_midi.h"
+#include "openrig_skins.h"
 #include "esp_timer.h"
 
 #define FOOTSWITCH_TASK_STACK_SIZE          (3 * 1024)
@@ -374,10 +375,16 @@ static esp_err_t footswitch_read_single_offboard(uint8_t pin, uint8_t* switch_st
 }
 
 #if CONFIG_TONEX_CONTROLLER_EXT_FOOTSWITCH_PREV_NEXT
-// In previous / next mode, inputs 0 and 1 are exchanged: the left switch is on input 1
+// In previous / next mode, inputs 0 and 1 can be exchanged
 static esp_err_t footswitch_read_single_offboard_swapped(uint8_t pin, uint8_t* switch_state)
 {
-    if ((FootswitchControl.external_switch_mode == FOOTSWITCH_LAYOUT_1X2) && (pin < 2))
+    uint8_t swap = 1;
+
+#if OPENRIG_FOOTSWITCH_HANDLER
+    // the boards with a large screen have a setting for it
+    swap = openrig_settings_swap_footswitches();
+#endif
+    if (swap && (FootswitchControl.external_switch_mode == FOOTSWITCH_LAYOUT_1X2) && (pin < 2))
         pin = 1 - pin;
 
     return footswitch_read_single_offboard(pin, switch_state);
@@ -528,8 +535,8 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
 }
 
 #if OPENRIG_FOOTSWITCH_HANDLER
-// FS1 (left): previous preset, fires once after a short debounce.
-// FS2 (right): next preset on release; held 3 s toggles the tuner.
+// Left (FS2 input, or FS1 when swapped): previous preset, fires once after a short debounce.
+// Right (the other one): next preset on release; held 3 s toggles the tuner.
 // While the tuner is open, a short press of either switch closes it instead.
 static void openrig_footswitch_short_press(int delta)
 {
@@ -550,10 +557,16 @@ static void footswitch_handle_openrig(tFootswitchHandler* handler)
     if (handler->footswitch_multiple_reader(&values) != ESP_OK)
         return;
 
-    if (FOOTSWITCH_1 >= 0)
-        left = ((values & (1U << FOOTSWITCH_1)) == 0);
     if (FOOTSWITCH_2 >= 0)
-        right = ((values & (1U << FOOTSWITCH_2)) == 0);
+        left = ((values & (1U << FOOTSWITCH_2)) == 0);
+    if (FOOTSWITCH_1 >= 0)
+        right = ((values & (1U << FOOTSWITCH_1)) == 0);
+    if (openrig_settings_swap_footswitches())
+    {
+        uint8_t other = left;
+        left = right;
+        right = other;
+    }
 
     held = now - openrig_footswitch_press_ms;
 

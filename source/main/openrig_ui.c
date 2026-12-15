@@ -29,35 +29,35 @@ limitations under the License.
 
 #include "openrig_catalog.h"
 #include "openrig_icons.h"
+#include "openrig_skins.h"
 #include "openrig_usb.h"
 
 LV_FONT_DECLARE(openrig_font_note);
+LV_FONT_DECLARE(openrig_font_number);
+LV_FONT_DECLARE(openrig_font_name);
 
 #define OPENRIG_UI_REFRESH_MS       40
-// Palette taken from the OpenRig desktop app theme (openrig-core theme.rs).
-#define OPENRIG_UI_COLOR_BG         0x121418
-#define OPENRIG_UI_COLOR_PANEL      0x1A1D23
-#define OPENRIG_UI_COLOR_ACCENT     0x4BD7EB
-#define OPENRIG_UI_COLOR_TEXT       0xE6E8EC
-#define OPENRIG_UI_COLOR_MUTED      0x8A919E
+// Warm palette. The panel shows 5-6-5 bits: the dark colours are exact in it, others would look tinted.
+#define OPENRIG_UI_COLOR_BG         0x211C18
+#define OPENRIG_UI_COLOR_PANEL      0x292421
+#define OPENRIG_UI_COLOR_ACCENT     0xD97757
+#define OPENRIG_UI_COLOR_TEXT       0xF0EEE6
+#define OPENRIG_UI_COLOR_MUTED      0xC2BCB0
 #define OPENRIG_UI_COLOR_IN_TUNE    0x4CD17A
 #define OPENRIG_UI_COLOR_WARN       0xF2B13C
 #define OPENRIG_UI_COLOR_ERR        0xEF5B5B
-#define OPENRIG_UI_COLOR_ON         0x1C3940
-#define OPENRIG_UI_COLOR_OFF        0x22262E
-#define OPENRIG_UI_COLOR_EMPTY      0x181A1F
-#define OPENRIG_UI_COLOR_ICON_OFF   0x4A505C
-#define OPENRIG_UI_COLOR_LINE       0x333843
-#define OPENRIG_UI_COLOR_AMP        0xFF7A6B
+#define OPENRIG_UI_COLOR_ON         0x422818
+#define OPENRIG_UI_COLOR_OFF        0x312C29
+#define OPENRIG_UI_COLOR_EMPTY      0x292018
+#define OPENRIG_UI_COLOR_ICON_OFF   0x5A554A
+#define OPENRIG_UI_COLOR_LINE       0x4A4139
+#define OPENRIG_UI_COLOR_AMP        0xE8C9B8
 #define OPENRIG_UI_COLOR_BT         0x4DA3FF
-#define OPENRIG_UI_COLOR_NAV_ACTIVE 0x2A2F39
-#define OPENRIG_UI_STAGE_NAME_WIDTH 520
+#define OPENRIG_UI_COLOR_NAV_ACTIVE 0x393029
+#define OPENRIG_UI_STAGE_NAME_WIDTH 768
 #define OPENRIG_UI_BLOCK_NAME_WIDTH 96
 #define OPENRIG_UI_CHAIN_CHIP_WIDTH 48
 #define OPENRIG_UI_CHAIN_CHIP_STEP  53
-#define OPENRIG_UI_CHAIN_WIDE_MAX   10
-#define OPENRIG_UI_CHAIN_WIDE_WIDTH 64
-#define OPENRIG_UI_CHAIN_WIDE_STEP  72
 #define OPENRIG_UI_TUNER_CX         400
 #define OPENRIG_UI_TUNER_CY         450
 #define OPENRIG_UI_TUNER_RADIUS     330
@@ -73,6 +73,11 @@ LV_FONT_DECLARE(openrig_font_note);
 #define OPENRIG_UI_TONE_KNOB_COUNT  5
 #define OPENRIG_UI_CHOICE_COUNT     7
 #define OPENRIG_UI_PEDAL_PAGES      2
+#define OPENRIG_UI_PICKER_CARDS     9
+#define OPENRIG_UI_SKIN_NOT_SHOWN   0xFE
+#define OPENRIG_UI_CHAIN_LARGE_MAX  8
+#define OPENRIG_UI_CHAIN_MEDIUM_MAX 11
+#define OPENRIG_UI_CHAIN_HEIGHT     132
 #define OPENRIG_UI_PRESET_NAME_WIDTH 116
 #define OPENRIG_UI_GLOBAL_SLIDER_COUNT 3
 #define OPENRIG_UI_GLOBAL_TOGGLE_COUNT 6
@@ -157,8 +162,7 @@ static const char* const note_name[12] =
 
 static const char* const view_name[OPENRIG_UI_VIEW_COUNT] =
 {
-    LV_SYMBOL_HOME " STAGE", LV_SYMBOL_LIST " PRESETS", LV_SYMBOL_AUDIO " BLOCKS",
-    LV_SYMBOL_EDIT " TONE", LV_SYMBOL_LOOP " LOOPER", LV_SYMBOL_SETTINGS " PEDAL"
+    "STAGE", "PRESETS", "BLOCKS", "TONE", "LOOPER", "PEDAL"
 };
 
 typedef struct
@@ -285,6 +289,24 @@ static lv_obj_t* looper_stop_all;
 static lv_obj_t* choice_value_label[OPENRIG_UI_CHOICE_COUNT];
 static lv_obj_t* amp_name_label;
 static lv_obj_t* bt_label;
+static lv_obj_t* skin_card;
+static lv_obj_t* skin_image;
+static lv_obj_t* skin_hint_label;
+static lv_obj_t* preset_number[OPENRIG_PRESET_COUNT];
+static lv_obj_t* preset_image[OPENRIG_PRESET_COUNT];
+static lv_obj_t* picker_panel;
+static lv_obj_t* picker_title;
+static lv_obj_t* picker_page_label;
+static lv_obj_t* picker_card[OPENRIG_UI_PICKER_CARDS];
+static lv_obj_t* picker_image[OPENRIG_UI_PICKER_CARDS];
+static lv_obj_t* swap_button;
+static lv_obj_t* swap_label;
+static OpenRigSkin stage_skin;
+static OpenRigSkin preset_skin[OPENRIG_PRESET_COUNT];
+static OpenRigSkin picker_skin[OPENRIG_UI_PICKER_CARDS];
+static uint8_t picker_slot;
+static uint8_t picker_page;
+static uint8_t swiped;
 static lv_obj_t* bypass_badge;
 static lv_obj_t* nav_button[OPENRIG_UI_VIEW_COUNT];
 static lv_obj_t* nav_label[OPENRIG_UI_VIEW_COUNT];
@@ -300,7 +322,6 @@ static lv_obj_t* block_model_label[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_panel;
 static lv_obj_t* chain_line;
 static lv_obj_t* chain_message_label;
-static lv_obj_t* chain_caption_label;
 static lv_obj_t* chain_chip[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_icon[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_label[OPENRIG_BLOCK_COUNT];
@@ -343,7 +364,6 @@ static uint8_t parameters_request_sent;
 static uint8_t looper_view_sent = 0xFF;
 
 static uint8_t bt_connected;
-static int8_t step_context[2] = { -1, 1 };
 static OpenRigSliderContext tone_context[OPENRIG_UI_TONE_KNOB_COUNT];
 static OpenRigSliderContext looper_context[OPENRIG_LOOP_COUNT];
 static uint8_t choice_context[OPENRIG_UI_CHOICE_COUNT][2];
@@ -412,6 +432,7 @@ static void openrig_ui_set_card_style(lv_obj_t* card, uint8_t active, uint8_t em
 static void openrig_ui_refresh_tuner(const OpenRigStatus* status);
 static void openrig_ui_show_view(enum OpenRigView view);
 static void openrig_ui_tuner_tapped(lv_event_t* event);
+static void openrig_ui_open_picker(uint8_t slot);
 
 static const OpenRigCategoryStyle* openrig_ui_category(uint8_t category)
 {
@@ -471,6 +492,14 @@ static lv_obj_t* openrig_ui_wrapped_label(lv_obj_t* parent, const lv_font_t* fon
     lv_obj_t* label = openrig_ui_label(parent, font, color, x, y, width, align);
     lv_obj_set_height(label, 2 * lv_font_get_line_height(font));
     return label;
+}
+
+static void openrig_ui_set_hidden(lv_obj_t* obj, uint8_t hidden)
+{
+    if (hidden && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
+        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    else if (!hidden && lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
+        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void openrig_ui_show_view(enum OpenRigView view)
@@ -790,77 +819,80 @@ static lv_obj_t* openrig_ui_button(lv_obj_t* parent, lv_coord_t x, lv_coord_t y,
     return button;
 }
 
-static void openrig_ui_step_event(lv_event_t* event)
+static void openrig_ui_stage_gesture(lv_event_t* event)
 {
-    const int8_t* delta = lv_event_get_user_data(event);
-    openrig_usb_step_preset(*delta);
+    lv_dir_t direction = lv_indev_get_gesture_dir(lv_indev_get_act());
+
+    (void)event;
+    // like turning pages: swipe left for the next preset
+    if (direction == LV_DIR_LEFT)
+        openrig_usb_step_preset(1);
+    else if (direction == LV_DIR_RIGHT)
+        openrig_usb_step_preset(-1);
+    else
+        return;
+
+    swiped = 1;
+    lv_indev_wait_release(lv_indev_get_act());
 }
 
-static void openrig_ui_tuner_event(lv_event_t* event)
+static void openrig_ui_skin_event(lv_event_t* event)
 {
-    (void)event;
-    openrig_usb_toggle_tuner();
+    // a finger that swipes slowly must not open the picker
+    if (lv_event_get_code(event) == LV_EVENT_PRESSED)
+        swiped = 0;
+    else if (!swiped && shown_valid && shown.presets_known && (openrig_skins_count() > 0) &&
+             (shown.preset[shown.active_slot].flags & 1U))
+        openrig_ui_open_picker(shown.active_slot);
 }
 
 static void openrig_ui_create_stage(lv_obj_t* screen)
 {
-    lv_obj_t* badge;
-    lv_obj_t* label;
-    lv_coord_t name_height = 2 * lv_font_get_line_height(&lv_font_montserrat_48);
-    lv_coord_t chain_x = (800 - ((OPENRIG_BLOCK_COUNT - 1) * OPENRIG_UI_CHAIN_CHIP_STEP) -
-                          OPENRIG_UI_CHAIN_CHIP_WIDTH) / 2;
+    stage_panel = openrig_ui_box(screen, 0, 0, 800, 424, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(stage_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(stage_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(stage_panel, openrig_ui_stage_gesture, LV_EVENT_GESTURE, NULL);
 
-    stage_panel = openrig_ui_box(screen, 0, 0, 800, 420, OPENRIG_UI_COLOR_BG, 0);
-    badge = openrig_ui_box(stage_panel, 34, 30, 170, 170, OPENRIG_UI_COLOR_PANEL, 24);
-    lv_obj_set_style_border_width(badge, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(badge, lv_color_hex(OPENRIG_UI_COLOR_ACCENT), LV_PART_MAIN);
-    label = openrig_ui_label(badge, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED, 0, 26, 170,
-                             LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(label, "PRESET");
-    preset_number_label = openrig_ui_label(badge, &lv_font_montserrat_48, OPENRIG_UI_COLOR_ACCENT, 0, 68,
-                                           170, LV_TEXT_ALIGN_CENTER);
-    preset_name_label = openrig_ui_wrapped_label(stage_panel, &lv_font_montserrat_48, OPENRIG_UI_COLOR_TEXT, 236,
-                                                 22 + ((150 - name_height) / 2),
-                                                 OPENRIG_UI_STAGE_NAME_WIDTH, LV_TEXT_ALIGN_LEFT);
+    skin_card = openrig_ui_box(stage_panel, 16, 14, 276, 116, OPENRIG_UI_COLOR_PANEL, 14);
+    lv_obj_add_flag(skin_card, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(skin_card, openrig_ui_skin_event, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(skin_card, openrig_ui_skin_event, LV_EVENT_LONG_PRESSED, NULL);
+    skin_image = openrig_ui_icon(skin_card, openrig_icon_large[OPENRIG_ICON_AMP], 0, 0);
+    skin_hint_label = openrig_ui_label(skin_card, &lv_font_montserrat_16, OPENRIG_UI_COLOR_MUTED, 0, 84, 276,
+                                       LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(skin_hint_label, "Hold to choose a picture");
+
+    preset_number_label = openrig_ui_label(stage_panel, &openrig_font_number, OPENRIG_UI_COLOR_ACCENT, 306, 4, 170,
+                                           LV_TEXT_ALIGN_CENTER);
+    amp_name_label = openrig_ui_label(stage_panel, &lv_font_montserrat_30, OPENRIG_UI_COLOR_AMP, 486, 46, 300,
+                                      LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_height(amp_name_label, 80);
+    preset_name_label = openrig_ui_label(stage_panel, &openrig_font_name, OPENRIG_UI_COLOR_TEXT, 16, 140,
+                                         OPENRIG_UI_STAGE_NAME_WIDTH, LV_TEXT_ALIGN_LEFT);
 
     // Read-only signal chain: tap targets stay off Stage so nothing changes by accident.
-    chain_caption_label = openrig_ui_label(stage_panel, &lv_font_montserrat_14, OPENRIG_UI_COLOR_MUTED, 0, 222,
-                                           800, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(chain_caption_label, "ACTIVE SIGNAL CHAIN");
-    lv_obj_add_flag(chain_caption_label, LV_OBJ_FLAG_HIDDEN);
-    chain_panel = openrig_ui_box(stage_panel, 0, 244, 800, 92, OPENRIG_UI_COLOR_BG, 0);
-    chain_line = openrig_ui_box(chain_panel, chain_x, 45, (OPENRIG_BLOCK_COUNT - 1) * OPENRIG_UI_CHAIN_CHIP_STEP +
-                                OPENRIG_UI_CHAIN_CHIP_WIDTH, 2, OPENRIG_UI_COLOR_LINE, 1);
+    chain_panel = openrig_ui_box(stage_panel, 0, 232, 800, OPENRIG_UI_CHAIN_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
+    chain_line = openrig_ui_box(chain_panel, 0, OPENRIG_UI_CHAIN_HEIGHT / 2, 800, 2, OPENRIG_UI_COLOR_LINE, 1);
     for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
     {
-        chain_chip[index] = openrig_ui_box(chain_panel, chain_x + (index * OPENRIG_UI_CHAIN_CHIP_STEP), 4,
-                                           OPENRIG_UI_CHAIN_CHIP_WIDTH, 84, OPENRIG_UI_COLOR_OFF, 10);
-        chain_icon[index] = openrig_ui_icon(chain_chip[index], openrig_icon_small[OPENRIG_ICON_UNKNOWN],
-                                            (OPENRIG_UI_CHAIN_CHIP_WIDTH - 32) / 2, 10);
-        chain_label[index] = openrig_ui_label(chain_chip[index], &lv_font_montserrat_14,
-                                              OPENRIG_UI_COLOR_MUTED, 0, 54, OPENRIG_UI_CHAIN_CHIP_WIDTH,
-                                              LV_TEXT_ALIGN_CENTER);
+        chain_chip[index] = openrig_ui_box(chain_panel, 0, 0, 50, OPENRIG_UI_CHAIN_HEIGHT, OPENRIG_UI_COLOR_OFF, 12);
+        chain_icon[index] = openrig_ui_icon(chain_chip[index], openrig_icon_small[OPENRIG_ICON_UNKNOWN], 0, 0);
+        chain_label[index] = openrig_ui_label(chain_chip[index], &lv_font_montserrat_14, OPENRIG_UI_COLOR_TEXT, 0, 0,
+                                              50, LV_TEXT_ALIGN_CENTER);
     }
     lv_obj_add_flag(chain_panel, LV_OBJ_FLAG_HIDDEN);
-    chain_message_label = openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED, 0,
-                                           278, 800, LV_TEXT_ALIGN_CENTER);
+    chain_message_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_MUTED, 0, 284, 800,
+                                           LV_TEXT_ALIGN_CENTER);
 
-    status_label = openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED, 34, 372,
-                                    360, LV_TEXT_ALIGN_LEFT);
+    status_label = openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED, 16, 386, 420,
+                                    LV_TEXT_ALIGN_LEFT);
+    lv_label_set_text(openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED, 444, 386, 340,
+                                       LV_TEXT_ALIGN_RIGHT), LV_SYMBOL_LEFT "  swipe  " LV_SYMBOL_RIGHT);
 
-    openrig_ui_button(stage_panel, 400, 356, 112, 56, &lv_font_montserrat_24, LV_SYMBOL_LEFT,
-                      openrig_ui_step_event, &step_context[0], NULL);
-    openrig_ui_button(stage_panel, 526, 356, 112, 56, &lv_font_montserrat_24, LV_SYMBOL_RIGHT,
-                      openrig_ui_step_event, &step_context[1], NULL);
-    openrig_ui_button(stage_panel, 652, 356, 114, 56, &lv_font_montserrat_20, "TUNER",
-                      openrig_ui_tuner_event, NULL, NULL);
-
-    amp_name_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_AMP, 236, 176, 530,
-                                      LV_TEXT_ALIGN_LEFT);
-    bt_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_ICON_OFF, 740, 10, 40,
+    bt_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_ICON_OFF, 748, 12, 40,
                                 LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(bt_label, LV_SYMBOL_BLUETOOTH);
-    bypass_badge = openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_TEXT, 620, 10, 110,
+    bypass_badge = openrig_ui_label(stage_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_BG, 486, 14, 110,
                                     LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(bypass_badge, "BYPASS");
     lv_obj_set_style_bg_color(bypass_badge, lv_color_hex(OPENRIG_UI_COLOR_ERR), LV_PART_MAIN);
@@ -871,33 +903,30 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
 
 static void openrig_ui_create_presets(lv_obj_t* screen)
 {
-    lv_obj_t* label;
     preset_panel = openrig_ui_box(screen, 0, 0, 800, 420, OPENRIG_UI_COLOR_BG, 0);
     for (uint8_t slot = 0; slot < OPENRIG_PRESET_COUNT; slot++)
     {
         uint8_t row = slot / 4;
         uint8_t column = slot % 4;
-        lv_coord_t x = 20 + (column * 190);
-        lv_coord_t y = 18 + (row * 96);
+        lv_coord_t x = 12 + (column * 196);
+        lv_coord_t y = 8 + (row * 104);
         char number[8];
 
-        preset_card[slot] = openrig_ui_box(preset_panel, x, y, 180, 84,
+        preset_card[slot] = openrig_ui_box(preset_panel, x, y, 188, 98,
                                             OPENRIG_UI_COLOR_EMPTY, 12);
         lv_obj_add_flag(preset_card[slot], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(preset_card[slot], openrig_ui_preset_event, LV_EVENT_CLICKED,
                             &preset_slot_context[slot]);
         snprintf(number, sizeof(number), "%02u", (unsigned)slot + 1);
-        label = openrig_ui_label(preset_card[slot], &lv_font_montserrat_20,
-                                 OPENRIG_UI_COLOR_MUTED, 0, 0, 38, LV_TEXT_ALIGN_LEFT);
-        lv_label_set_text(label, number);
-        lv_obj_align(label, LV_ALIGN_LEFT_MID, 12, 0);
-        preset_grid_name_label[slot] = openrig_ui_wrapped_label(preset_card[slot], &lv_font_montserrat_20,
-                                                                 OPENRIG_UI_COLOR_TEXT, 0, 0,
-                                                                 OPENRIG_UI_PRESET_NAME_WIDTH,
-                                                                 LV_TEXT_ALIGN_LEFT);
-        lv_obj_align(preset_grid_name_label[slot], LV_ALIGN_LEFT_MID, 52, 0);
-        lv_label_set_text(preset_grid_name_label[slot], "");
+        preset_number[slot] = openrig_ui_label(preset_card[slot], &lv_font_montserrat_24, OPENRIG_UI_COLOR_MUTED, 10, 8,
+                                               40, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_text(preset_number[slot], number);
+        preset_image[slot] = lv_img_create(preset_card[slot]);
+        lv_obj_add_flag(preset_image[slot], LV_OBJ_FLAG_HIDDEN);
+        preset_grid_name_label[slot] = openrig_ui_label(preset_card[slot], &lv_font_montserrat_20, OPENRIG_UI_COLOR_TEXT,
+                                                        2, 67, 184, LV_TEXT_ALIGN_CENTER);
         preset_slot_context[slot] = slot;
+        preset_skin[slot].index = OPENRIG_UI_SKIN_NOT_SHOWN;
     }
 }
 
@@ -911,10 +940,10 @@ static void openrig_ui_create_blocks(lv_obj_t* screen)
     {
         uint8_t row = block / 7;
         uint8_t column = block % 7;
-        lv_coord_t x = 18 + (column * 110);
-        lv_coord_t y = 30 + (row * 180);
+        lv_coord_t x = 8 + (column * 112);
+        lv_coord_t y = 10 + (row * 188);
 
-        block_card[block] = openrig_ui_box(blocks_panel, x, y, 104, 158,
+        block_card[block] = openrig_ui_box(blocks_panel, x, y, 108, 178,
                                             OPENRIG_UI_COLOR_OFF, 12);
         lv_obj_add_flag(block_card[block], LV_OBJ_FLAG_CLICKABLE);
         block_context[block].id = block;
@@ -926,16 +955,16 @@ static void openrig_ui_create_blocks(lv_obj_t* screen)
         lv_obj_add_event_cb(block_card[block], openrig_ui_block_event, LV_EVENT_CLICKED,
                             &block_context[block]);
         block_icon[block] = openrig_ui_icon(block_card[block], openrig_icon_large[OPENRIG_ICON_UNKNOWN],
-                                            (104 - 48) / 2, 12);
-        block_model_label[block] = openrig_ui_wrapped_label(block_card[block], &lv_font_montserrat_20,
-                                                            OPENRIG_UI_COLOR_TEXT, 4, 66, OPENRIG_UI_BLOCK_NAME_WIDTH,
+                                            (108 - 48) / 2, 16);
+        block_model_label[block] = openrig_ui_wrapped_label(block_card[block], &lv_font_montserrat_16,
+                                                            OPENRIG_UI_COLOR_TEXT, 6, 118, OPENRIG_UI_BLOCK_NAME_WIDTH,
                                                             LV_TEXT_ALIGN_CENTER);
-        block_category_label[block] = openrig_ui_label(block_card[block], &lv_font_montserrat_14,
-                                                        OPENRIG_UI_COLOR_MUTED, 4, 124, 96,
+        block_category_label[block] = openrig_ui_label(block_card[block], &lv_font_montserrat_24,
+                                                        OPENRIG_UI_COLOR_TEXT, 0, 78, 108,
                                                         LV_TEXT_ALIGN_CENTER);
     }
     block_hint_label = openrig_ui_label(blocks_panel, &lv_font_montserrat_20, OPENRIG_UI_COLOR_MUTED,
-                                        0, 378, 800, LV_TEXT_ALIGN_CENTER);
+                                        0, 388, 800, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(block_hint_label, "Tap a block to toggle  |  Hold a block for settings");
     lv_obj_add_flag(block_hint_label, LV_OBJ_FLAG_HIDDEN);
 }
@@ -957,6 +986,24 @@ static void openrig_ui_page_event(lv_event_t* event)
             lv_obj_clear_flag(global_page[index], LV_OBJ_FLAG_HIDDEN);
         else
             lv_obj_add_flag(global_page[index], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void openrig_ui_swap_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_settings_set_swap_footswitches(!openrig_settings_swap_footswitches());
+}
+
+static void openrig_ui_refresh_swap(void)
+{
+    uint8_t swapped = openrig_settings_swap_footswitches();
+    const char* text = swapped ? "Footswitches\nSWAPPED" : "Footswitches\nNORMAL";
+
+    if (strcmp(lv_label_get_text(swap_label), text) != 0)
+    {
+        lv_label_set_text(swap_label, text);
+        openrig_ui_set_card_style(swap_button, swapped, 0);
     }
 }
 
@@ -1052,8 +1099,12 @@ static void openrig_ui_create_global(lv_obj_t* screen)
         lv_label_set_text(global_toggle_state[index], "--");
     }
 
-    openrig_ui_button(global_page[0], 596, 14, 184, 186, &lv_font_montserrat_24, "MORE  " LV_SYMBOL_RIGHT,
+    openrig_ui_button(global_page[0], 596, 14, 184, 88, &lv_font_montserrat_24, "MORE  " LV_SYMBOL_RIGHT,
                       openrig_ui_page_event, &page_context[1], NULL);
+    swap_button = openrig_ui_button(global_page[0], 596, 112, 184, 88, &lv_font_montserrat_20, "", openrig_ui_swap_event,
+                                    NULL, &swap_label);
+    lv_obj_set_y(swap_label, 20);
+    lv_label_set_long_mode(swap_label, LV_LABEL_LONG_WRAP);
 
     for (uint8_t index = 0; index < OPENRIG_UI_CHOICE_COUNT; index++)
     {
@@ -1081,24 +1132,24 @@ static void openrig_ui_create_global(lv_obj_t* screen)
 
 static void openrig_ui_create_tone(lv_obj_t* screen)
 {
-    lv_coord_t size = OPENRIG_UI_GLOBAL_KNOB_SIZE;
+    lv_coord_t size = 142;
     static uint8_t bypass_context;
 
     tone_panel = openrig_ui_box(screen, 0, 0, 800, 420, OPENRIG_UI_COLOR_BG, 0);
-    tone_preset_label = openrig_ui_label(tone_panel, &lv_font_montserrat_30, OPENRIG_UI_COLOR_TEXT, 24, 28, 520,
+    tone_preset_label = openrig_ui_label(tone_panel, &lv_font_montserrat_36, OPENRIG_UI_COLOR_TEXT, 16, 22, 570,
                                          LV_TEXT_ALIGN_LEFT);
 
     for (uint8_t index = 0; index < OPENRIG_UI_TONE_KNOB_COUNT; index++)
     {
-        lv_obj_t* card = openrig_ui_box(tone_panel, 20 + (index * 154), 96, 144, 250, OPENRIG_UI_COLOR_PANEL, 10);
-        lv_obj_t* name = openrig_ui_label(card, &lv_font_montserrat_24, OPENRIG_UI_COLOR_MUTED, 4, 20, 136,
+        lv_obj_t* card = openrig_ui_box(tone_panel, 8 + (index * 158), 92, 152, 284, OPENRIG_UI_COLOR_PANEL, 10);
+        lv_obj_t* name = openrig_ui_label(card, &lv_font_montserrat_30, OPENRIG_UI_COLOR_TEXT, 0, 24, 152,
                                           LV_TEXT_ALIGN_CENTER);
         lv_obj_t* face;
 
         lv_label_set_text(name, tone_knob_def[index].name);
-        tone_knob[index] = openrig_ui_knob(card, (144 - size) / 2, 80, size, 12, OPENRIG_UI_COLOR_ACCENT, &face);
-        tone_value_label[index] = openrig_ui_label(card, &lv_font_montserrat_24, OPENRIG_UI_COLOR_TEXT, 0,
-                                                   80 + (size / 2) - 14, 144, LV_TEXT_ALIGN_CENTER);
+        tone_knob[index] = openrig_ui_knob(card, (152 - size) / 2, 96, size, 15, OPENRIG_UI_COLOR_ACCENT, &face);
+        tone_value_label[index] = openrig_ui_label(card, &lv_font_montserrat_30, OPENRIG_UI_COLOR_TEXT, 0,
+                                                   96 + (size / 2) - 17, 152, LV_TEXT_ALIGN_CENTER);
         tone_context[index].id = index;
         tone_context[index].kind = OPENRIG_SLIDER_TONE;
         lv_obj_add_event_cb(tone_knob[index], openrig_ui_knob_event, LV_EVENT_VALUE_CHANGED, &tone_context[index]);
@@ -1106,10 +1157,10 @@ static void openrig_ui_create_tone(lv_obj_t* screen)
 
     // index of Bypass in global_toggle_def
     bypass_context = 0;
-    tone_bypass = openrig_ui_button(tone_panel, 600, 18, 180, 60, &lv_font_montserrat_20, "--",
+    tone_bypass = openrig_ui_button(tone_panel, 598, 12, 194, 68, &lv_font_montserrat_24, "--",
                                     openrig_ui_toggle_event, &bypass_context, &tone_bypass_label);
 
-    lv_label_set_text(openrig_ui_label(tone_panel, &lv_font_montserrat_16, OPENRIG_UI_COLOR_MUTED, 0, 374, 800,
+    lv_label_set_text(openrig_ui_label(tone_panel, &lv_font_montserrat_16, OPENRIG_UI_COLOR_MUTED, 0, 390, 800,
                                        LV_TEXT_ALIGN_CENTER),
                       "Changes are kept in the preset when auto-save is on in OpenRig");
 }
@@ -1220,6 +1271,131 @@ static void openrig_ui_create_block_editor(lv_obj_t* screen)
     lv_obj_add_flag(block_editor_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
+static void openrig_ui_show_picker_page(uint8_t page)
+{
+    uint8_t count = openrig_skins_count();
+    uint8_t current = openrig_settings_skin(picker_slot);
+
+    picker_page = page;
+    for (uint8_t card = 0; card < OPENRIG_UI_PICKER_CARDS; card++)
+    {
+        uint16_t index = (uint16_t)(page * OPENRIG_UI_PICKER_CARDS) + card;
+        uint8_t picture = (index < count) && openrig_skin_load(&picker_skin[card], (uint8_t)index, 230, 88);
+
+        openrig_ui_set_hidden(picker_card[card], !picture);
+        if (!picture)
+            continue;
+        lv_img_set_src(picker_image[card], &picker_skin[card].image);
+        lv_obj_center(picker_image[card]);
+        openrig_ui_set_card_style(picker_card[card], index == current, 0);
+        lv_obj_invalidate(picker_card[card]);
+    }
+    lv_label_set_text_fmt(picker_page_label, "%u / %u", (unsigned)page + 1,
+                          (unsigned)(count + OPENRIG_UI_PICKER_CARDS - 1) / OPENRIG_UI_PICKER_CARDS);
+}
+
+static void openrig_ui_open_picker(uint8_t slot)
+{
+    uint8_t current = openrig_settings_skin(slot);
+
+    picker_slot = slot;
+    lv_label_set_text_fmt(picker_title, "%u  %s", (unsigned)slot + 1, shown.preset[slot].name);
+    openrig_ui_show_picker_page((current < openrig_skins_count()) ? (current / OPENRIG_UI_PICKER_CARDS) : 0);
+    lv_obj_clear_flag(picker_panel, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void openrig_ui_close_picker(void)
+{
+    lv_obj_add_flag(picker_panel, LV_OBJ_FLAG_HIDDEN);
+    for (uint8_t card = 0; card < OPENRIG_UI_PICKER_CARDS; card++)
+    {
+        lv_img_set_src(picker_image[card], openrig_icon_large[OPENRIG_ICON_AMP]);
+        openrig_skin_free(&picker_skin[card]);
+    }
+}
+
+static void openrig_ui_picker_card_event(lv_event_t* event)
+{
+    const uint8_t* card = lv_event_get_user_data(event);
+
+    openrig_settings_set_skin(picker_slot, (uint8_t)((picker_page * OPENRIG_UI_PICKER_CARDS) + *card));
+    openrig_ui_close_picker();
+}
+
+static void openrig_ui_picker_none_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_settings_set_skin(picker_slot, OPENRIG_SKIN_NONE);
+    openrig_ui_close_picker();
+}
+
+static void openrig_ui_picker_back_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_ui_close_picker();
+}
+
+static void openrig_ui_turn_picker(int8_t delta)
+{
+    uint8_t pages = (uint8_t)((openrig_skins_count() + OPENRIG_UI_PICKER_CARDS - 1) / OPENRIG_UI_PICKER_CARDS);
+
+    if (pages > 0)
+        openrig_ui_show_picker_page((uint8_t)((picker_page + pages + delta) % pages));
+}
+
+static void openrig_ui_picker_page_event(lv_event_t* event)
+{
+    const int8_t* delta = lv_event_get_user_data(event);
+    openrig_ui_turn_picker(*delta);
+}
+
+static void openrig_ui_picker_gesture(lv_event_t* event)
+{
+    lv_dir_t direction = lv_indev_get_gesture_dir(lv_indev_get_act());
+
+    (void)event;
+    if ((direction != LV_DIR_LEFT) && (direction != LV_DIR_RIGHT))
+        return;
+    // the card under the finger must not be chosen on release
+    lv_indev_wait_release(lv_indev_get_act());
+    openrig_ui_turn_picker((direction == LV_DIR_LEFT) ? 1 : -1);
+}
+
+static void openrig_ui_create_picker(lv_obj_t* screen)
+{
+    static uint8_t card_context[OPENRIG_UI_PICKER_CARDS];
+    static int8_t turn_context[2] = { -1, 1 };
+
+    picker_panel = openrig_ui_box(screen, 0, 0, 800, 480, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(picker_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(picker_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(picker_panel, openrig_ui_picker_gesture, LV_EVENT_GESTURE, NULL);
+    picker_title = openrig_ui_label(picker_panel, &lv_font_montserrat_30, OPENRIG_UI_COLOR_TEXT, 20, 16, 600,
+                                    LV_TEXT_ALIGN_LEFT);
+    openrig_ui_button(picker_panel, 630, 8, 150, 52, &lv_font_montserrat_24, "BACK", openrig_ui_picker_back_event, NULL,
+                      NULL);
+
+    for (uint8_t card = 0; card < OPENRIG_UI_PICKER_CARDS; card++)
+    {
+        picker_card[card] = openrig_ui_box(picker_panel, 20 + ((card % 3) * 256), 70 + ((card / 3) * 112), 248, 104,
+                                           OPENRIG_UI_COLOR_OFF, 10);
+        picker_image[card] = lv_img_create(picker_card[card]);
+        card_context[card] = card;
+        lv_obj_add_flag(picker_card[card], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(picker_card[card], openrig_ui_picker_card_event, LV_EVENT_CLICKED, &card_context[card]);
+    }
+
+    openrig_ui_button(picker_panel, 20, 412, 150, 60, &lv_font_montserrat_24, LV_SYMBOL_LEFT,
+                      openrig_ui_picker_page_event, &turn_context[0], NULL);
+    openrig_ui_button(picker_panel, 180, 412, 170, 60, &lv_font_montserrat_20, "NO PICTURE",
+                      openrig_ui_picker_none_event, NULL, NULL);
+    picker_page_label = openrig_ui_label(picker_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_MUTED, 360, 428, 260,
+                                         LV_TEXT_ALIGN_CENTER);
+    openrig_ui_button(picker_panel, 630, 412, 150, 60, &lv_font_montserrat_24, LV_SYMBOL_RIGHT,
+                      openrig_ui_picker_page_event, &turn_context[1], NULL);
+    lv_obj_add_flag(picker_panel, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void openrig_ui_create_navigation(lv_obj_t* screen)
 {
     for (uint8_t index = 0; index < OPENRIG_UI_VIEW_COUNT; index++)
@@ -1232,8 +1408,8 @@ static void openrig_ui_create_navigation(lv_obj_t* screen)
         view_context[index] = (enum OpenRigView)index;
         lv_obj_add_event_cb(nav_button[index], openrig_ui_nav_event, LV_EVENT_CLICKED,
                             &view_context[index]);
-        nav_label[index] = openrig_ui_label(nav_button[index], &lv_font_montserrat_16,
-                                             OPENRIG_UI_COLOR_MUTED, 0, 16, 125,
+        nav_label[index] = openrig_ui_label(nav_button[index], &lv_font_montserrat_20,
+                                             OPENRIG_UI_COLOR_MUTED, 0, 13, 125,
                                              LV_TEXT_ALIGN_CENTER);
         lv_label_set_text(nav_label[index], view_name[index]);
     }
@@ -1242,6 +1418,8 @@ static void openrig_ui_create_navigation(lv_obj_t* screen)
 void openrig_ui_init(void)
 {
     lv_obj_t* screen = lv_obj_create(NULL);
+
+    openrig_skins_init();
 
     lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(screen, lv_color_hex(OPENRIG_UI_COLOR_BG), LV_PART_MAIN);
@@ -1255,6 +1433,7 @@ void openrig_ui_init(void)
     openrig_ui_create_global(screen);
     openrig_ui_create_block_editor(screen);
     openrig_ui_create_navigation(screen);
+    openrig_ui_create_picker(screen);
     openrig_ui_create_tuner(screen);
 
     lv_scr_load(screen);
@@ -1268,9 +1447,9 @@ void openrig_ui_init(void)
 static void openrig_ui_status_text(const OpenRigStatus* status, char* text, size_t size)
 {
     if (!status->connected)
-        snprintf(text, size, "Waiting for ToneX One (USB)");
+        snprintf(text, size, "Waiting for pedal");
     else if (status->hello_status == OPENRIG_HELLO_OK)
-        snprintf(text, size, "OpenRig %u.%u.%u connected", status->firmware_major,
+        snprintf(text, size, "OpenRig %u.%u.%u", status->firmware_major,
                  status->firmware_minor, status->firmware_patch);
     else if (status->hello_status == OPENRIG_HELLO_INCOMPATIBLE)
         snprintf(text, size, "Incompatible OpenRig protocol");
@@ -1288,6 +1467,7 @@ static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
     uint8_t active_id[OPENRIG_BLOCK_COUNT];
     uint8_t count = 0;
     uint8_t changed;
+    uint8_t large;
     lv_coord_t width;
     lv_coord_t step;
     lv_coord_t x;
@@ -1297,14 +1477,9 @@ static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
         chain_shown_count = 0xFF;
         if (!lv_obj_has_flag(chain_panel, LV_OBJ_FLAG_HIDDEN))
             lv_obj_add_flag(chain_panel, LV_OBJ_FLAG_HIDDEN);
-        if (ready)
-            lv_obj_clear_flag(chain_caption_label, LV_OBJ_FLAG_HIDDEN);
-        else
-            lv_obj_add_flag(chain_caption_label, LV_OBJ_FLAG_HIDDEN);
         openrig_ui_set_text_if_changed(chain_message_label, ready ? "Loading signal chain..." : "");
         return;
     }
-    lv_obj_clear_flag(chain_caption_label, LV_OBJ_FLAG_HIDDEN);
 
     // Stage shows only enabled blocks, in signal-chain order.
     for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
@@ -1334,10 +1509,11 @@ static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
     openrig_ui_set_text_if_changed(chain_message_label, "");
 
     // Fixed chip sizes keep the strip stable; fewer blocks get wider chips so labels fit.
-    width = (count <= OPENRIG_UI_CHAIN_WIDE_MAX) ? OPENRIG_UI_CHAIN_WIDE_WIDTH : OPENRIG_UI_CHAIN_CHIP_WIDTH;
-    step = (count <= OPENRIG_UI_CHAIN_WIDE_MAX) ? OPENRIG_UI_CHAIN_WIDE_STEP : OPENRIG_UI_CHAIN_CHIP_STEP;
+    large = count <= OPENRIG_UI_CHAIN_LARGE_MAX;
+    width = large ? 88 : ((count <= OPENRIG_UI_CHAIN_MEDIUM_MAX) ? 64 : 50);
+    step = large ? 96 : ((count <= OPENRIG_UI_CHAIN_MEDIUM_MAX) ? 70 : 55);
     x = (800 - ((count - 1) * step) - width) / 2;
-    lv_obj_set_pos(chain_line, x, 45);
+    lv_obj_set_x(chain_line, x);
     lv_obj_set_width(chain_line, ((count - 1) * step) + width);
 
     for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
@@ -1353,11 +1529,14 @@ static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
         chain_shown_category[index] = status->block[active_id[index]].category;
         style = openrig_ui_category(chain_shown_category[index]);
         lv_obj_clear_flag(chain_chip[index], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(chain_chip[index], x + (index * step), 4);
+        lv_obj_set_x(chain_chip[index], x + (index * step));
         lv_obj_set_width(chain_chip[index], width);
-        lv_obj_set_x(chain_icon[index], (width - 32) / 2);
+        lv_obj_set_pos(chain_icon[index], (width - (large ? 48 : 32)) / 2, large ? 22 : 30);
+        lv_obj_set_y(chain_label[index], large ? 90 : 84);
+        lv_obj_set_style_text_font(chain_label[index], large ? &lv_font_montserrat_20 : &lv_font_montserrat_14,
+                                   LV_PART_MAIN);
         lv_obj_set_width(chain_label[index], width);
-        lv_img_set_src(chain_icon[index], openrig_icon_small[style->icon]);
+        lv_img_set_src(chain_icon[index], large ? openrig_icon_large[style->icon] : openrig_icon_small[style->icon]);
         openrig_ui_style_block(chain_chip[index], chain_icon[index], style, 1);
         lv_label_set_text(chain_label[index], style->short_name);
         lv_obj_set_style_text_color(chain_label[index], lv_color_hex(OPENRIG_UI_COLOR_TEXT), LV_PART_MAIN);
@@ -1401,11 +1580,77 @@ static void openrig_ui_refresh_stage(const OpenRigStatus* status)
             name = status->preset_name;
         else if (ready && status->presets_known)
             name = "(unnamed)";
-        openrig_ui_set_wrapped_text(preset_name_label, &lv_font_montserrat_48,
-                                    OPENRIG_UI_STAGE_NAME_WIDTH, name);
+        {
+            // only a name of very wide letters does not fit in the large font
+            lv_coord_t wide = lv_txt_get_width(name, strlen(name), &openrig_font_name, 0, LV_TEXT_FLAG_NONE);
+            uint8_t fits = wide <= OPENRIG_UI_STAGE_NAME_WIDTH;
+
+            lv_obj_set_style_text_font(preset_name_label, fits ? &openrig_font_name : &lv_font_montserrat_40,
+                                       LV_PART_MAIN);
+            lv_obj_set_y(preset_name_label, fits ? 140 : 156);
+            lv_label_set_text(preset_name_label, name);
+        }
     }
 
     openrig_ui_refresh_chain(status, ready);
+}
+
+// With a picture the name is one line under it, otherwise it has the card for itself
+static void openrig_ui_set_preset_name(uint8_t slot, const char* name)
+{
+    uint8_t picture = !lv_obj_has_flag(preset_image[slot], LV_OBJ_FLAG_HIDDEN);
+    uint8_t wide = lv_txt_get_width(name, strlen(name), &lv_font_montserrat_20, 0, LV_TEXT_FLAG_NONE) > 182;
+
+    lv_obj_set_style_text_font(preset_grid_name_label[slot],
+                               (picture && wide) ? &lv_font_montserrat_16 : &lv_font_montserrat_20, LV_PART_MAIN);
+    lv_obj_set_y(preset_grid_name_label[slot], picture ? (wide ? 70 : 67) : (wide ? 40 : 50));
+    lv_obj_set_height(preset_grid_name_label[slot], (picture || !wide) ? 24 : 50);
+    lv_label_set_text(preset_grid_name_label[slot], name);
+}
+
+static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
+{
+    static uint8_t stage_shown = OPENRIG_UI_SKIN_NOT_SHOWN;
+    static uint8_t preset_shown[OPENRIG_PRESET_COUNT];
+    static uint8_t started;
+    uint8_t index = ready ? openrig_settings_skin(status->active_slot) : OPENRIG_SKIN_NONE;
+
+    if (!started)
+        memset(preset_shown, OPENRIG_UI_SKIN_NOT_SHOWN, sizeof(preset_shown));
+    started = 1;
+
+    if (index != stage_shown)
+    {
+        uint8_t picture = openrig_skin_load(&stage_skin, index, 260, 104);
+
+        stage_shown = index;
+        lv_img_set_src(skin_image, picture ? &stage_skin.image : openrig_icon_large[OPENRIG_ICON_AMP]);
+        lv_obj_set_style_img_recolor_opa(skin_image, picture ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_align(skin_image, LV_ALIGN_CENTER, 0, picture ? 0 : -14);
+        openrig_ui_set_hidden(skin_hint_label, picture);
+        lv_obj_invalidate(skin_card);
+    }
+
+    for (uint8_t slot = 0; slot < OPENRIG_PRESET_COUNT; slot++)
+    {
+        uint8_t filled = ready && status->presets_known && (status->preset[slot].flags & 1U);
+        uint8_t picture;
+
+        index = filled ? openrig_settings_skin(slot) : OPENRIG_SKIN_NONE;
+        if (index == preset_shown[slot])
+            continue;
+        preset_shown[slot] = index;
+        picture = openrig_skin_load(&preset_skin[slot], index, 136, 54);
+        if (picture)
+        {
+            lv_img_set_src(preset_image[slot], &preset_skin[slot].image);
+            lv_obj_align(preset_image[slot], LV_ALIGN_TOP_MID, 20, 8 + ((54 - preset_skin[slot].image.header.h) / 2));
+        }
+        openrig_ui_set_hidden(preset_image[slot], !picture);
+        openrig_ui_set_preset_name(slot, !filled ? "" :
+                                   (status->preset[slot].name[0] ? status->preset[slot].name : "(unnamed)"));
+        lv_obj_invalidate(preset_card[slot]);
+    }
 }
 
 static void openrig_ui_refresh_presets(const OpenRigStatus* status)
@@ -1425,15 +1670,8 @@ static void openrig_ui_refresh_presets(const OpenRigStatus* status)
             (strncmp(status->preset[slot].name, shown.preset[slot].name,
                       OPENRIG_PRESET_NAME_LENGTH) != 0))
         {
-            if (!filled)
-                openrig_ui_set_wrapped_text(preset_grid_name_label[slot], &lv_font_montserrat_20,
-                                            OPENRIG_UI_PRESET_NAME_WIDTH, "--");
-            else if (status->preset[slot].name[0] != 0)
-                openrig_ui_set_wrapped_text(preset_grid_name_label[slot], &lv_font_montserrat_20,
-                                            OPENRIG_UI_PRESET_NAME_WIDTH, status->preset[slot].name);
-            else
-                openrig_ui_set_wrapped_text(preset_grid_name_label[slot], &lv_font_montserrat_20,
-                                            OPENRIG_UI_PRESET_NAME_WIDTH, "(unnamed)");
+            openrig_ui_set_preset_name(slot, !filled ? "" :
+                                       (status->preset[slot].name[0] ? status->preset[slot].name : "(unnamed)"));
         }
     }
 }
@@ -1483,13 +1721,15 @@ static void openrig_ui_refresh_blocks(const OpenRigStatus* status)
             else
                 snprintf(text, sizeof(text), "Model %u", block->model);
             lv_img_set_src(block_icon[index], openrig_icon_large[style->icon]);
-            openrig_ui_set_wrapped_text(block_model_label[index], &lv_font_montserrat_20,
+            openrig_ui_set_wrapped_text(block_model_label[index], &lv_font_montserrat_16,
                                         OPENRIG_UI_BLOCK_NAME_WIDTH, text);
-            lv_label_set_text(block_category_label[index], openrig_catalog_category_name(block->category));
+            lv_label_set_text(block_category_label[index], style->short_name);
         }
         if (changed || (active != was_active))
         {
             openrig_ui_style_block(block_card[index], block_icon[index], style, active);
+            lv_obj_set_style_text_color(block_category_label[index], lv_color_hex(active ? OPENRIG_UI_COLOR_TEXT : OPENRIG_UI_COLOR_MUTED),
+                                        LV_PART_MAIN);
             lv_obj_set_style_text_color(block_model_label[index],
                                         lv_color_hex(active ? OPENRIG_UI_COLOR_TEXT : OPENRIG_UI_COLOR_MUTED),
                                         LV_PART_MAIN);
@@ -1794,14 +2034,6 @@ static void openrig_ui_refresh_tuner(const OpenRigStatus* status)
     }
 }
 
-static void openrig_ui_set_hidden(lv_obj_t* obj, uint8_t hidden)
-{
-    if (hidden && !lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    else if (!hidden && lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
-        lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-}
-
 // Leaves the knob alone while it is being turned
 static void openrig_ui_refresh_knob(lv_obj_t* knob, lv_obj_t* label, uint8_t known, uint8_t value)
 {
@@ -1859,7 +2091,12 @@ static void openrig_ui_refresh_amp(const OpenRigStatus* status)
 
     if (strcmp(text, shown_name) != 0)
     {
+        lv_point_t size;
+
         strcpy(shown_name, text);
+        lv_txt_get_size(&size, text, &lv_font_montserrat_30, 0, 0, 300, LV_TEXT_FLAG_NONE);
+        lv_obj_set_style_text_font(amp_name_label, (size.y <= 72) ? &lv_font_montserrat_30 : &lv_font_montserrat_20,
+                                   LV_PART_MAIN);
         lv_label_set_text(amp_name_label, text);
     }
 }
@@ -2018,6 +2255,7 @@ void openrig_ui_refresh(void)
     openrig_ui_refresh_tuner(&status);
     openrig_ui_refresh_stage(&status);
     openrig_ui_refresh_presets(&status);
+    openrig_ui_refresh_skins(&status, status.connected && (status.hello_status == OPENRIG_HELLO_OK));
     openrig_ui_refresh_blocks(&status);
     openrig_ui_refresh_global(&status);
     openrig_ui_refresh_amp(&status);
@@ -2025,6 +2263,8 @@ void openrig_ui_refresh(void)
     openrig_ui_refresh_choices(&status);
     openrig_ui_refresh_looper(&status, status.connected && (status.hello_status == OPENRIG_HELLO_OK));
     openrig_ui_refresh_block_editor(&status);
+    openrig_ui_refresh_swap();
+    openrig_settings_save();
     shown = status;
     shown_valid = 1;
 }
