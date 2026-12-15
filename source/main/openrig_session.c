@@ -290,6 +290,26 @@ void openrig_session_on_message(OpenRigSession* session, const uint8_t* message,
     }
 }
 
+enum OpenRigPulseState
+{
+    PULSE_IDLE,
+    PULSE_PRESS,
+    PULSE_RELEASE,
+};
+
+static void openrig_session_send_pulse(OpenRigSession* session, uint32_t now_ms, OpenRigSendFn send, void* context)
+{
+    uint8_t payload[2] = { session->pulse_parameter, (session->pulse_state == PULSE_PRESS) ? 127 : 0 };
+
+    if ((session->pulse_state == PULSE_IDLE) ||
+        ((session->pulse_state == PULSE_RELEASE) && ((now_ms - session->pulse_ms) < OPENRIG_SESSION_PULSE_MS)))
+        return;
+    if (openrig_session_send(session, now_ms, send, context, OPENRIG_CMD_SET_PARAM, payload, 2) != 0)
+        return;
+    session->pulse_ms = now_ms;
+    session->pulse_state = (session->pulse_state == PULSE_PRESS) ? PULSE_RELEASE : PULSE_IDLE;
+}
+
 static void openrig_session_hold_clip(uint8_t* seen, uint8_t* shown, uint32_t* since, uint32_t now_ms)
 {
     if (*seen)
@@ -466,6 +486,7 @@ void openrig_session_tick(OpenRigSession* session, uint32_t now_ms, OpenRigSendF
         }
     }
 
+    openrig_session_send_pulse(session, now_ms, send, context);
     openrig_session_send_pending_edit(session, now_ms, send, context);
 }
 
@@ -554,6 +575,15 @@ void openrig_session_set_parameter(OpenRigSession* session, uint8_t parameter, u
     session->protocol.parameters[parameter] = value;
     session->protocol.parameter_valid[parameter] = 1;
     session->parameter_pending[parameter] = 1;
+}
+
+void openrig_session_pulse_parameter(OpenRigSession* session, uint8_t parameter)
+{
+    if (!openrig_session_ready(session) || (parameter < OPENRIG_FIRST_PARAMETER_ID) ||
+        (parameter > OPENRIG_LAST_PARAMETER_ID) || (session->pulse_state != PULSE_IDLE))
+        return;
+    session->pulse_parameter = parameter;
+    session->pulse_state = PULSE_PRESS;
 }
 
 void openrig_session_set_block_enabled(OpenRigSession* session, uint8_t block, uint8_t enabled)

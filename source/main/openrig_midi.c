@@ -19,10 +19,12 @@ limitations under the License.
 #include <stdlib.h>
 #include <string.h>
 
+#include "openrig_buttons.h"
 #include "openrig_catalog.h"
 #include "openrig_usb.h"
 
 #define CC_SWITCH_ON            64
+#define FREEZE_PARAMETER_ID     33
 #define BLOCK_FLAG_ON           0x01
 
 enum CCKind
@@ -231,12 +233,15 @@ static uint8_t apply(const CCEntry* entry, const OpenRigStatus* status, uint8_t 
             switch_cabs(status, value < CC_SWITCH_ON);
             return 1;
 
+        // a pedal that also sends its release (0) must not step twice
         case CC_PRESET_DOWN:
-            openrig_usb_step_preset(-1);
+            if (value >= CC_SWITCH_ON)
+                openrig_usb_step_preset(-1);
             return 1;
 
         case CC_PRESET_UP:
-            openrig_usb_step_preset(1);
+            if (value >= CC_SWITCH_ON)
+                openrig_usb_step_preset(1);
             return 1;
 
         case CC_PRESET_SELECT:
@@ -265,6 +270,11 @@ static uint8_t toggle(const CCEntry* entry, const OpenRigStatus* status, uint8_t
     switch (entry->kind)
     {
         case CC_SWITCH:
+            if (entry->target == FREEZE_PARAMETER_ID)
+            {
+                openrig_action_run(OPENRIG_ACTION_FREEZE);
+                return 1;
+            }
             if (entry->target == OPENRIG_TUNER_PARAMETER_ID)
                 now = status->tuner_on ? 127 : 0;
             else
@@ -295,6 +305,8 @@ static uint8_t toggle(const CCEntry* entry, const OpenRigStatus* status, uint8_t
             return apply(entry, status, (now == value_1) ? value_2 : value_1);
 
         case CC_LOOPER:
+        case CC_PRESET_DOWN:
+        case CC_PRESET_UP:
             return apply(entry, status, 127);
 
         default:

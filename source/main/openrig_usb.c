@@ -235,6 +235,15 @@ void openrig_usb_set_parameter(uint8_t parameter, uint8_t value)
     xSemaphoreGive(state_mutex);
 }
 
+void openrig_usb_pulse_parameter(uint8_t parameter)
+{
+    if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
+        return;
+    if (connected)
+        openrig_session_pulse_parameter(&session, parameter);
+    xSemaphoreGive(state_mutex);
+}
+
 void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled)
 {
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))

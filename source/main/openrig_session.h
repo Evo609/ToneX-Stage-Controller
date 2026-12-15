@@ -33,6 +33,7 @@ extern "C" {
 #define OPENRIG_SESSION_SELECT_TIMEOUT_MS    1000        // no BLOCKS after SELECT_PRESET: ask for them
 #define OPENRIG_SESSION_SELECT_RETRY_MS      300         // after a refusal
 #define OPENRIG_SESSION_SELECT_TRIES         3
+#define OPENRIG_SESSION_PULSE_MS             60
 #define OPENRIG_SESSION_RESYNC_MS            1000
 #define OPENRIG_SESSION_CLIP_HOLD_MS         1500
 #define OPENRIG_TUNER_PARAMETER_ID           30
@@ -125,6 +126,10 @@ typedef struct
     uint8_t block_parameter_last_tx_valid[OPENRIG_BLOCK_COUNT][OPENRIG_BLOCK_PARAMETER_COUNT];
     uint8_t edit_cursor;
 
+    uint8_t pulse_parameter;    // a press (127) and its release (0)
+    uint8_t pulse_state;
+    uint32_t pulse_ms;
+
     uint32_t sent_count;
     uint32_t received_count;
 } OpenRigSession;
@@ -141,6 +146,8 @@ void openrig_session_select_preset(OpenRigSession* session, uint8_t slot);
 void openrig_session_request_blocks(OpenRigSession* session);
 void openrig_session_request_parameters(OpenRigSession* session);
 void openrig_session_set_parameter(OpenRigSession* session, uint8_t parameter, uint8_t value);
+// For a trigger: sends 127 and a moment later 0
+void openrig_session_pulse_parameter(OpenRigSession* session, uint8_t parameter);
 void openrig_session_set_block_enabled(OpenRigSession* session, uint8_t block, uint8_t enabled);
 void openrig_session_toggle_block_enabled(OpenRigSession* session, uint8_t block);
 void openrig_session_set_block_parameter(OpenRigSession* session, uint8_t block, uint8_t index,

@@ -27,6 +27,8 @@ limitations under the License.
 #include "esp_timer.h"
 #include "lvgl.h"
 
+#include "control.h"
+#include "openrig_buttons.h"
 #include "openrig_catalog.h"
 #include "openrig_icons.h"
 #include "openrig_skins.h"
@@ -93,6 +95,8 @@ LV_FONT_DECLARE(openrig_bold_18);
 #define OPENRIG_UI_DRAG_START       10      // pixels before a touch moves a bar
 #define OPENRIG_UI_TAP_RANGE        24      // a finger that moved further did not tap
 #define OPENRIG_UI_LOCK_HOLD_MS     800
+#define OPENRIG_UI_ACTION_TILES     16
+#define OPENRIG_UI_ACTION_PAGES     3
 #define OPENRIG_PARAM_GAIN          14
 #define OPENRIG_PARAM_BASS          15
 #define OPENRIG_PARAM_MID           16
@@ -288,6 +292,51 @@ static const OpenRigChoice choice_def[OPENRIG_UI_CHOICE_COUNT] =
     { OPENRIG_PARAM_COLOUR, 8, "Preset colour", { { NULL, 0, 0 } } },
 };
 
+typedef struct
+{
+    uint8_t action;
+    const char* name;
+} OpenRigActionName;
+
+static const OpenRigActionName command_name[] =
+{
+    { OPENRIG_ACTION_NEXT, "Next preset" },
+    { OPENRIG_ACTION_PREVIOUS, "Previous preset" },
+    { OPENRIG_ACTION_TUNER, "Tuner" },
+    { OPENRIG_ACTION_BYPASS, "Bypass" },
+    { OPENRIG_ACTION_FREEZE, "Freeze" },
+    { OPENRIG_ACTION_LOOPER_TAP, "Looper rec / play" },
+    { OPENRIG_ACTION_LOOPER_STOP, "Looper stop all" },
+    { OPENRIG_ACTION_LOOPER_CLEAR, "Looper clear" },
+    { OPENRIG_ACTION_NONE, "No action" },
+};
+
+// On / off of an effect
+static const OpenRigActionName effect_name[] =
+{
+    { OPENRIG_ACTION_EFFECT + 3, "Drive" },
+    { OPENRIG_ACTION_EFFECT + 13, "Boost / Fuzz" },
+    { OPENRIG_ACTION_EFFECT + 9, "Delay" },
+    { OPENRIG_ACTION_EFFECT + 10, "Reverb" },
+    { OPENRIG_ACTION_EFFECT + 6, "Modulation" },
+    { OPENRIG_ACTION_EFFECT + 2, "Compressor" },
+    { OPENRIG_ACTION_EFFECT + 4, "EQ" },
+    { OPENRIG_ACTION_EFFECT + 5, "Filter / Wah" },
+    { OPENRIG_ACTION_EFFECT + 8, "Pitch" },
+    { OPENRIG_ACTION_EFFECT + 1, "Gate" },
+    { OPENRIG_ACTION_EFFECT + 14, "Feedbacker" },
+    { OPENRIG_ACTION_EFFECT + 11, "Acoustic Sim" },
+    { OPENRIG_ACTION_EFFECT + 15, "Dynamic EQ" },
+    { OPENRIG_ACTION_EFFECT + 32, "Amp" },
+    { OPENRIG_ACTION_EFFECT + 33, "Cab" },
+};
+
+static const char* const action_page_name[OPENRIG_UI_ACTION_PAGES] = { "COMMANDS", "EFFECTS", "PRESETS" };
+static const char* const switch_name[OPENRIG_BUTTON_PROGRAM] =
+{
+    "LEFT: press", "LEFT: hold", "RIGHT: press", "RIGHT: hold"
+};
+
 static const char* const loop_state_name[4] = { "EMPTY", "RECORDING", "PLAYING", "MUTED" };
 // what a tap does next (sysex-protocol.md 4.7, op 2)
 static const char* const loop_tap_name[4] = { "RECORD", "PLAY", "MUTE", "UNMUTE" };
@@ -391,8 +440,25 @@ static uint8_t global_toggle_context[OPENRIG_UI_GLOBAL_TOGGLE_COUNT];
 static lv_obj_t* choice_value_label[OPENRIG_UI_CHOICE_COUNT];
 static uint8_t choice_context[OPENRIG_UI_CHOICE_COUNT][2];
 static lv_obj_t* status_label;
+
+// What the buttons do: the list of buttons, and over it the list of actions
+static lv_obj_t* buttons_panel;
+static lv_obj_t* button_card[OPENRIG_BUTTON_COUNT];
+static lv_obj_t* button_caption[OPENRIG_BUTTON_COUNT];
+static lv_obj_t* button_text[OPENRIG_BUTTON_COUNT];
+static uint8_t button_context[OPENRIG_BUTTON_COUNT];
 static lv_obj_t* swap_button;
 static lv_obj_t* swap_label;
+static lv_obj_t* hold_label;
+static lv_obj_t* actions_panel;
+static lv_obj_t* actions_title;
+static lv_obj_t* action_card[OPENRIG_UI_ACTION_TILES];
+static lv_obj_t* action_label[OPENRIG_UI_ACTION_TILES];
+static uint8_t action_value[OPENRIG_UI_ACTION_TILES];
+static lv_obj_t* action_tab[OPENRIG_UI_ACTION_PAGES];
+static uint8_t action_button;
+static uint8_t button_marked = OPENRIG_UI_NOTHING_SHOWN;
+static uint8_t button_count_seen;
 
 // Picture picker
 static lv_obj_t* picker_title;
@@ -1269,16 +1335,284 @@ static void openrig_ui_swap_event(lv_event_t* event)
     openrig_settings_set_swap_footswitches(!openrig_settings_swap_footswitches());
 }
 
-static void openrig_ui_refresh_swap(void)
+// With "number_only" a preset is shown by its number, otherwise by its name too
+static void openrig_ui_action_text(uint8_t action, uint8_t number_only, char* text, size_t size)
 {
-    uint8_t swapped = openrig_settings_swap_footswitches();
-    const char* text = swapped ? "Footswitches\nswapped: left = next" : "Footswitches\nright = next";
+    if ((action >= OPENRIG_ACTION_PRESET) && (action < (OPENRIG_ACTION_PRESET + OPENRIG_PRESET_COUNT)))
+    {
+        uint8_t slot = action - OPENRIG_ACTION_PRESET;
 
+        if (number_only)
+            snprintf(text, size, "Preset %u", (unsigned)slot + 1);
+        else
+            snprintf(text, size, "%u. %s", (unsigned)slot + 1, shown_valid ? shown.preset[slot].name : "");
+        return;
+    }
+    for (size_t index = 0; index < (sizeof(effect_name) / sizeof(effect_name[0])); index++)
+    {
+        if (effect_name[index].action == action)
+        {
+            snprintf(text, size, "%s on/off", effect_name[index].name);
+            return;
+        }
+    }
+    for (size_t index = 0; index < (sizeof(command_name) / sizeof(command_name[0])); index++)
+    {
+        if (command_name[index].action == action)
+        {
+            snprintf(text, size, "%s", command_name[index].name);
+            return;
+        }
+    }
+    snprintf(text, size, "?");
+}
+
+static void openrig_ui_button_name(uint8_t button, char* text, size_t size)
+{
+    if (button < OPENRIG_BUTTON_PROGRAM)
+        snprintf(text, size, "%s", switch_name[button]);
+    else
+        snprintf(text, size, "Chocolate %u", (unsigned)(button - OPENRIG_BUTTON_PROGRAM) + 1);
+}
+
+static void openrig_ui_show_action_page(uint8_t page)
+{
+    uint8_t current = openrig_button_action(action_button);
+    uint8_t empty;
+    size_t count = (page == 0) ? (sizeof(command_name) / sizeof(command_name[0])) :
+                   ((page == 1) ? (sizeof(effect_name) / sizeof(effect_name[0])) : OPENRIG_PRESET_COUNT);
+    char text[40];
+
+    if (current == OPENRIG_ACTION_DEFAULT)
+        current = OPENRIG_ACTION_PRESET + control_get_pc_map()[action_button - OPENRIG_BUTTON_PROGRAM];
+    for (uint8_t index = 0; index < OPENRIG_UI_ACTION_PAGES; index++)
+        openrig_ui_set_card_style(action_tab[index], index == page, 0);
+
+    for (uint8_t tile = 0; tile < OPENRIG_UI_ACTION_TILES; tile++)
+    {
+        openrig_ui_set_hidden(action_card[tile], tile >= count);
+        if (tile >= count)
+            continue;
+        if (page == 0)
+            snprintf(text, sizeof(text), "%s", command_name[tile].name);
+        else if (page == 1)
+            snprintf(text, sizeof(text), "%s", effect_name[tile].name);
+        else
+            openrig_ui_action_text(OPENRIG_ACTION_PRESET + tile, 0, text, sizeof(text));
+        action_value[tile] = (page == 0) ? command_name[tile].action :
+                             ((page == 1) ? effect_name[tile].action : (OPENRIG_ACTION_PRESET + tile));
+        {
+            static const lv_font_t* const fonts[] = { &openrig_bold_22, &openrig_bold_18 };
+            lv_coord_t height;
+
+            openrig_ui_fit_text(action_label[tile], text, 184, 76, fonts, 2, &height);
+            lv_obj_set_height(action_label[tile], height);
+            lv_obj_set_y(action_label[tile], (84 - height) / 2);
+            lv_label_set_text(action_label[tile], text);
+        }
+        empty = (page == 2) && shown_valid && shown.presets_known && !(shown.preset[tile].flags & 1U);
+        openrig_ui_set_card_style(action_card[tile], action_value[tile] == current, empty);
+    }
+}
+
+static void openrig_ui_button_card_event(lv_event_t* event)
+{
+    const uint8_t* button = lv_event_get_user_data(event);
+    uint8_t action = openrig_button_action(*button);
+    char text[32];
+
+    action_button = *button;
+    openrig_ui_button_name(*button, text, sizeof(text));
+    lv_label_set_text(actions_title, text);
+    openrig_ui_show_action_page(((action == OPENRIG_ACTION_DEFAULT) || ((action >= OPENRIG_ACTION_PRESET) &&
+                                 (action < OPENRIG_ACTION_EFFECT))) ? 2 : ((action >= OPENRIG_ACTION_EFFECT) ? 1 : 0));
+    openrig_ui_set_hidden(actions_panel, 0);
+}
+
+static void openrig_ui_action_event(lv_event_t* event)
+{
+    const uint8_t* action = lv_event_get_user_data(event);
+
+    openrig_button_set(action_button, *action);
+    openrig_ui_set_hidden(actions_panel, 1);
+}
+
+static void openrig_ui_action_tab_event(lv_event_t* event)
+{
+    const uint8_t* page = lv_event_get_user_data(event);
+    openrig_ui_show_action_page(*page);
+}
+
+static void openrig_ui_actions_back_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_ui_set_hidden(actions_panel, 1);
+}
+
+static void openrig_ui_buttons_open_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_button_last(&button_count_seen);
+    button_marked = OPENRIG_UI_NOTHING_SHOWN;
+    openrig_ui_set_hidden(buttons_panel, 0);
+}
+
+static void openrig_ui_buttons_back_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_ui_set_hidden(buttons_panel, 1);
+}
+
+static void openrig_ui_hold_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_settings_set_hold_seconds((openrig_settings_hold_seconds() % 3) + 1);
+}
+
+static void openrig_ui_buttons_reset_event(lv_event_t* event)
+{
+    (void)event;
+    openrig_settings_reset_buttons();
+}
+
+static void openrig_ui_create_buttons(lv_obj_t* screen)
+{
+    static uint8_t tab_context[OPENRIG_UI_ACTION_PAGES] = { 0, 1, 2 };
+    lv_obj_t* reset;
+
+    buttons_panel = openrig_ui_box(screen, 0, 0, 800, 480, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(buttons_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(buttons_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_label_set_text(openrig_ui_label(buttons_panel, &openrig_bold_36, OPENRIG_UI_COLOR_TEXT, 12, 10, 200,
+                                       LV_TEXT_ALIGN_LEFT), "BUTTONS");
+    lv_label_set_text(openrig_ui_label(buttons_panel, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 216, 21, 420,
+                                       LV_TEXT_ALIGN_LEFT), "Press a button to find it in the list");
+    openrig_ui_button(buttons_panel, 642, 2, 156, 62, &openrig_bold_22, "BACK", openrig_ui_buttons_back_event, NULL, NULL);
+
+    for (uint8_t button = 0; button < OPENRIG_BUTTON_COUNT; button++)
+    {
+        uint8_t program = button - OPENRIG_BUTTON_PROGRAM;
+        uint8_t is_switch = button < OPENRIG_BUTTON_PROGRAM;
+        lv_coord_t x = 2 + (((is_switch ? button : program) % 4) * 200);
+        lv_obj_t* card = openrig_ui_box(buttons_panel, x, is_switch ? 68 : (192 + ((program / 4) * 54)), 196,
+                                        is_switch ? 92 : 50, OPENRIG_UI_COLOR_PANEL, 0);
+        char text[24];
+
+        button_card[button] = card;
+        button_context[button] = button;
+        lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(card, openrig_ui_button_card_event, LV_EVENT_CLICKED, &button_context[button]);
+        button_caption[button] = openrig_ui_label(card, &openrig_bold_18, OPENRIG_UI_COLOR_ACCENT, 8, is_switch ? 8 : 14,
+                                                  is_switch ? 180 : 28, LV_TEXT_ALIGN_LEFT);
+        button_text[button] = openrig_ui_label(card, &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, is_switch ? 8 : 38,
+                                               is_switch ? 34 : 14, is_switch ? 184 : 156, LV_TEXT_ALIGN_LEFT);
+        if (is_switch)
+        {
+            lv_label_set_text(button_caption[button], switch_name[button]);
+            lv_obj_set_height(button_text[button], 54);
+        }
+        else
+        {
+            snprintf(text, sizeof(text), "%u", (unsigned)program + 1);
+            lv_label_set_text(button_caption[button], text);
+        }
+    }
+    lv_label_set_text(openrig_ui_label(buttons_panel, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 12, 166, 780,
+                                       LV_TEXT_ALIGN_LEFT), "CHOCOLATE (program change 1-16)");
+
+    swap_button = openrig_ui_button(buttons_panel, 2, 414, 296, 64, &openrig_bold_22, "", openrig_ui_swap_event, NULL,
+                                    &swap_label);
+    openrig_ui_button(buttons_panel, 302, 414, 196, 64, &openrig_bold_22, "", openrig_ui_hold_event, NULL, &hold_label);
+    reset = openrig_ui_button(buttons_panel, 502, 414, 296, 64, &openrig_bold_22, "Defaults (hold)",
+                              openrig_ui_ignore_event, NULL, NULL);
+    lv_obj_add_event_cb(reset, openrig_ui_buttons_reset_event, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_add_flag(buttons_panel, LV_OBJ_FLAG_HIDDEN);
+
+    actions_panel = openrig_ui_box(screen, 0, 0, 800, 480, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(actions_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(actions_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    actions_title = openrig_ui_label(actions_panel, &openrig_bold_36, OPENRIG_UI_COLOR_TEXT, 12, 10, 620,
+                                     LV_TEXT_ALIGN_LEFT);
+    openrig_ui_button(actions_panel, 642, 2, 156, 62, &openrig_bold_22, "BACK", openrig_ui_actions_back_event, NULL, NULL);
+    for (uint8_t tile = 0; tile < OPENRIG_UI_ACTION_TILES; tile++)
+    {
+        action_card[tile] = openrig_ui_box(actions_panel, 2 + ((tile % 4) * 200), 68 + ((tile / 4) * 88), 196, 84,
+                                           OPENRIG_UI_COLOR_PANEL, 0);
+        lv_obj_add_flag(action_card[tile], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(action_card[tile], openrig_ui_action_event, LV_EVENT_CLICKED, &action_value[tile]);
+        action_label[tile] = openrig_ui_label(action_card[tile], &openrig_bold_22, OPENRIG_UI_COLOR_TEXT, 6, 28, 184,
+                                              LV_TEXT_ALIGN_CENTER);
+    }
+    for (uint8_t page = 0; page < OPENRIG_UI_ACTION_PAGES; page++)
+        action_tab[page] = openrig_ui_button(actions_panel, 2 + (page * 267), 422, 262, 56, &openrig_bold_22,
+                                             action_page_name[page], openrig_ui_action_tab_event, &tab_context[page], NULL);
+    lv_obj_add_flag(actions_panel, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void openrig_ui_refresh_buttons(void)
+{
+    uint8_t count;
+    uint8_t last;
+    char text[40];
+
+    if (lv_obj_has_flag(buttons_panel, LV_OBJ_FLAG_HIDDEN))
+        return;
+
+    last = openrig_button_last(&count);
+    if (count != button_count_seen)
+    {
+        button_count_seen = count;
+        if (button_marked != last)
+        {
+            uint8_t before = button_marked;
+
+            button_marked = last;
+            for (uint8_t button = 0; button < OPENRIG_BUTTON_COUNT; button++)
+            {
+                if ((button != last) && (button != before))
+                    continue;
+                openrig_ui_set_card_style(button_card[button], button == last, 0);
+                openrig_ui_set_text_color(button_caption[button], (button == last) ? OPENRIG_UI_COLOR_BG :
+                                                                                     OPENRIG_UI_COLOR_ACCENT);
+            }
+        }
+    }
+    else if ((button_marked == OPENRIG_UI_NOTHING_SHOWN) &&
+             (lv_color_to32(lv_obj_get_style_bg_color(button_card[last], LV_PART_MAIN)) ==
+              lv_color_to32(lv_color_hex(OPENRIG_UI_COLOR_ACCENT))))
+    {
+        // the mark of an earlier visit
+        openrig_ui_set_card_style(button_card[last], 0, 0);
+        openrig_ui_set_text_color(button_caption[last], OPENRIG_UI_COLOR_ACCENT);
+    }
+
+    for (uint8_t button = 0; button < OPENRIG_BUTTON_COUNT; button++)
+    {
+        uint8_t action = openrig_button_action(button);
+
+        if (action == OPENRIG_ACTION_DEFAULT)
+            snprintf(text, sizeof(text), "Preset %u",
+                     (unsigned)control_get_pc_map()[button - OPENRIG_BUTTON_PROGRAM] + 1);
+        else
+            openrig_ui_action_text(action, 1, text, sizeof(text));
+        if (strcmp(lv_label_get_text(button_text[button]), text) == 0)
+            continue;
+        if (button < OPENRIG_BUTTON_PROGRAM)
+        {
+            static const lv_font_t* const fonts[] = { &openrig_bold_22, &openrig_bold_18 };
+            openrig_ui_fit_text(button_text[button], text, 184, 54, fonts, 2, NULL);
+        }
+        lv_label_set_text(button_text[button], text);
+    }
+
+    snprintf(text, sizeof(text), "Swap left / right: %s", openrig_settings_swap_footswitches() ? "ON" : "OFF");
     if (strcmp(lv_label_get_text(swap_label), text) != 0)
     {
         lv_label_set_text(swap_label, text);
-        openrig_ui_set_card_style(swap_button, swapped, 0);
+        openrig_ui_set_card_style(swap_button, openrig_settings_swap_footswitches(), 0);
     }
+    snprintf(text, sizeof(text), "Hold: %u s", openrig_settings_hold_seconds());
+    openrig_ui_set_text_if_changed(hold_label, text);
 }
 
 static uint8_t openrig_ui_choice_index(const OpenRigChoice* choice, uint8_t value)
@@ -1367,10 +1701,8 @@ static void openrig_ui_create_global(lv_obj_t* screen)
     openrig_ui_button(global_page[0], 482, 0, 156, 103, &openrig_bold_22, "TUNER", openrig_ui_tuner_event, NULL, NULL);
     openrig_ui_button(global_page[0], 642, 0, 156, 103, &openrig_bold_22, "MORE  " LV_SYMBOL_RIGHT,
                       openrig_ui_page_event, &page_context[1], NULL);
-    swap_button = openrig_ui_button(global_page[0], 482, 109, 316, 103, &openrig_bold_22, "", openrig_ui_swap_event, NULL,
-                                    &swap_label);
-    lv_obj_set_y(swap_label, 24);
-    lv_label_set_long_mode(swap_label, LV_LABEL_LONG_WRAP);
+    openrig_ui_button(global_page[0], 482, 109, 316, 103, &openrig_bold_28, "BUTTONS", openrig_ui_buttons_open_event, NULL,
+                      NULL);
     status_label = openrig_ui_label(global_page[0], &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 10, 386, 600,
                                     LV_TEXT_ALIGN_LEFT);
 
@@ -1667,6 +1999,8 @@ static void openrig_ui_set_locked(uint8_t lock)
     {
         // back above the padlock, which they cover
         lv_obj_move_foreground(picker_panel);
+        lv_obj_move_foreground(buttons_panel);
+        lv_obj_move_foreground(actions_panel);
         lv_obj_move_foreground(tuner_panel);
     }
 }
@@ -1739,6 +2073,7 @@ void openrig_ui_init(void)
     openrig_ui_create_navigation(screen);
     openrig_ui_create_lock(screen);
     openrig_ui_create_picker(screen);
+    openrig_ui_create_buttons(screen);
     openrig_ui_create_tuner(screen);
     openrig_ui_set_locked(0);
 
@@ -2581,7 +2916,7 @@ void openrig_ui_refresh(void)
     openrig_ui_refresh_choices(&status);
     openrig_ui_refresh_looper(&status, ready);
     openrig_ui_refresh_block_editor(&status);
-    openrig_ui_refresh_swap();
+    openrig_ui_refresh_buttons();
     openrig_settings_save();
     shown = status;
     shown_valid = 1;

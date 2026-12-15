@@ -16,6 +16,7 @@ limitations under the License.
 
 #include "openrig_skins.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "esp_heap_caps.h"
@@ -23,6 +24,7 @@ limitations under the License.
 #include "esp_partition.h"
 #include "nvs.h"
 
+#include "openrig_buttons.h"
 #include "openrig_protocol.h"
 
 // Written by skin_images/16bit/build_skins.py: a table of offset and size, then LVGL images
@@ -34,7 +36,9 @@ limitations under the License.
 
 #define SETTINGS_NAMESPACE      "openrig"
 #define SETTINGS_KEY            "ui"
-#define SETTINGS_VERSION        1
+#define SETTINGS_VERSION        2
+#define SETTINGS_SIZE_1         offsetof(Settings, hold_seconds)
+#define HOLD_SECONDS            3
 
 typedef struct
 {
@@ -47,6 +51,9 @@ typedef struct
     uint8_t version;
     uint8_t swap_footswitches;
     uint8_t skin[OPENRIG_PRESET_COUNT];
+    // since version 2
+    uint8_t hold_seconds;
+    uint8_t button[OPENRIG_BUTTON_COUNT];
 } Settings;
 
 static const char* TAG = "openrig_skins";
@@ -56,7 +63,21 @@ static uint8_t skin_count;
 static const uint8_t* skin_data;
 static esp_partition_mmap_handle_t skin_map;
 
-static Settings settings = { .version = SETTINGS_VERSION };
+static const uint8_t default_switch[OPENRIG_BUTTON_PROGRAM] =
+{
+    OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, OPENRIG_ACTION_TUNER
+};
+
+static Settings settings =
+{
+    .version = SETTINGS_VERSION,
+    .hold_seconds = HOLD_SECONDS,
+    .button =
+    {
+        OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, OPENRIG_ACTION_TUNER,
+        [OPENRIG_BUTTON_PROGRAM ... (OPENRIG_BUTTON_COUNT - 1)] = OPENRIG_ACTION_DEFAULT
+    }
+};
 static uint8_t settings_changed;
 
 static void load_settings(void)
@@ -68,9 +89,17 @@ static void load_settings(void)
     memset(settings.skin, OPENRIG_SKIN_NONE, sizeof(settings.skin));
     if (nvs_open(SETTINGS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK)
         return;
-    if ((nvs_get_blob(handle, SETTINGS_KEY, &stored, &size) == ESP_OK) && (size == sizeof(stored)) &&
-        (stored.version == SETTINGS_VERSION))
-        settings = stored;
+    if (nvs_get_blob(handle, SETTINGS_KEY, &stored, &size) == ESP_OK)
+    {
+        if ((size == sizeof(stored)) && (stored.version == SETTINGS_VERSION))
+            settings = stored;
+        else if ((size == SETTINGS_SIZE_1) && (stored.version == 1))
+        {
+            // the buttons came later and keep their defaults
+            memcpy(&settings, &stored, SETTINGS_SIZE_1);
+            settings.version = SETTINGS_VERSION;
+        }
+    }
     nvs_close(handle);
 }
 
@@ -247,6 +276,43 @@ void openrig_settings_set_swap_footswitches(uint8_t swap)
 {
     settings.swap_footswitches = swap ? 1 : 0;
     settings_changed = 1;
+}
+
+uint8_t openrig_settings_button(uint8_t button)
+{
+    return (button < OPENRIG_BUTTON_COUNT) ? settings.button[button] : OPENRIG_ACTION_NONE;
+}
+
+void openrig_settings_set_button(uint8_t button, uint8_t action)
+{
+    if ((button < OPENRIG_BUTTON_COUNT) && (settings.button[button] != action))
+    {
+        settings.button[button] = action;
+        settings_changed = 1;
+    }
+}
+
+void openrig_settings_reset_buttons(void)
+{
+    memcpy(settings.button, default_switch, sizeof(default_switch));
+    memset(&settings.button[OPENRIG_BUTTON_PROGRAM], OPENRIG_ACTION_DEFAULT,
+           OPENRIG_BUTTON_COUNT - OPENRIG_BUTTON_PROGRAM);
+    settings.hold_seconds = HOLD_SECONDS;
+    settings_changed = 1;
+}
+
+uint8_t openrig_settings_hold_seconds(void)
+{
+    return ((settings.hold_seconds >= 1) && (settings.hold_seconds <= 3)) ? settings.hold_seconds : HOLD_SECONDS;
+}
+
+void openrig_settings_set_hold_seconds(uint8_t seconds)
+{
+    if ((seconds >= 1) && (seconds <= 3) && (seconds != settings.hold_seconds))
+    {
+        settings.hold_seconds = seconds;
+        settings_changed = 1;
+    }
 }
 
 void openrig_settings_save(void)

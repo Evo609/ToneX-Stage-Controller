@@ -71,6 +71,7 @@ void openrig_usb_select_preset(uint8_t slot);
 void openrig_usb_request_blocks(void);
 void openrig_usb_request_parameters(void);
 void openrig_usb_set_parameter(uint8_t parameter, uint8_t value);
+void openrig_usb_pulse_parameter(uint8_t parameter);
 void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled);
 void openrig_usb_toggle_block_enabled(uint8_t block);
 void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value);

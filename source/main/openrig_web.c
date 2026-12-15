@@ -23,8 +23,11 @@ limitations under the License.
 
 #include "esp_heap_caps.h"
 
+#include "openrig_buttons.h"
 #include "openrig_catalog.h"
+#include "openrig_skins.h"
 #include "openrig_usb.h"
+#include "control.h"
 
 #define STATE_SIZE      12288
 #define COMMAND_SIZE    48
@@ -114,6 +117,20 @@ static void build_state(Json* json, const OpenRigStatus* status)
         }
         json_add(json, "]}");
     }
+    json_add(json, "],\"hold\":%u,\"swap\":%u,\"last\":", openrig_settings_hold_seconds(),
+             openrig_settings_swap_footswitches());
+    {
+        uint8_t count;
+        uint8_t last = openrig_button_last(&count);
+
+        json_add(json, "[%u,%u],\"buttons\":[", last, count);
+    }
+    for (uint8_t button = 0; button < OPENRIG_BUTTON_COUNT; button++)
+        json_add(json, "%s%u", button ? "," : "", openrig_button_action(button));
+    // what the program numbers do by default
+    json_add(json, "],\"map\":[");
+    for (uint8_t program = 0; program < (OPENRIG_BUTTON_COUNT - OPENRIG_BUTTON_PROGRAM); program++)
+        json_add(json, "%s%u", program ? "," : "", control_get_pc_map()[program]);
     json_add(json, "]}");
 }
 
@@ -151,6 +168,10 @@ static uint8_t run_command(const char* text)
     char command = 0;
     int count = sscanf(text, "%c %u %u %u", &command, &a, &b, &c);
 
+    // the only command with values above 127
+    if ((command == 'a') && (count == 3) && (a < OPENRIG_BUTTON_COUNT) && (b <= 255))
+        return openrig_button_set((uint8_t)a, (uint8_t)b);
+
     if ((a > 127) || (b > 127) || (c > 127))
         return 0;
 
@@ -164,6 +185,12 @@ static uint8_t run_command(const char* text)
         openrig_usb_set_block_parameter((uint8_t)a, (uint8_t)b, (uint8_t)c);
     else if ((command == 't') && (count == 2))
         openrig_usb_set_tuner((uint8_t)a);
+    else if ((command == 'h') && (count == 2))
+        openrig_settings_set_hold_seconds((uint8_t)a);
+    else if ((command == 'w') && (count == 2))
+        openrig_settings_set_swap_footswitches((uint8_t)a);
+    else if ((command == 'd') && (count == 2))
+        openrig_settings_reset_buttons();
     else
         return 0;
     return 1;

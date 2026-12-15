@@ -21,6 +21,7 @@ button:disabled{opacity:.4}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0}
 .row select{max-width:60%}
 .card h2{font-size:18px;margin:0}.card p{margin:0;color:var(--muted);font-size:14px}
+.row.on{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
 label.knob{display:block;margin-top:12px}label.knob span{display:flex;justify-content:space-between}
 input[type=range]{width:100%;height:36px;accent-color:var(--accent);margin:0}
 nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:8px}
@@ -33,6 +34,7 @@ a{color:var(--accent)}
 <section id="brzmienie"><div class="card" id="tone"></div></section>
 <section id="efekty"><div id="blocks"></div></section>
 <section id="pedal"><div class="card" id="pedalset"></div>
+<div class="card"><h2>Przyciski</h2><p id="hint">Naciśnij przycisk na podłodze, a zaznaczy się na liście.</p><div id="buttons"></div></div>
 <div class="card"><h2>Sterownik</h2><p>Bluetooth, MIDI, przyciski, obrót ekranu i Wi-Fi:</p><p><a href="/">Ustawienia sterownika</a></p></div></section>
 </main>
 <nav><button data-v="presety" class="on">Presety</button><button data-v="brzmienie">Brzmienie</button><button data-v="efekty">Efekty</button><button data-v="pedal">Pedał</button></nav>
@@ -45,6 +47,10 @@ const PEDAL=[[25,'Czułość wejścia'],[24,'Wzmocnienie słuchawek'],
 [27,'Preset A','slot'],[28,'Preset B','slot'],[34,'Przytrzymanie 3 s',[['Tuner',0,63],['Bypass',127,127]]],
 [29,'Trails (wybrzmiewanie)',ONOFF],[32,'Wyciszenie przy strojeniu',ONOFF],[36,'Delay bez sygnału czystego',ONOFF],
 [23,'Głośność wg gałki pedału',ONOFF],[38,'Słuchawki / wyjście',OUT],[37,'Wyjście USB',OUT]];
+const CMD=[[2,'Następny preset'],[1,'Poprzedni preset'],[3,'Tuner'],[4,'Bypass'],[5,'Freeze'],[6,'Looper: nagraj / graj'],[7,'Looper: stop'],[8,'Looper: wyczyść'],[0,'Nic']];
+const FX=[[3,'Drive'],[13,'Boost / Fuzz'],[9,'Delay'],[10,'Reverb'],[6,'Modulacja'],[2,'Kompresor'],[4,'EQ'],[5,'Filtr / Wah'],[8,'Pitch'],[1,'Bramka'],[14,'Feedbacker'],[11,'Symulator akustyka'],[15,'Dynamic EQ'],[32,'Wzmacniacz'],[33,'Kolumna']];
+const BTN=['Lewy: wciśnięcie','Lewy: przytrzymanie','Prawy: wciśnięcie','Prawy: przytrzymanie'];
+let seen=null;
 let S=null,busy=0,shape='',pending={},timer=0;
 // One request per control at a time, always ending with the newest value
 async function send(key,cmd){
@@ -62,7 +68,25 @@ function knob(name,id,cmd){
   r.id=id;r.oninput=()=>{o.textContent=pct(r.value);send(id,cmd+' '+r.value)};
   r.onpointerdown=()=>busy++;r.onpointerup=r.onpointercancel=()=>busy=0;return l}
 function setKnob(id,v){const r=$(id);if(!r)return;r.disabled=v==null;if(v!=null){r.value=v;r.parentNode.querySelector('output').textContent=pct(v)}}
+function pick(name,id,change){
+  const d=document.createElement('label');d.className='row';d.append(name);const s=document.createElement('select');s.id=id;
+  s.onchange=()=>change(s.value);d.append(s);return d}
+function group(s,name,list){const g=document.createElement('optgroup');g.label=name;list.forEach(o=>g.append(new Option(o[1],o[0])));s.append(g)}
+function buildButtons(){
+  const box=$('buttons');if(!S.buttons)return;
+  box.replaceChildren(...S.buttons.map((a,i)=>{
+    const d=pick(BTN[i]||'Chocolate '+(i-3),'a'+i,v=>send('a'+i,'a '+i+' '+v)),s=d.querySelector('select');
+    if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' (domyślny)',255));
+    group(s,'Polecenia',CMD);group(s,'Efekt wł. / wył.',FX.map(([c,n])=>[64+c,n]));
+    group(s,'Presety',Array.from({length:16},(_,k)=>[32+k,(k+1)+'. '+((S.presets[k]||{}).on?S.presets[k].name:'(pusty)')]));return d}));
+  const h=pick('Czas przytrzymania','hold',v=>send('hold','h '+v));[1,2,3].forEach(n=>h.querySelector('select').add(new Option(n+' s',n)));
+  const w=pick('Zamiana lewy / prawy','swap',v=>send('swap','w '+v));[['Wył.',0],['Wł.',1]].forEach(o=>w.querySelector('select').add(new Option(...o)));
+  const x=document.createElement('button');x.textContent='Przywróć domyślne';x.style.cssText='width:100%;margin-top:12px';let sure=0;
+  x.onclick=()=>{if(!sure){sure=1;x.textContent='Na pewno? Dotknij jeszcze raz';setTimeout(()=>{sure=0;x.textContent='Przywróć domyślne'},4000);return}
+    sure=0;x.textContent='Przywróć domyślne';send('d','d 1')};
+  box.append(h,w,x)}
 function build(){
+  buildButtons();
   $('presets').replaceChildren(...S.presets.map((p,i)=>{const b=document.createElement('button');b.innerHTML='<small></small><span></span>';
     b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||'(bez nazwy)':'pusty';b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
   if(!$('p14')){
@@ -84,6 +108,10 @@ function build(){
     if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">Parametry</summary>';
       d.append(...b.knobs.map(k=>knob(k.name,'k'+b.id+'_'+k.i,'k '+b.id+' '+k.i)));c.append(d)}return c}))}
 function values(){
+  if(S.buttons){S.buttons.forEach((a,i)=>{const s=$('a'+i);if(s&&document.activeElement!=s)s.value=a});
+    $('hold').value=S.hold;$('swap').value=S.swap;
+    if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i==S.last[0]));
+    seen=S.last[1]}
   [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i==S.slot));
   TONE.forEach(([id])=>setKnob('p'+id,S.params[id]));
   const by=S.params[19]>63;$('bypass').textContent=by?'Bypass włączony':'Bypass wyłączony';$('bypass').classList.toggle('on',by);
@@ -100,7 +128,7 @@ async function load(){
         $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||'(bez nazwy)':'OpenRig';
         $('info').textContent=S.ready?'Połączono, OpenRig '+S.fw:S.connected?'Pedał nie odpowiada. Zaktualizuj firmware OpenRig.':'Czekam na pedał. Podłącz Tonexa do sterownika.';
         // rebuild only when names or models change, so open details and focus survive
-        const k=JSON.stringify([S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
+        const k=JSON.stringify([S.map,S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
         if(S.blocks.length||!S.ready){if(k!=shape){shape=k;build()}values()}}}
     catch(e){$('info').textContent='Brak połączenia ze sterownikiem. Połącz telefon z jego Wi-Fi.'}}
   clearTimeout(timer);timer=setTimeout(load,1500)}

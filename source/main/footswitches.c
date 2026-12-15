@@ -47,6 +47,7 @@ limitations under the License.
 #include "tonex_params.h"
 #include "openrig_usb.h"
 #include "openrig_midi.h"
+#include "openrig_buttons.h"
 #include "openrig_skins.h"
 #include "esp_timer.h"
 
@@ -114,7 +115,6 @@ static SemaphoreHandle_t I2CMutexHandle;
 // use the standard handlers, which go through the control task.
 #define OPENRIG_FOOTSWITCH_HANDLER    1
 #define OPENRIG_PRESS_MIN_MS          30
-#define OPENRIG_TUNER_HOLD_MS         3000
 
 enum OpenRigFootswitchState
 {
@@ -542,15 +542,15 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
 }
 
 #if OPENRIG_FOOTSWITCH_HANDLER
-// Left: previous preset, fires once after a short debounce.
-// Right: next preset on release; held 3 s toggles the tuner instead.
-// While the tuner is open, a short press of either switch closes it.
-static void openrig_footswitch_short_press(int delta)
+// Each switch has an action for a press and one for a hold (openrig_buttons.h). Without a hold
+// action the press acts at once; with one it has to wait for the release.
+// While the tuner is open, a press of either switch closes it instead.
+static void openrig_footswitch_press(uint8_t button)
 {
     if (openrig_usb_tuner_on())
         openrig_usb_set_tuner(0);
     else
-        openrig_usb_step_preset(delta);
+        openrig_button_run(button);
 }
 
 static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, uint8_t right, uint32_t now)
@@ -571,40 +571,37 @@ static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, ui
         } break;
 
         case OPENRIG_FOOTSWITCH_LEFT:
-        {
-            if (!left)
-            {
-                control->state = OPENRIG_FOOTSWITCH_IDLE;
-            }
-            else if (right)
-            {
-                control->state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
-            }
-            else if (!control->fired && (held >= OPENRIG_PRESS_MIN_MS))
-            {
-                control->fired = 1;
-                openrig_footswitch_short_press(-1);
-            }
-        } break;
-
         case OPENRIG_FOOTSWITCH_RIGHT:
         {
-            if (left)
+            uint8_t is_left = control->state == OPENRIG_FOOTSWITCH_LEFT;
+            uint8_t press = is_left ? OPENRIG_BUTTON_LEFT_PRESS : OPENRIG_BUTTON_RIGHT_PRESS;
+            uint8_t hold = is_left ? OPENRIG_BUTTON_LEFT_HOLD : OPENRIG_BUTTON_RIGHT_HOLD;
+            uint8_t has_hold = openrig_button_action(hold) != OPENRIG_ACTION_NONE;
+
+            if (is_left ? right : left)
             {
+                // both at once: nothing more
                 control->state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
             }
-            else if (right)
+            else if (is_left ? left : right)
             {
-                if (!control->fired && (held >= OPENRIG_TUNER_HOLD_MS))
+                if (control->fired)
+                    break;
+                if (!has_hold && (held >= OPENRIG_PRESS_MIN_MS))
                 {
                     control->fired = 1;
-                    openrig_usb_toggle_tuner();
+                    openrig_footswitch_press(press);
+                }
+                else if (has_hold && (held >= (openrig_settings_hold_seconds() * 1000U)))
+                {
+                    control->fired = 1;
+                    openrig_button_run(hold);
                 }
             }
             else
             {
                 if (!control->fired && (held >= OPENRIG_PRESS_MIN_MS))
-                    openrig_footswitch_short_press(1);
+                    openrig_footswitch_press(press);
                 control->state = OPENRIG_FOOTSWITCH_IDLE;
             }
         } break;
