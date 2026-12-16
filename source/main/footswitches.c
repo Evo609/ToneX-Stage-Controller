@@ -48,6 +48,7 @@ limitations under the License.
 #include "openrig_usb.h"
 #include "openrig_midi.h"
 #include "openrig_buttons.h"
+#include "openrig_diag.h"
 #include "openrig_skins.h"
 #include "esp_timer.h"
 
@@ -115,6 +116,9 @@ static SemaphoreHandle_t I2CMutexHandle;
 // use the standard handlers, which go through the control task.
 #define OPENRIG_FOOTSWITCH_HANDLER    1
 #define OPENRIG_PRESS_MIN_MS          30
+#if CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_43B
+#define OPENRIG_DISPLAY_REFRESH_MS    1000
+#endif
 
 enum OpenRigFootswitchState
 {
@@ -1006,6 +1010,9 @@ void footswitch_task(void *arg)
     __attribute__((unused)) uint8_t value;
     __attribute__((unused)) uint32_t reset_timer = 0;
     uint8_t configs;
+#if OPENRIG_DISPLAY_REFRESH_MS
+    uint32_t display_refresh_ms = 0;
+#endif
 
     ESP_LOGI(TAG, "Footswitch task start");
 
@@ -1224,6 +1231,18 @@ void footswitch_task(void *arg)
             }
         }
 #endif 
+
+#if OPENRIG_DISPLAY_REFRESH_MS
+        // the backlight hangs on this chip: switch it on again when a dip of the supply has reset it
+        if ((openrig_footswitch_now_ms() - display_refresh_ms) >= OPENRIG_DISPLAY_REFRESH_MS)
+        {
+            uint8_t lost;
+            esp_err_t checked = CH422G_refresh((1U << TOUCH_RESET) | (1U << LCD_BACKLIGHT) | (1U << LCD_RESET), &lost);
+
+            display_refresh_ms = openrig_footswitch_now_ms();
+            openrig_diag_display(checked == ESP_OK, lost);
+        }
+#endif
 
         // handle leds from this task, to save wasting ram on another task for it
         leds_handle();

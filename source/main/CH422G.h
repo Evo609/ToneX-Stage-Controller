@@ -67,3 +67,6 @@ esp_err_t CH422G_read_all_input(uint16_t* values);
 esp_err_t CH422G_write_direction(uint8_t pin_bit, uint8_t value);
 esp_err_t CH422G_write_output(uint8_t pin_bit, uint8_t value);
 esp_err_t CH422G_set_io_mode(uint8_t output_mode);
+
+// Sets all outputs again. changed: those of mask were not as they were set, so the chip was reset
+esp_err_t CH422G_refresh(uint8_t mask, uint8_t* changed);

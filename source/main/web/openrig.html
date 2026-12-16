@@ -36,6 +36,7 @@ a{color:var(--accent)}
 <section id="pedal"><div class="card" id="pedalset"></div>
 <div class="card"><h2 data-t="buttons"></h2><p data-t="find"></p><div id="buttons"></div></div>
 <div class="card" id="wiring"><h2 data-t="wiring"></h2><p id="extinfo"></p><div id="inputs"></div></div>
+<div class="card" id="diag"><h2 data-t="diag"></h2><p id="dsum"></p><div id="drows"></div><button id="dclear" style="width:100%;margin-top:12px" data-t="dclear"></button></div>
 <div class="card"><h2><span data-t="controller"></span> <span id="ver"></span></h2><div id="langs"></div><p data-t="ctext"></p><p><a href="/" data-t="clink"></a></p></div></section>
 </main>
 <nav><button data-v="presety" class="on" data-t="presets"></button><button data-v="brzmienie" data-t="tone"></button><button data-v="efekty" data-t="effects"></button><button data-v="pedal" data-t="pedal"></button></nav>
@@ -108,6 +109,18 @@ nosx:["No SX1509 board found.","Nie wykryto płytki SX1509.","Keine SX1509-Plati
 layout:["Inputs can be chosen here when External FS in the controller settings is “1x2 Next/Previous”.","Wejścia można tu wybrać, gdy w ustawieniach sterownika External FS ma układ „1x2 Next/Previous”.","Eingänge sind hier wählbar, wenn External FS in den Controller-Einstellungen auf „1x2 Next/Previous“ steht.","Las entradas se eligen aquí cuando External FS es “1x2 Next/Previous” en los ajustes del controlador.","Les entrées se choisissent ici quand External FS vaut « 1x2 Next/Previous » dans les réglages.","Gli ingressi si scelgono qui quando External FS è “1x2 Next/Previous” nelle impostazioni."],
 pressme:["Press a switch to see the number of its input.","Naciśnij przycisk, a pokażę numer jego wejścia.","Einen Taster drücken, um die Nummer seines Eingangs zu sehen.","Pulsa un botón para ver el número de su entrada.","Appuyez sur un bouton pour voir le numéro de son entrée.","Premi un pulsante per vedere il numero del suo ingresso."],
 lastin:["Last pressed: input","Ostatnio wciśnięte: wejście","Zuletzt gedrückt: Eingang","Última pulsada: entrada","Dernier appui : entrée","Ultimo premuto: ingresso"],
+diag:["Power and display","Zasilanie i ekran","Versorgung und Display","Alimentación y pantalla","Alimentation et écran","Alimentazione e schermo"],
+drest:["Display switched back on","Ekran włączony ponownie","Display wieder eingeschaltet","Pantalla encendida de nuevo","Écran rallumé","Schermo riacceso"],
+dlow:["Restarts from low voltage","Restarty od zbyt niskiego napięcia","Neustarts durch Unterspannung","Reinicios por tensión baja","Redémarrages (tension faible)","Riavvii per tensione bassa"],
+derr:["Errors on the display chip","Błędy układu ekranu","Fehler am Display-Chip","Errores del chip de pantalla","Erreurs de la puce d’écran","Errori del chip dello schermo"],
+dstart:["Last start","Ostatni start","Letzter Start","Último inicio","Dernier démarrage","Ultimo avvio"],
+dst0:["normal","normalny","normal","normal","normal","normale"],
+dst1:["after low voltage","po spadku napięcia","nach Unterspannung","tras tensión baja","après tension faible","dopo tensione bassa"],
+dst2:["after a software error","po błędzie programu","nach einem Softwarefehler","tras un error de software","après une erreur logicielle","dopo un errore software"],
+dup:["Running for","Działa od","Läuft seit","En marcha","En marche depuis","Acceso da"],
+dok:["No signs of a weak power supply.","Brak oznak słabego zasilania.","Keine Anzeichen einer schwachen Versorgung.","Sin señales de alimentación débil.","Aucun signe d’alimentation faible.","Nessun segno di alimentazione debole."],
+dbad:["Signs of a weak power supply. Use a separate 9 V supply with at least 1 A.","Są oznaki słabego zasilania. Użyj osobnego zasilacza 9 V, minimum 1 A.","Anzeichen einer schwachen Versorgung. Ein eigenes 9-V-Netzteil mit mindestens 1 A verwenden.","Hay señales de alimentación débil. Usa una fuente propia de 9 V y al menos 1 A.","Signes d’une alimentation faible. Utilisez une alimentation 9 V dédiée d’au moins 1 A.","Segni di alimentazione debole. Usa un alimentatore 9 V dedicato da almeno 1 A."],
+dclear:["Clear the counters","Wyzeruj liczniki","Zähler zurücksetzen","Poner a cero","Remettre à zéro","Azzera i contatori"],
 bypon:["Bypass is on","Bypass włączony","Bypass ist an","Bypass activado","Bypass activé","Bypass attivo"],
 bypoff:["Bypass is off","Bypass wyłączony","Bypass ist aus","Bypass desactivado","Bypass désactivé","Bypass spento"],
 tunoff:["Tuner off","Wyłącz tuner","Tuner ausschalten","Apagar afinador","Arrêter l’accordeur","Spegni accordatore"],
@@ -197,7 +210,15 @@ function build(){
     sw.onclick=()=>{const n=S.blocks.find(x=>x.id==b.id);n.on=n.on?0:1;values();send('b'+b.id,'b '+b.id+' '+n.on)};
     if(b.knobs.length){const d=document.createElement('details');d.innerHTML='<summary style="min-height:36px;padding-top:8px;color:var(--muted)">'+t('params')+'</summary>';
       d.append(...b.knobs.map(k=>knob(k.name,'k'+b.id+'_'+k.i,'k '+b.id+' '+k.i)));c.append(d)}return c}))}
+function diag(){
+  $('diag').hidden=!S.diag;if(!S.diag)return;
+  const [start,watched,rest,low,err,min]=S.diag;
+  $('dsum').textContent=t(rest||low||start==1?'dbad':'dok');
+  $('drows').replaceChildren(...[[t('drest'),watched?rest:'–'],[t('dlow'),low],[t('derr'),err],[t('dstart'),t('dst'+start)],[t('dup'),(min>59?Math.floor(min/60)+' h ':'')+min%60+' min']].map(r=>{
+    const d=document.createElement('div');d.className='row';r.forEach(x=>{const e=document.createElement('span');e.textContent=x;d.append(e)});d.lastChild.style.textAlign='right';return d}))}
+$('dclear').onclick=()=>send('c','c 1');
 function values(){
+  diag();
   if($('lang')&&document.activeElement!=$('lang'))$('lang').value=S.lang;
   if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(s&&document.activeElement!=s)s.value=v;s.disabled=!found||!used});
     $('extinfo').textContent=!found?t('nosx'):!used?t('layout'):

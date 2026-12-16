@@ -6,7 +6,7 @@ Waveshare ESP32-S3 4.3B, takes two footswitches and can also be driven by an M-V
 
 ![Stage page](docs/controller/stage.png)
 
-Current version: **1.1.0**. See the [release notes](RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
+Current version: **1.1.1**. See the [release notes](RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
 
 > This firmware talks only to a ToneX One with OpenRig on it. For a pedal with the original IK Multimedia
 > firmware use [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
@@ -68,11 +68,11 @@ The `firmware` folder of the package holds two files for esptool or any other ES
 
 | File | Address | Settings |
 |---|---|---|
-| `openrig-controller-ws43b-v1.1.0-full.bin` | `0x0` | erased |
-| `openrig-controller-ws43b-v1.1.0-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
+| `openrig-controller-ws43b-v1.1.1-full.bin` | `0x0` | erased |
+| `openrig-controller-ws43b-v1.1.1-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
 
 ```text
-python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.1.0-full.bin
+python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.1.1-full.bin
 ```
 </details>
 

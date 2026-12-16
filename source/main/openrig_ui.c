@@ -31,6 +31,7 @@ limitations under the License.
 #include "control.h"
 #include "openrig_buttons.h"
 #include "openrig_catalog.h"
+#include "openrig_diag.h"
 #include "openrig_icons.h"
 #include "openrig_lang.h"
 #include "openrig_skins.h"
@@ -2442,6 +2443,7 @@ void openrig_ui_init(void)
     lv_obj_t* screen = lv_obj_create(NULL);
 
     openrig_skins_init();
+    openrig_diag_init();
 
     lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(screen, lv_color_hex(OPENRIG_UI_COLOR_BG), LV_PART_MAIN);
@@ -3328,6 +3330,7 @@ void openrig_ui_refresh(void)
     openrig_ui_refresh_block_editor(&status);
     openrig_ui_refresh_buttons();
     openrig_settings_save();
+    openrig_diag_save(now);
     shown = status;
     shown_valid = 1;
 }

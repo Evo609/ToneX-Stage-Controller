@@ -87,6 +87,7 @@ typedef struct
 static esp_io_expander_ch422g_t ch422g;
 static const char *TAG = "app_ch422g";
 static SemaphoreHandle_t I2CMutexHandle;
+static uint8_t output_mode_lost;       // the chip may still be in input mode after a failed transfer
 
 /****************************************************************************
 * NAME:        
@@ -181,12 +182,14 @@ esp_err_t CH422G_read_all_input(uint16_t* values)
             {
                 // read pin state
                 res = i2c_master_receive(ch422g.dev_handle_rd_io, &temp, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS));
-
-                // return to output mode
-                write_buf = CH422G_Mode_IO_OE;
-                res = i2c_master_transmit(ch422g.dev_handle_mode, &write_buf, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS));
             }
         }
+
+        // return to output mode, also after an error: the backlight is one of the outputs
+        write_buf = CH422G_Mode_IO_OE;
+        output_mode_lost = i2c_master_transmit(ch422g.dev_handle_mode, &write_buf, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS)) != ESP_OK;
+        if (output_mode_lost && (res == ESP_OK))
+            res = ESP_FAIL;
 
         xSemaphoreGive(I2CMutexHandle);
     }
@@ -336,6 +339,41 @@ esp_err_t CH422G_set_io_mode(uint8_t output_mode)
         xSemaphoreGive(I2CMutexHandle);
     }
 
+    return res;
+}
+
+/****************************************************************************
+* NAME:        
+* DESCRIPTION: Sets all outputs again, and tells whether they had changed by themselves
+* PARAMETERS:  
+* RETURN:      
+* NOTES:       A dip of the supply resets this chip before the processor. Its outputs switch the
+*              backlight and hold the touch controller out of reset.
+*****************************************************************************/
+esp_err_t CH422G_refresh(uint8_t mask, uint8_t* changed)
+{
+    uint8_t mode = CH422G_Mode_IO_OE;
+    uint8_t state = 0;
+    esp_err_t read;
+    esp_err_t res;
+
+    *changed = 0;
+    if (xSemaphoreTake(I2CMutexHandle, (TickType_t)100) != pdTRUE)
+        return ESP_ERR_TIMEOUT;
+
+    // in output mode the chip returns the state of its outputs
+    read = i2c_master_receive(ch422g.dev_handle_rd_io, &state, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS));
+    res = i2c_master_transmit(ch422g.dev_handle_wr_io, &ch422g.regs.wr_io, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS));
+    // in input mode the read gives the levels of the pins, which says nothing about a reset
+    if ((read == ESP_OK) && !output_mode_lost)
+        *changed = ((state ^ ch422g.regs.wr_io) & mask) != 0;
+    if (read != ESP_OK)
+        res = read;
+    output_mode_lost = i2c_master_transmit(ch422g.dev_handle_mode, &mode, 1, pdMS_TO_TICKS(I2C_TIMEOUT_MS)) != ESP_OK;
+    if (output_mode_lost)
+        res = ESP_FAIL;
+
+    xSemaphoreGive(I2CMutexHandle);
     return res;
 }
 

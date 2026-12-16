@@ -2,6 +2,17 @@
 
 OpenRig Controller for the Waveshare ESP32-S3 4.3B. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-16
+
+### Added
+- Phone panel, Pedal page: "Power and display" shows how often the display had to be switched on again, restarts
+  from low voltage and errors on the chip that switches the backlight. The first two are kept after switching off.
+
+### Fixed
+- The display could stay dark while everything else worked, when a short dip of the supply voltage reset the chip
+  that switches the backlight. It is now checked and set again every second.
+- A failed transfer while reading the onboard switches could leave the backlight off until the next reading.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

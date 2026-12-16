@@ -1,30 +1,35 @@
-# OpenRig Controller 1.1.0
+# OpenRig Controller 1.1.1
 
 Released 16 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
-## New: change the tone on the Stage page
+## The display comes back by itself
 
-Tap **Gain, Bass, Mid, Treble** or **Volume** on the Stage page. A large slider opens in the place of the preset name.
+The backlight is switched by a separate chip that resets at a higher voltage than the processor. After a short dip
+of the supply the footswitches and the sound could go on working while the display stayed dark until the next start.
+The controller now checks that chip every second and switches the display on again.
 
-- Drag anywhere on the slider. The value moves with the finger from where it is, so a touch alone changes nothing.
-- **-** and **+** change the value by 1. Hold them to keep going.
-- Tap another value to switch to it.
-- The slider closes when you tap the same value again, after 4 seconds without a touch, or when the preset changes.
-- With the screen locked the values do not react.
-- While the slider is open the clipping warning moves above the preset number, so you can watch it as you set the gain.
+This was found by reading the code and reproduced in a simulation, not yet confirmed on the hardware.
 
-Swiping to change the preset works as before, also when you start on the tone values.
+## Is the power supply strong enough?
+
+Phone panel, **Pedal** page, **Power and display**:
+
+- **Display switched back on**: more than 0 points to dips of the supply voltage.
+- **Restarts from low voltage**: the voltage fell so far that the controller started again.
+- **Errors on the display chip**: failed transfers since the start. A few do no harm.
+
+The first two counts stay after switching off and can be cleared. The controller and the pedal together need roughly
+450-500 mA at 9 V, so use a separate 9 V supply with at least 1 A.
+
+A display that still goes dark with a strong supply and counts of 0 points to the board or the display cable.
 
 ## Updating
 
-- From 1.0.0 or a development build 0.2 to 0.5: choose **Update** in the uploader. Settings, pictures and button
+- From 1.x or a development build 0.2 to 0.5: choose **Update** in the uploader. Settings, pictures and button
   assignments stay.
 - From 0.1 or other firmware: choose **Full install**. It erases the settings.
 
-## Good to know
-
-- The changed values go to the pedal exactly as from the Tone page.
-- The programs are not signed by a registered publisher, so the system warns about them at the first start.
+New in 1.1.0: tap Gain, Bass, Mid, Treble or Volume on the Stage page to change it with a large slider.
 
 All changes: CHANGELOG.md
 
@@ -34,28 +39,33 @@ All changes: CHANGELOG.md
 
 Wydanie z 16 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Nowość: zmiana brzmienia na stronie STAGE
+## Ekran sam się włącza z powrotem
 
-Dotknij **Gain, Bass, Mid, Treble** albo **Volume** na stronie STAGE. W miejscu nazwy presetu otworzy się duży suwak.
+Podświetlenie włącza osobny układ, który resetuje się przy wyższym napięciu niż procesor. Po krótkim spadku napięcia
+przyciski i dźwięk mogły działać dalej, a ekran zostawał ciemny do następnego włączenia. Sterownik sprawdza teraz ten
+układ co sekundę i włącza ekran z powrotem.
 
-- Przesuwaj palcem w dowolnym miejscu suwaka. Wartość zmienia się od tej, która jest, więc samo dotknięcie nic nie zmienia.
-- **-** i **+** zmieniają wartość o 1. Przytrzymane zmieniają ją dalej.
-- Dotknij innej wartości, żeby przejść do niej.
-- Suwak zamyka się po ponownym dotknięciu tej samej wartości, po 4 sekundach bez dotyku albo przy zmianie presetu.
-- Przy zablokowanym ekranie wartości nie reagują na dotyk.
-- Gdy suwak jest otwarty, ostrzeżenie o przesterowaniu pokazuje się nad numerem presetu, więc widać je przy ustawianiu gainu.
+Przyczyna wynika z analizy kodu i symulacji, nie została jeszcze potwierdzona na sprzęcie.
 
-Przesuwanie palcem do zmiany presetu działa jak dotąd, także gdy zaczniesz na paskach.
+## Czy zasilacz wystarcza?
+
+Panel w telefonie, strona **Pedał**, **Zasilanie i ekran**:
+
+- **Ekran włączony ponownie**: więcej niż 0 wskazuje na spadki napięcia zasilania.
+- **Restarty od zbyt niskiego napięcia**: napięcie spadło tak, że sterownik uruchomił się od nowa.
+- **Błędy układu ekranu**: nieudane transmisje od włączenia. Kilka nie szkodzi.
+
+Dwa pierwsze liczniki zostają po wyłączeniu i można je wyzerować. Sterownik z pedałem potrzebuje około 450-500 mA
+przy 9 V, więc użyj osobnego zasilacza 9 V, minimum 1 A.
+
+Jeśli ekran gaśnie także na mocnym zasilaczu, a liczniki mają 0, przyczyną jest raczej płytka albo taśma ekranu.
 
 ## Aktualizacja
 
-- Z 1.0.0 albo wersji roboczych 0.2-0.5: wybierz w uploaderze **Aktualizuj**. Ustawienia, grafiki i przypisania
+- Z 1.x albo wersji roboczych 0.2-0.5: wybierz w uploaderze **Aktualizuj**. Ustawienia, grafiki i przypisania
   przycisków zostają.
 - Z 0.1 albo innego oprogramowania: wybierz **Pełne wgranie**. Kasuje ustawienia.
 
-## Warto wiedzieć
-
-- Zmienione wartości trafiają do efektu dokładnie tak samo jak ze strony TONE.
-- Programy nie są podpisane przez zarejestrowanego wydawcę, więc system ostrzega przy pierwszym uruchomieniu.
+Nowość w 1.1.0: dotknij Gain, Bass, Mid, Treble albo Volume na stronie STAGE, żeby zmienić wartość dużym suwakiem.
 
 Wszystkie zmiany (po angielsku): CHANGELOG.md

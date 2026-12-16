@@ -23,9 +23,11 @@ limitations under the License.
 
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 
 #include "openrig_buttons.h"
 #include "openrig_catalog.h"
+#include "openrig_diag.h"
 #include "openrig_lang.h"
 #include "openrig_skins.h"
 #include "openrig_usb.h"
@@ -146,6 +148,13 @@ static void build_state(Json* json, const OpenRigStatus* status)
     json_add(json, "],\"map\":[");
     for (uint8_t program = 0; program < (OPENRIG_BUTTON_COUNT - OPENRIG_BUTTON_PROGRAM); program++)
         json_add(json, "%s%u", program ? "," : "", control_get_pc_map()[program]);
+    {
+        OpenRigDiag diag;
+
+        openrig_diag_get(&diag);
+        json_add(json, "],\"diag\":[%u,%u,%u,%u,%lu,%lu", diag.start, diag.watched, diag.restored, diag.low_voltage,
+                 (unsigned long)diag.errors, (unsigned long)(esp_timer_get_time() / 60000000));
+    }
     json_add(json, "]}");
 }
 
@@ -210,6 +219,8 @@ static uint8_t run_command(const char* text)
         openrig_settings_set_input((uint8_t)a, (uint8_t)b);
     else if ((command == 'd') && (count == 2))
         openrig_settings_reset_buttons();
+    else if ((command == 'c') && (count == 2))
+        openrig_diag_clear();
     else
         return 0;
     return 1;
