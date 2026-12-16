@@ -10,6 +10,8 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON CACHE INTERNAL "")
 
 # The version in the image header: the board in it tells a flashing tool what it is looking at
+# a new version number has to reach the header without a clean build
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/version.txt")
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/version.txt" OPENRIG_CONTROLLER_VERSION LIMIT_COUNT 1)
 set(PROJECT_VER "openrig-ws43b-${OPENRIG_CONTROLLER_VERSION}")
 project(TonexController)

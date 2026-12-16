@@ -96,6 +96,12 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_GLOBAL_SLIDER_COUNT 3
 #define OPENRIG_UI_GLOBAL_TOGGLE_COUNT 6
 #define OPENRIG_UI_DRAG_START       10      // pixels before a touch moves a bar
+
+// The large slider on Stage, for the tone value that was tapped
+#define OPENRIG_UI_EDIT_HEIGHT      242
+#define OPENRIG_UI_EDIT_WIDTH       284
+#define OPENRIG_UI_EDIT_EDGE        6
+#define OPENRIG_UI_EDIT_CLOSE_MS    4000    // without a touch
 #define OPENRIG_UI_TAP_RANGE        24      // a finger that moved further did not tap
 #define OPENRIG_UI_LOCK_HOLD_MS     800
 #define OPENRIG_UI_ACTION_TILES     16
@@ -384,6 +390,22 @@ static lv_obj_t* meter_panel;
 static lv_obj_t* meter_fill[OPENRIG_UI_TONE_KNOB_COUNT];
 static lv_obj_t* meter_value[OPENRIG_UI_TONE_KNOB_COUNT];
 static uint8_t meter_shown[OPENRIG_UI_TONE_KNOB_COUNT];
+static lv_obj_t* meter_name[OPENRIG_UI_TONE_KNOB_COUNT];
+static lv_obj_t* meter_frame;
+static uint8_t meter_context[OPENRIG_UI_TONE_KNOB_COUNT];
+static lv_obj_t* edit_panel;
+static lv_obj_t* edit_name;
+static lv_obj_t* edit_value;
+static lv_obj_t* edit_slider;
+static uint8_t edit_knob = OPENRIG_UI_NOTHING_SHOWN;
+static uint8_t edit_slot;
+static uint8_t edit_shown;
+static uint8_t edit_dragging;
+static uint8_t edit_held;
+static uint32_t edit_touch_ms;
+static lv_coord_t edit_start_x;
+static uint8_t edit_start_value;
+static int8_t edit_step[2] = { -1, 1 };
 static lv_obj_t* chain_panel;
 static lv_obj_t* chain_chip[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_icon[OPENRIG_BLOCK_COUNT];
@@ -682,6 +704,7 @@ static void openrig_ui_show_view(enum OpenRigView view);
 static void openrig_ui_tuner_tapped(lv_event_t* event);
 static void openrig_ui_open_picker(uint8_t slot);
 static void openrig_ui_raise_lock(void);
+static void openrig_ui_edit_close(void);
 
 static const OpenRigCategoryStyle* openrig_ui_category(uint8_t category)
 {
@@ -768,6 +791,7 @@ static void openrig_ui_show_view(enum OpenRigView view)
         return;
     // the settings of a block lie over the view; choosing a view closes them
     openrig_ui_set_hidden(block_editor_panel, 1);
+    openrig_ui_edit_close();
     if (current_view == view)
         return;
 
@@ -1234,6 +1258,211 @@ static lv_obj_t* openrig_ui_badge(lv_obj_t* parent, lv_coord_t x, lv_coord_t y, 
     return badge;
 }
 
+// Painted like the bars, so that a drag redraws only what changes
+static void openrig_ui_edit_draw(lv_event_t* event)
+{
+    lv_draw_rect_dsc_t style;
+    lv_area_t box;
+    lv_area_t area;
+
+    if (edit_knob >= OPENRIG_UI_TONE_KNOB_COUNT)
+        return;
+    lv_obj_get_coords(edit_slider, &box);
+    lv_draw_rect_dsc_init(&style);
+    area = box;
+    area.x2 = box.x1 + ((OPENRIG_UI_EDIT_WIDTH * edit_shown) / 127) - 1;
+    if (area.x2 >= area.x1)
+    {
+        style.bg_color = lv_color_hex((tone_knob_def[edit_knob].parameter == OPENRIG_PARAM_VOLUME) ?
+                                      OPENRIG_UI_COLOR_VOLUME : OPENRIG_UI_COLOR_ACCENT);
+        lv_draw_rect(lv_event_get_draw_ctx(event), &style, &area);
+    }
+    area.x1 = box.x1 + (((OPENRIG_UI_EDIT_WIDTH - OPENRIG_UI_EDIT_EDGE) * edit_shown) / 127);
+    area.x2 = area.x1 + OPENRIG_UI_EDIT_EDGE - 1;
+    style.bg_color = lv_color_hex(OPENRIG_UI_COLOR_TEXT);
+    lv_draw_rect(lv_event_get_draw_ctx(event), &style, &area);
+}
+
+static void openrig_ui_edit_show(uint8_t value)
+{
+    lv_area_t area;
+    char text[8];
+
+    lv_obj_get_coords(edit_slider, &area);
+    area.x2 = LV_MIN(area.x2, area.x1 + ((OPENRIG_UI_EDIT_WIDTH * LV_MAX(value, edit_shown)) / 127) +
+                              OPENRIG_UI_EDIT_EDGE);
+    area.x1 = LV_MAX(area.x1, area.x1 + ((OPENRIG_UI_EDIT_WIDTH * LV_MIN(value, edit_shown)) / 127) -
+                              OPENRIG_UI_EDIT_EDGE);
+    edit_shown = value;
+    lv_obj_invalidate_area(edit_slider, &area);
+    snprintf(text, sizeof(text), "%u", openrig_ui_percent(value));
+    openrig_ui_set_text_if_changed(edit_value, text);
+}
+
+static void openrig_ui_edit_set(int value)
+{
+    value = (value < 0) ? 0 : ((value > 127) ? 127 : value);
+    if (value == edit_shown)
+        return;
+    openrig_ui_edit_show((uint8_t)value);
+    openrig_usb_set_parameter(tone_knob_def[edit_knob].parameter, (uint8_t)value);
+}
+
+static void openrig_ui_edit_close(void)
+{
+    if (edit_knob >= OPENRIG_UI_TONE_KNOB_COUNT)
+        return;
+    openrig_ui_set_text_color(meter_name[edit_knob], OPENRIG_UI_COLOR_MUTED);
+    edit_knob = OPENRIG_UI_NOTHING_SHOWN;
+    edit_dragging = 0;
+    edit_held = 0;
+    openrig_ui_set_hidden(edit_panel, 1);
+    openrig_ui_set_hidden(meter_frame, 1);
+    lv_obj_set_pos(clip_badge, 634, 206);
+}
+
+// A tap on a tone value opens its slider, a tap on the same one closes it
+static void openrig_ui_meter_event(lv_event_t* event)
+{
+    const uint8_t* knob = lv_event_get_user_data(event);
+    uint8_t parameter = tone_knob_def[*knob].parameter;
+    uint8_t again = *knob == edit_knob;
+
+    if (lv_event_get_code(event) == LV_EVENT_PRESSED)
+    {
+        swiped = 0;
+        return;
+    }
+    if (swiped)
+        return;
+    openrig_ui_edit_close();
+    if (again || !shown_valid || !shown.connected || !shown.parameters_known || !shown.parameter_valid[parameter])
+        return;
+
+    edit_knob = *knob;
+    edit_slot = shown.active_slot;
+    edit_shown = shown.parameters[parameter];
+    edit_touch_ms = openrig_ui_now_ms();
+    lv_label_set_text(edit_name, tone_knob_def[edit_knob].name);
+    openrig_ui_edit_show(edit_shown);
+    openrig_ui_set_text_color(meter_name[edit_knob], OPENRIG_UI_COLOR_TEXT);
+    lv_obj_set_x(meter_frame, (edit_knob * 94) + 3);
+    openrig_ui_set_hidden(meter_frame, 0);
+    openrig_ui_set_hidden(edit_panel, 0);
+    // off the slider
+    lv_obj_set_pos(clip_badge, 70, 0);
+}
+
+// The value moves by as much as the finger does, so that a touch alone cannot make the pedal loud
+static void openrig_ui_edit_slider_event(lv_event_t* event)
+{
+    lv_event_code_t code = lv_event_get_code(event);
+    lv_point_t point;
+
+    edit_held = (code == LV_EVENT_PRESSED) || (code == LV_EVENT_PRESSING);
+    edit_touch_ms = openrig_ui_now_ms();
+    if (!edit_held)
+    {
+        edit_dragging = 0;
+        return;
+    }
+    // closed under the finger, for example by a footswitch
+    if (edit_knob >= OPENRIG_UI_TONE_KNOB_COUNT)
+        return;
+
+    lv_indev_get_point(lv_indev_get_act(), &point);
+    if (code == LV_EVENT_PRESSED)
+    {
+        edit_start_x = point.x;
+        edit_dragging = 0;
+        return;
+    }
+    if (!edit_dragging)
+    {
+        if (abs(point.x - edit_start_x) < OPENRIG_UI_DRAG_START)
+            return;
+        edit_dragging = 1;
+        edit_start_x = point.x;
+        edit_start_value = edit_shown;
+    }
+    openrig_ui_edit_set(edit_start_value + (((point.x - edit_start_x) * 127) / OPENRIG_UI_EDIT_WIDTH));
+}
+
+// One per cent, again and again while held
+static void openrig_ui_edit_step_event(lv_event_t* event)
+{
+    const int8_t* step = lv_event_get_user_data(event);
+    lv_event_code_t code = lv_event_get_code(event);
+    int percent;
+
+    edit_held = (code != LV_EVENT_RELEASED) && (code != LV_EVENT_PRESS_LOST);
+    edit_touch_ms = openrig_ui_now_ms();
+    if (!edit_held || (edit_knob >= OPENRIG_UI_TONE_KNOB_COUNT))
+        return;
+    percent = (int)openrig_ui_percent(edit_shown) + *step;
+    if ((percent >= 0) && (percent <= 100))
+        openrig_ui_edit_set(((percent * 127) + 99) / 100);
+}
+
+static void openrig_ui_refresh_edit(const OpenRigStatus* status, uint8_t ready)
+{
+    uint8_t value;
+
+    if (edit_knob >= OPENRIG_UI_TONE_KNOB_COUNT)
+        return;
+    // another preset: its name matters more now
+    if (!ready || (status->active_slot != edit_slot) ||
+        (!edit_held && ((openrig_ui_now_ms() - edit_touch_ms) >= OPENRIG_UI_EDIT_CLOSE_MS)))
+    {
+        openrig_ui_edit_close();
+        return;
+    }
+    value = status->parameters[tone_knob_def[edit_knob].parameter];
+    if (!edit_held && status->parameters_known && (value != edit_shown))
+        openrig_ui_edit_show(value);
+}
+
+static void openrig_ui_create_edit_step(lv_coord_t x, int8_t* step)
+{
+    static const lv_event_code_t codes[] =
+    {
+        LV_EVENT_PRESSED, LV_EVENT_LONG_PRESSED, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST
+    };
+    lv_obj_t* button = openrig_ui_box(edit_panel, x, 104, 88, 128, OPENRIG_UI_COLOR_PANEL, 0);
+
+    lv_obj_set_style_bg_color(button, lv_color_hex(OPENRIG_UI_COLOR_LINE), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+    for (uint8_t index = 0; index < (sizeof(codes) / sizeof(codes[0])); index++)
+        lv_obj_add_event_cb(button, openrig_ui_edit_step_event, codes[index], step);
+    openrig_ui_box(button, 26, 60, 36, 8, OPENRIG_UI_COLOR_TEXT, 0);
+    if (*step > 0)
+        openrig_ui_box(button, 40, 46, 8, 36, OPENRIG_UI_COLOR_TEXT, 0);
+}
+
+static void openrig_ui_create_edit(void)
+{
+    // covers the name of the preset
+    edit_panel = openrig_ui_box(stage_panel, OPENRIG_UI_NAME_X - 4, 0, 478, OPENRIG_UI_EDIT_HEIGHT,
+                                OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(edit_panel, LV_OBJ_FLAG_CLICKABLE);
+    // a drag on the slider is not a swipe to the next preset
+    lv_obj_clear_flag(edit_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    edit_name = openrig_ui_label(edit_panel, &openrig_bold_62, OPENRIG_UI_COLOR_TEXT, 4, 14, 270, LV_TEXT_ALIGN_LEFT);
+    edit_value = openrig_ui_label(edit_panel, &openrig_font_name, OPENRIG_UI_COLOR_TEXT, 274, 0, 200,
+                                  LV_TEXT_ALIGN_RIGHT);
+    openrig_ui_create_edit_step(6, &edit_step[0]);
+    openrig_ui_create_edit_step(386, &edit_step[1]);
+
+    edit_slider = openrig_ui_box(edit_panel, 98, 104, OPENRIG_UI_EDIT_WIDTH, 128, OPENRIG_UI_COLOR_PANEL, 0);
+    lv_obj_add_flag(edit_slider, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(edit_slider, openrig_ui_edit_draw, LV_EVENT_DRAW_MAIN_END, NULL);
+    lv_obj_add_event_cb(edit_slider, openrig_ui_edit_slider_event, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(edit_slider, openrig_ui_edit_slider_event, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(edit_slider, openrig_ui_edit_slider_event, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(edit_slider, openrig_ui_edit_slider_event, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_add_flag(edit_panel, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void openrig_ui_create_stage(lv_obj_t* screen)
 {
     stage_panel = openrig_ui_box(screen, 0, 0, 800, OPENRIG_UI_VIEW_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
@@ -1262,21 +1491,33 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
     lv_label_set_text(bt_label, LV_SYMBOL_BLUETOOTH);
     bypass_badge = openrig_ui_badge(stage_panel, OPENRIG_UI_NAME_X + 2, 206, 130, "BYPASS");
 
-    meter_panel = openrig_ui_box(stage_panel, OPENRIG_UI_NAME_X + 2, 246, 466, 58, OPENRIG_UI_COLOR_BG, 0);
+    // the touch areas are larger than the bars and leave no gaps
+    meter_panel = openrig_ui_box(stage_panel, OPENRIG_UI_NAME_X - 1, 242, 474, 64, OPENRIG_UI_COLOR_BG, 0);
     for (uint8_t index = 0; index < OPENRIG_UI_TONE_KNOB_COUNT; index++)
     {
-        lv_coord_t x = index * 94;
-        lv_obj_t* track = openrig_ui_box(meter_panel, x, 0, 88, 34, OPENRIG_UI_COLOR_LINE, 0);
+        lv_obj_t* zone = openrig_ui_box(meter_panel, index * 94, 0, 94, 64, OPENRIG_UI_COLOR_BG, 0);
+        lv_obj_t* track = openrig_ui_box(zone, 3, 4, 88, 34, OPENRIG_UI_COLOR_LINE, 0);
 
+        meter_context[index] = index;
+        lv_obj_add_flag(zone, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(zone, openrig_ui_meter_event, LV_EVENT_PRESSED, &meter_context[index]);
+        lv_obj_add_event_cb(zone, openrig_ui_meter_event, LV_EVENT_CLICKED, &meter_context[index]);
         meter_fill[index] = openrig_ui_box(track, 0, 0, 0, 34,
                                            (tone_knob_def[index].parameter == OPENRIG_PARAM_VOLUME) ?
                                            OPENRIG_UI_COLOR_VOLUME : OPENRIG_UI_COLOR_ACCENT, 0);
         meter_value[index] = openrig_ui_label(track, &openrig_bold_28, OPENRIG_UI_COLOR_TEXT, 0, 0, 88,
                                               LV_TEXT_ALIGN_CENTER);
         meter_shown[index] = OPENRIG_UI_NOTHING_SHOWN;
-        lv_label_set_text(openrig_ui_label(meter_panel, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, x, 35, 88,
-                                           LV_TEXT_ALIGN_CENTER), tone_knob_def[index].name);
+        meter_name[index] = openrig_ui_label(zone, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 3, 39, 88,
+                                             LV_TEXT_ALIGN_CENTER);
+        lv_label_set_text(meter_name[index], tone_knob_def[index].name);
     }
+    meter_frame = openrig_ui_box(meter_panel, 3, 4, 88, 34, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(meter_frame, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_color(meter_frame, lv_color_hex(OPENRIG_UI_COLOR_TEXT), LV_PART_MAIN);
+    lv_obj_set_style_border_width(meter_frame, 3, LV_PART_MAIN);
+    lv_obj_add_flag(meter_frame, LV_OBJ_FLAG_HIDDEN);
+    openrig_ui_create_edit();
 
     chain_panel = openrig_ui_box(stage_panel, 0, 308, 800, OPENRIG_UI_CHAIN_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
     for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
@@ -2414,6 +2655,7 @@ static void openrig_ui_refresh_stage(const OpenRigStatus* status, uint8_t ready)
         lv_label_set_text_fmt(meter_value[index], "%u", openrig_ui_percent(value));
     }
 
+    openrig_ui_refresh_edit(status, ready);
     openrig_ui_refresh_chain(status, ready);
 }
 

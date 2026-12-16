@@ -2,6 +2,14 @@
 
 OpenRig Controller for the Waveshare ESP32-S3 4.3B. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-16
+
+### Added
+- Stage page: tap Gain, Bass, Mid, Treble or Volume to change it there. A large slider with - and + buttons takes
+  the place of the preset name. It closes with another tap on the same value, after 4 seconds without a touch,
+  or when the preset changes.
+- Release notes in the package.
+
 ## [1.0.0] - 2026-12-15
 
 First public release.

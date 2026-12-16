@@ -66,12 +66,15 @@ def folder(name):
     d=f'{OUT}/{SLUG}-{name}';shutil.rmtree(d,ignore_errors=True);os.makedirs(d);return d
 
 def papers(d,bins,en,pl):
-    """README, changelog, licences and the plain .bin files."""
+    """README, release notes, changelog, licences and the plain .bin files."""
     os.makedirs(d+'/firmware');os.makedirs(d+'/licenses')
     for f in bins: shutil.copy(f,d+'/firmware/')
     M=H+'/node_modules/'
     for n,f in {'esptool-js':M+'esptool-js/LICENSE','pako':M+'pako/LICENSE','spark-md5':M+'spark-md5/LICENSE','atob-lite':M+'atob-lite/LICENSE.md','Electron':H+'/desk/node_modules/electron/LICENSE','Montserrat':H+'/src/OFL.txt','TonexOneController':W+'/LICENSE'}.items(): shutil.copy(f,f'{d}/licenses/{n}.txt')
-    shutil.copy(W+'/CHANGELOG.md',d);t=text(H+'/src/README.txt')
+    notes=text(W+'/RELEASE_NOTES.md')
+    if not notes.startswith(f'# OpenRig Controller {VER}\n'): sys.exit(f'RELEASE_NOTES.md is not about {VER}')
+    for f in('CHANGELOG.md','RELEASE_NOTES.md'): shutil.copy(W+'/'+f,d)
+    t=text(H+'/src/README.txt')
     for k,v in dict(VER=VER,FW=FW,BOARD=BOARD,HOW_EN=en,HOW_PL=pl).items(): t=t.replace(f'@{k}@',v)
     assert '@' not in t
     with open(d+'/README.txt','w',encoding='utf-8-sig',newline='\r\n') as f: f.write(t)

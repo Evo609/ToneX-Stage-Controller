@@ -1,6 +1,6 @@
 {
   "name": "openrig-controller-uploader-page",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Firmware uploader for the OpenRig Controller",
   "license": "Apache-2.0",

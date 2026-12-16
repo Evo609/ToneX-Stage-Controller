@@ -6,7 +6,7 @@ Waveshare ESP32-S3 4.3B, takes two footswitches and can also be driven by an M-V
 
 ![Stage page](docs/controller/stage.png)
 
-Current version: **1.0.0**. See the [changelog](CHANGELOG.md).
+Current version: **1.1.0**. See the [release notes](RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
 
 > This firmware talks only to a ToneX One with OpenRig on it. For a pedal with the original IK Multimedia
 > firmware use [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
@@ -30,6 +30,7 @@ Current version: **1.0.0**. See the [changelog](CHANGELOG.md).
 | ![Tone](docs/controller/tone.png) | ![Looper](docs/controller/looper.png) |
 | ![Pedal](docs/controller/pedal.png) | ![Tuner](docs/controller/tuner.png) |
 | ![Effect settings](docs/controller/effect.png) | ![Buttons](docs/controller/buttons.png) |
+| ![Tone slider on the Stage page](docs/controller/stage-slider.png) | ![Language](docs/controller/language.png) |
 
 The pictures are drawn by the firmware's own interface code on a computer, with sample presets.
 
@@ -67,11 +68,11 @@ The `firmware` folder of the package holds two files for esptool or any other ES
 
 | File | Address | Settings |
 |---|---|---|
-| `openrig-controller-ws43b-v1.0.0-full.bin` | `0x0` | erased |
-| `openrig-controller-ws43b-v1.0.0-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
+| `openrig-controller-ws43b-v1.1.0-full.bin` | `0x0` | erased |
+| `openrig-controller-ws43b-v1.1.0-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
 
 ```text
-python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.0.0-full.bin
+python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.1.0-full.bin
 ```
 </details>
 
@@ -84,6 +85,7 @@ To go back to another firmware, install that firmware's full image in the same B
 | Press the left or right footswitch | Previous or next preset |
 | Hold the right footswitch | Open the tuner |
 | Swipe the Stage page | Previous or next preset |
+| Tap a tone value (Gain, Bass, Mid, Treble, Volume) | Open its large slider. Tap it again to close |
 | Tap / hold an effect tile | Switch it / open its settings |
 | Hold the amp picture on the Stage page | Choose another picture |
 | Touch the padlock | Lock or unlock the screen |
