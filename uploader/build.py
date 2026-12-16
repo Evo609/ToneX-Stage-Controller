@@ -7,7 +7,8 @@
 
 Before: build the firmware with ESP-IDF, run `npm ci` in uploader/ and uploader/desk/, and
 `pip install esptool pillow`. Environment: BUILD = the firmware build folder (default source/build),
-RELEASE = where the packages go (default uploader/release/v<version>), ESPTOOL_PYTHON = the Python that has esptool."""
+RELEASE = where the packages go (default uploader/release/v<version>), ESPTOOL_PYTHON = the Python that has esptool,
+RCODESIGN = rcodesign (apple-codesign), which signs the macOS app when this does not run on a Mac."""
 import base64,glob,gzip,json,os,shutil,subprocess,sys
 H=os.path.dirname(os.path.abspath(__file__));W=os.path.dirname(H)
 VER=open(W+'/source/version.txt').read().strip();PREFIX='openrig-ws43b-';BOARD='Waveshare ESP32-S3 4.3B'
@@ -94,10 +95,12 @@ def windows(bins):
     return o
 
 def macos(bins,arch,name):
-    """macOS refuses a changed app without a signature ("is damaged"). On a Mac it gets an ad-hoc one here;
-       elsewhere the package stays unsigned and the file name says so."""
-    d=folder('macOS-'+name);app=f'{d}/{APPNAME}.app';shutil.move(electron('darwin',arch)+f'/{APPNAME}.app',app);signed=bool(shutil.which('codesign'))
-    if signed: run('codesign','--force','--deep','--sign','-',app);run('codesign','--verify','--deep','--strict',app)
+    """macOS refuses a changed app without a signature ("is damaged"). It gets an ad-hoc one, with
+       codesign on a Mac or with rcodesign elsewhere. Without either the file name says that it is unsigned."""
+    d=folder('macOS-'+name);app=f'{d}/{APPNAME}.app';shutil.move(electron('darwin',arch)+f'/{APPNAME}.app',app);rcodesign=os.environ.get('RCODESIGN') or shutil.which('rcodesign');signed=bool(shutil.which('codesign') or rcodesign)
+    if not shutil.which('codesign'):
+        if rcodesign: run(rcodesign,'sign',app,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    else: run('codesign','--force','--deep','--sign','-',app);run('codesign','--verify','--deep','--strict',app)
     papers(d,bins,f'Start "{APPNAME}.app". The first time macOS stops it, because the publisher is not registered\n   with Apple: System Settings, Privacy & Security, Open Anyway.',
         f'Uruchom "{APPNAME}.app". Za pierwszym razem macOS go zatrzyma, bo wydawca nie jest zarejestrowany\n   w Apple: Ustawienia systemowe, Prywatność i ochrona, Otwórz mimo to.')
     o=f'{REL}/{SLUG}-macOS-{name}{"" if signed else "-unsigned"}.zip'

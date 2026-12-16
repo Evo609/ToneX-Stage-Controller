@@ -113,7 +113,9 @@ python3 uploader/build.py windows
 python3 uploader/build.py macos
 ```
 
-Run the macOS one on a Mac: it has to be signed there, otherwise macOS refuses to open it.
+The macOS app needs at least an ad-hoc signature, otherwise macOS refuses to open it. On a Mac the script makes one with
+`codesign`. Elsewhere set `RCODESIGN` to the `rcodesign` program of
+[apple-codesign](https://github.com/indygreg/apple-platform-rs).
 
 | Where | What |
 |---|---|
