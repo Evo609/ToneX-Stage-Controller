@@ -3,6 +3,11 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 LCD 1.69 in landscape, for a ToneX One with the original IK
 Multimedia firmware. Versions follow the ToneX Stage Controller for the 4.3B, built from the same source.
 
+## [1.0.8] - 2026-12-18
+
+### Added
+- Phone panel: the last MIDI message received, with its channel and the channel the controller listens on.
+
 ## [1.0.7] - 2026-12-18
 
 ### Fixed

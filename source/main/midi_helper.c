@@ -185,6 +185,30 @@ uint16_t midi_helper_get_param_for_change_num(uint8_t change_num, uint8_t midi_v
 * RETURN:      
 * NOTES:       
 *****************************************************************************/
+static volatile uint8_t last_status;
+static volatile uint8_t last_data1;
+static volatile uint8_t last_data2;
+static volatile uint8_t last_listen;
+static volatile uint32_t last_count;
+
+static void note_message(uint8_t status, uint8_t data1, uint8_t data2, uint8_t listen)
+{
+    last_status = status;
+    last_data1 = data1;
+    last_data2 = data2;
+    last_listen = listen;
+    last_count++;
+}
+
+void midi_helper_last_message(uint8_t* status, uint8_t* data1, uint8_t* data2, uint8_t* listen, uint32_t* count)
+{
+    *status = last_status;
+    *data1 = last_data1;
+    *data2 = last_data2;
+    *listen = last_listen;
+    *count = last_count;
+}
+
 uint8_t midi_helper_process_incoming_data(uint8_t* data, uint8_t length, uint8_t midi_channel, uint8_t enable_CC)
 {
     uint8_t bytes_processed = 0;
@@ -244,6 +268,7 @@ uint8_t midi_helper_process_incoming_data(uint8_t* data, uint8_t length, uint8_t
             case 0xC0:
             {
                 DEBUG_LOG_MIDI("Midi data PC");
+                note_message(command | channel, *ptr, 0, midi_channel);
 
                 // Program change Should be 0xC0 XX (XX = preset index, 0-based)
                 if (channel == midi_channel)
@@ -283,6 +308,7 @@ uint8_t midi_helper_process_incoming_data(uint8_t* data, uint8_t length, uint8_t
                 bytes_processed += 2;
 
                 DEBUG_LOG_MIDI("Midi data CC");
+                note_message(command | channel, change_num, value, midi_channel);
 
                 if (enable_CC && (channel == midi_channel)) 
                 {

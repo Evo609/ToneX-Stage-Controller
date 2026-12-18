@@ -16,6 +16,7 @@ limitations under the License.
 
 #include "sdkconfig.h"
 #include "openrig_web.h"
+#include "midi_helper.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -125,6 +126,17 @@ static void build_state(Json* json, const OpenRigStatus* status)
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
     // the page shows the settings of the IK firmware
     json_add(json, "],\"ik\":1");
+    {
+        uint8_t status;
+        uint8_t data1;
+        uint8_t data2;
+        uint8_t listen;
+        uint32_t count;
+
+        // the last MIDI message, so that what a controller really sends can be seen
+        midi_helper_last_message(&status, &data1, &data2, &listen, &count);
+        json_add(json, ",\"midi\":[%u,%u,%u,%u,%lu]", status, data1, data2, listen, (unsigned long)count);
+    }
 #if !CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL
     // the amp picture of every preset, chosen on the screen or here
     json_add(json, ",\"skins\":[");

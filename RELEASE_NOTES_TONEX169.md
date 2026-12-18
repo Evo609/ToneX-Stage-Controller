@@ -1,4 +1,4 @@
-# ToneX Stage Controller 1.0.7
+# ToneX Stage Controller 1.0.8
 
 Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
 [Polska wersja niżej](#polski).
@@ -6,7 +6,12 @@ Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, wit
 A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
 The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
 
-## What is new in 1.0.7
+## What is new in 1.0.8
+
+- Phone panel, Pedal page, Buttons: **the last MIDI message** the controller received (Program Change or CC, its
+  number, the channel, and the channel the controller listens on). It shows what an M-Vave Chocolate really sends.
+
+## What was new in 1.0.7
 
 - **Settings are kept after switching off.** 1.0.6 saved the changes of the phone panel but did not read them at
   start, so the button actions went back to the defaults.
@@ -74,7 +79,12 @@ Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku
 Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
 firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
 
-## Co nowego w 1.0.7
+## Co nowego w 1.0.8
+
+- Panel w telefonie, strona Pedał, Przyciski: **ostatni komunikat MIDI**, który dotarł do sterownika (Program Change
+  albo CC, jego numer, kanał i kanał, na którym sterownik słucha). Widać w nim, co naprawdę wysyła M-Vave Chocolate.
+
+## Co nowego w 1.0.7 (poprzednio)
 
 - **Ustawienia zostają po wyłączeniu.** 1.0.6 zapisywał zmiany z panelu w telefonie, ale nie wczytywał ich przy
   starcie, więc akcje przycisków wracały do domyślnych.

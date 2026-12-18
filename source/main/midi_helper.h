@@ -28,3 +28,6 @@ uint16_t midi_helper_get_param_for_change_num(uint8_t change_num, uint8_t midi_v
 float midi_helper_scale_midi_to_float(uint16_t param_index, uint8_t midi_value);
 float midi_helper_boolean_midi_to_float(uint8_t midi_value);
 uint8_t midi_helper_process_incoming_data(uint8_t* data, uint8_t length, uint8_t midi_channel, uint8_t enable_CC);
+// For the diagnostics of the phone panel: the last message received, its status byte (0 when none yet), two data
+// bytes, the channel the controller listens on, and how many have been received
+void midi_helper_last_message(uint8_t* status, uint8_t* data1, uint8_t* data2, uint8_t* listen, uint32_t* count);
