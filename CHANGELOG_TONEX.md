@@ -3,6 +3,12 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] - 2026-12-18
+
+### Changed
+- http://tonex.local redirects to the phone panel at /stage; the settings page of TonexOneController is at
+  /index.html and linked from the panel.
+
 ## [1.0.4] - 2026-12-18
 
 ### Changed

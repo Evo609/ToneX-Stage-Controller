@@ -1,11 +1,16 @@
-# ToneX Stage Controller 1.0.4
+# ToneX Stage Controller 1.0.5
 
 Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.4
+## What is new in 1.0.5
+
+- **http://tonex.local opens the phone panel at once.** The settings page of TonexOneController (Wi-Fi, MIDI,
+  switches) is at http://tonex.local/index.html, and the panel links to it at the bottom of the Pedal page.
+
+## What was new in 1.0.4
 
 - **Fewer lost messages from the pedal**: the display is now started on the second processor core. On the first
   core its interrupts took time from the USB connection to the ToneX, and fast preset changes could lose messages
@@ -82,7 +87,12 @@ find.
 
 Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.4
+## Co nowego w 1.0.5
+
+- **http://tonex.local od razu otwiera panel w telefonie.** Strona ustawień TonexOneController (Wi-Fi, MIDI,
+  przyciski) jest pod http://tonex.local/index.html, a panel ma do niej link na dole strony Pedał.
+
+## Co nowego w 1.0.4 (poprzednio)
 
 - **Mniej zgubionych wiadomości z pedału**: ekran działa teraz na drugim rdzeniu procesora. Na pierwszym jego
   przerwania zabierały czas połączeniu USB z ToneX, a przy szybkim przełączaniu presetów wiadomości mogły ginąć

@@ -1458,6 +1458,17 @@ static esp_err_t embedded_files_handler(httpd_req_t *req)
         requested++;
     }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // http://tonex.local opens the Stage panel; the settings page of the controller stays at /index.html
+    if (strcmp(requested, "") == 0)
+    {
+        httpd_resp_set_status(req, "302 Found");
+        httpd_resp_set_hdr(req, "Location", "/stage");
+        httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+        return httpd_resp_send(req, NULL, 0);
+    }
+#endif
+
     // check the file requested
     if (strcmp(requested, "index.html") == 0 || strcmp(requested, "") == 0) 
     {

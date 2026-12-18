@@ -17,7 +17,7 @@ If something interrupts it, start again from step 2. BOOT mode always works.
 
 Language of the controller: PEDAL page, LANGUAGE.
 Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
-starting the controller and open http://tonex.local/stage
+starting the controller and open http://tonex.local
 
 Without the uploader
 The "firmware" folder has the same files for any ESP32 flashing tool:
@@ -39,7 +39,7 @@ Jeśli coś to przerwie, zacznij od punktu 2. Tryb BOOT działa zawsze.
 
 Język sterownika: strona PEDAL, LANGUAGE.
 Panel w telefonie: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
-"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/stage
+"TonexConfig" (hasło 12345678) i otwórz http://tonex.local
 
 
 CREDITS
