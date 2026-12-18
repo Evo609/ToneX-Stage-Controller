@@ -635,9 +635,9 @@ static void footswitch_handle_openrig(tFootswitchHandler* handler)
         return;
 
 #if CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES
-    // direct GPIO: bit 0 is the first switch, 1 when pressed. As in the dual mode, the first is previous.
-    left = (values & 0x01) != 0;
-    right = (values & 0x02) != 0;
+    // direct GPIO: 1 when pressed. As on the 4.3B, the second switch input is the left one.
+    left = (values & 0x02) != 0;
+    right = (values & 0x01) != 0;
 #else
     if (FOOTSWITCH_2 >= 0)
         left = ((values & (1U << FOOTSWITCH_2)) == 0);

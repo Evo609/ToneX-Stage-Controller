@@ -1,4 +1,4 @@
-# ToneX Stage Controller 1.0.6
+# ToneX Stage Controller 1.0.7
 
 Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
 [Polska wersja niżej](#polski).
@@ -6,7 +6,14 @@ Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, wit
 A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
 The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
 
-## What is new in 1.0.6
+## What is new in 1.0.7
+
+- **Settings are kept after switching off.** 1.0.6 saved the changes of the phone panel but did not read them at
+  start, so the button actions went back to the defaults.
+- **The switches of the board are the right way round**: left is the previous preset, right the next, as on the 4.3B.
+  The settings start from the defaults once, because 1.0.6 kept them the other way round.
+
+## What was new in 1.0.6
 
 - **The Wi-Fi of the controller stays on for 3 minutes** after starting, instead of 1, to find the phone panel.
 - Phone panel, Pedal page: **"Cab bypass, all presets"** instead of "Cabinet". It is the global cab bypass of the
@@ -67,7 +74,14 @@ Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku
 Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
 firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
 
-## Co nowego w 1.0.6
+## Co nowego w 1.0.7
+
+- **Ustawienia zostają po wyłączeniu.** 1.0.6 zapisywał zmiany z panelu w telefonie, ale nie wczytywał ich przy
+  starcie, więc akcje przycisków wracały do domyślnych.
+- **Przyciski płytki działają we właściwą stronę**: lewy to poprzedni preset, prawy następny, tak jak na 4.3B.
+  Ustawienia raz zaczynają od domyślnych, bo 1.0.6 zapamiętał je odwrotnie.
+
+## Co nowego w 1.0.6 (poprzednio)
 
 - **Wi-Fi sterownika działa 3 minuty** od włączenia zamiast 1, żeby zdążyć otworzyć panel w telefonie.
 - Panel w telefonie, strona Pedał: **„Pomiń kolumnę we wszystkich presetach”** zamiast „Kolumna”. To globalne

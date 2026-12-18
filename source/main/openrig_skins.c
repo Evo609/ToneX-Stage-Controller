@@ -43,7 +43,12 @@ limitations under the License.
 #define SETTINGS_NAMESPACE      "openrig"
 #define DEFAULT_RIGHT_HOLD      OPENRIG_ACTION_TUNER
 #endif
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE && CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL
+// 1.0.6 on the 1.69 saved without reading back, with the switches the other way round: start afresh
+#define SETTINGS_KEY            "ui169"
+#else
 #define SETTINGS_KEY            "ui"
+#endif
 #define SETTINGS_VERSION        4
 #define SETTINGS_SIZE_1         offsetof(Settings, hold_seconds)
 #define SETTINGS_SIZE_2         offsetof(Settings, input)

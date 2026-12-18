@@ -298,6 +298,8 @@ void openrig_ui_init(void)
     lv_obj_set_style_bg_opa(lv_scr_act(), LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
 
+    // the settings of the controller (button actions and the like): read them before anything uses them
+    openrig_skins_init();
     build_stage();
 
     message_panel = make_box(lv_scr_act(), 0, 0, screen_w, screen_h, COLOR_BG);
