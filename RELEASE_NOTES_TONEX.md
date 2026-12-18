@@ -1,11 +1,18 @@
-# ToneX Stage Controller 1.0.10
+# ToneX Stage Controller 1.0.11
 
 Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.10
+## What is new in 1.0.11
+
+- Fixed: preset 04 showed only "0". The 4 is the widest digit and the number wrapped to a hidden second line.
+- A smoother preset change: the number, the name and the line under it come in one after another, land with a
+  slight overshoot, and the number flashes a bright orange that fades back.
+- The amp sits a little lower again, and the name a little further from the number.
+
+## What was new in 1.0.10
 
 - Stage: the preset number now spans from the top of the name to the tempo line, level with the text beside it.
 - The Cab tile shows a drawn 2x12 cabinet (piping, grille cloth, two speakers) instead of a plain square.
@@ -113,7 +120,15 @@ find.
 
 Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.10
+## Co nowego w 1.0.11
+
+- Poprawione: przy presecie 04 było widać samo „0”. Czwórka jest najszerszą cyfrą i numer zawijał się do
+  niewidocznej drugiej linii.
+- Płynniejsza zmiana presetu: numer, nazwa i linia pod nią wjeżdżają jedno po drugim, z lekkim dobiciem, a numer
+  rozbłyska jasnym pomarańczem, który wraca do zwykłego koloru.
+- Wzmacniacz jest jeszcze odrobinę niżej, a nazwa odrobinę dalej od numeru.
+
+## Co nowego w 1.0.10 (poprzednio)
 
 - Scena: numer presetu sięga od góry nazwy do linii tempa, równo z tekstem obok.
 - Kafelek Cab pokazuje narysowaną kolumnę 2x12 (obszycie, maskownica, dwa głośniki) zamiast pustego kwadratu.

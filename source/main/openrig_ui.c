@@ -133,16 +133,16 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_TILE_HEIGHT      108
 // the amp, top right, as large as the space allows
 #define OPENRIG_UI_AMP_X            418
-#define OPENRIG_UI_AMP_Y            24
+#define OPENRIG_UI_AMP_Y            28
 #define OPENRIG_UI_AMP_W            378
 #define OPENRIG_UI_AMP_H            132
 // the name and the lines under it, between the number and the amp
-#define OPENRIG_UI_TEXT_X           224
-#define OPENRIG_UI_NAME_W           190
+#define OPENRIG_UI_TEXT_X           230
+#define OPENRIG_UI_NAME_W           184
 // a preset change: number and name come in from its side, the number lights up
-#define OPENRIG_UI_SLIDE_MS         150
+#define OPENRIG_UI_SLIDE_MS         170
 #define OPENRIG_UI_SLIDE_PX         28
-#define OPENRIG_UI_FLASH_MS         350
+#define OPENRIG_UI_FLASH_MS         420
 #else
 #define OPENRIG_UI_EDIT_HEIGHT      242
 #define OPENRIG_UI_EDIT_WIDTH       284
@@ -1737,9 +1737,11 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
 
     // the stage layout: a huge number, the name on two lines beside it, the amp top right
     // the digits from the top of the name to the tempo line, a little closer together
-    preset_number_label = openrig_ui_label(stage_panel, &openrig_bold_160, OPENRIG_UI_COLOR_ACCENT, 12, -8, 212,
+    preset_number_label = openrig_ui_label(stage_panel, &openrig_bold_160, OPENRIG_UI_COLOR_ACCENT, 10, -8, 222,
                                            LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_style_text_letter_space(preset_number_label, -6, LV_PART_MAIN);
+    // never wrapped: "04", the widest number, would lose its second digit
+    lv_label_set_long_mode(preset_number_label, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_text_letter_space(preset_number_label, -9, LV_PART_MAIN);
     lv_obj_set_height(preset_number_label, 172);
     preset_name_label = openrig_ui_label(stage_panel, &openrig_bold_36, OPENRIG_UI_COLOR_TEXT, OPENRIG_UI_TEXT_X, 22,
                                          OPENRIG_UI_NAME_W, LV_TEXT_ALIGN_LEFT);
@@ -3155,8 +3157,8 @@ static void openrig_ui_slide_x(void* object, int32_t value)
 
 static void openrig_ui_flash_color(void* object, int32_t value)
 {
-    // from a light orange back to the orange of the number
-    lv_color_t color = lv_color_mix(lv_color_hex(OPENRIG_UI_COLOR_ACCENT), lv_color_hex(0xFFE2CC), (uint8_t)value);
+    // from a bright orange back to the orange of the number
+    lv_color_t color = lv_color_mix(lv_color_hex(OPENRIG_UI_COLOR_ACCENT), lv_color_hex(0xFFB36B), (uint8_t)value);
 
     lv_obj_set_style_text_color((lv_obj_t*)object, color, LV_PART_MAIN);
 }
@@ -3165,7 +3167,10 @@ static void openrig_ui_flash_color(void* object, int32_t value)
 // Only a translation and a colour: nothing is drawn into a layer of its own.
 static void openrig_ui_slide_preset(uint8_t slot)
 {
-    lv_obj_t* targets[] = { preset_number_label, preset_name_label };
+    // one after another: the number, the name, then the line under it
+    lv_obj_t* targets[] = { preset_number_label, preset_name_label, amp_name_label };
+    static const uint16_t delays[] = { 0, 35, 70 };
+    static const int8_t shares[] = { 4, 4, 2 };
     uint8_t steps;
     int32_t from;
     lv_anim_t anim;
@@ -3181,15 +3186,18 @@ static void openrig_ui_slide_preset(uint8_t slot)
     from = (steps <= (OPENRIG_PRESET_COUNT / 2)) ? OPENRIG_UI_SLIDE_PX : -OPENRIG_UI_SLIDE_PX;
     slide_slot = slot;
 
-    for (uint8_t index = 0; index < 2; index++)
+    for (uint8_t index = 0; index < 3; index++)
     {
         lv_anim_del(targets[index], openrig_ui_slide_x);
         lv_anim_init(&anim);
         lv_anim_set_var(&anim, targets[index]);
         lv_anim_set_exec_cb(&anim, openrig_ui_slide_x);
-        lv_anim_set_values(&anim, from, 0);
+        lv_anim_set_values(&anim, (from * shares[index]) / 4, 0);
         lv_anim_set_time(&anim, OPENRIG_UI_SLIDE_MS);
-        lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+        lv_anim_set_delay(&anim, delays[index]);
+        lv_anim_set_early_apply(&anim, true);
+        // a touch past the place and back: it lands instead of stopping
+        lv_anim_set_path_cb(&anim, lv_anim_path_overshoot);
         lv_anim_start(&anim);
     }
     lv_anim_del(preset_number_label, openrig_ui_flash_color);
@@ -3198,6 +3206,8 @@ static void openrig_ui_slide_preset(uint8_t slot)
     lv_anim_set_exec_cb(&anim, openrig_ui_flash_color);
     lv_anim_set_values(&anim, 0, 255);
     lv_anim_set_time(&anim, OPENRIG_UI_FLASH_MS);
+    // bright for a moment, then back to orange
+    lv_anim_set_path_cb(&anim, lv_anim_path_ease_in);
     lv_anim_start(&anim);
 }
 
