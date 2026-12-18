@@ -534,6 +534,18 @@ static lv_obj_t* block_editor_icon;
 static lv_obj_t* block_editor_title;
 static lv_obj_t* block_editor_state;
 static OpenRigBar block_editor_bar[OPENRIG_BLOCK_PARAMETER_COUNT];
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// the models of a Mod, a Delay, a Reverb or a Cab, as a row of buttons above the bars
+#define OPENRIG_UI_MODEL_BUTTONS    6
+static lv_obj_t* model_button[OPENRIG_UI_MODEL_BUTTONS];
+static lv_obj_t* model_caption[OPENRIG_UI_MODEL_BUTTONS];
+static uint8_t model_context[OPENRIG_UI_MODEL_BUTTONS];
+static uint8_t model_shown;                     // how many, 0 when the block has one model
+static uint8_t model_shown_block = 255;
+static uint8_t model_shown_category;
+static uint8_t model_shown_model;
+static uint8_t model_shown_on;
+#endif
 static OpenRigTile editor_tile;
 static uint8_t editor_block;
 static lv_point_t press_point;
@@ -2517,6 +2529,15 @@ static void openrig_ui_create_looper(lv_obj_t* screen)
                                             LV_TEXT_ALIGN_CENTER);
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+static void openrig_ui_model_event(lv_event_t* event)
+{
+    const uint8_t* model = lv_event_get_user_data(event);
+
+    openrig_usb_set_block_model(editor_block, *model);
+}
+#endif
+
 static void openrig_ui_create_block_editor(lv_obj_t* screen)
 {
     block_editor_panel = openrig_ui_box(screen, 0, 0, 800, OPENRIG_UI_VIEW_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
@@ -2538,6 +2559,15 @@ static void openrig_ui_create_block_editor(lv_obj_t* screen)
     for (uint8_t index = 0; index < OPENRIG_BLOCK_PARAMETER_COUNT; index++)
         openrig_ui_create_bar(&block_editor_bar[index], block_editor_panel, 2 + (index * 200), 74, 196, 348,
                               &openrig_bold_28, &openrig_bold_52, OPENRIG_UI_COLOR_ACCENT, OPENRIG_SLIDER_BLOCK, index);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    for (uint8_t index = 0; index < OPENRIG_UI_MODEL_BUTTONS; index++)
+    {
+        model_context[index] = index;
+        model_button[index] = openrig_ui_button(block_editor_panel, 2, 74, 100, 56, &openrig_bold_18, "",
+                                                openrig_ui_model_event, &model_context[index], &model_caption[index]);
+        lv_obj_add_flag(model_button[index], LV_OBJ_FLAG_HIDDEN);
+    }
+#endif
     lv_obj_add_flag(block_editor_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -3424,6 +3454,56 @@ static void openrig_ui_refresh_block_editor(const OpenRigStatus* status)
             openrig_ui_set_hidden(bar->box, !used);
         }
     }
+
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the models of this block, the chosen one lit
+    if ((model_shown_block != editor_block) || (model_shown_category != block->category) ||
+        (model_shown_model != block->model) || (model_shown_on != on))
+    {
+        uint8_t count = 0;
+        lv_coord_t top;
+        lv_coord_t width;
+
+        model_shown_block = editor_block;
+        model_shown_category = block->category;
+        model_shown_model = block->model;
+        model_shown_on = on;
+        while ((count < OPENRIG_UI_MODEL_BUTTONS) && (openrig_catalog_find_model(block->category, count) != NULL))
+            count++;
+        model_shown = (count > 1) ? count : 0;
+        width = (count > 1) ? (lv_coord_t)((796 - (4 * (count - 1))) / count) : 0;
+        for (uint8_t index = 0; index < OPENRIG_UI_MODEL_BUTTONS; index++)
+        {
+            const OpenRigCatalogModel* entry = openrig_catalog_find_model(block->category, index);
+            uint8_t chosen = (index == block->model);
+
+            openrig_ui_set_hidden(model_button[index], (index >= model_shown) || (entry == NULL));
+            if ((index >= model_shown) || (entry == NULL))
+                continue;
+            lv_obj_set_pos(model_button[index], 2 + (index * (width + 4)), 74);
+            lv_obj_set_size(model_button[index], width, 56);
+            lv_obj_set_width(model_caption[index], width);
+            snprintf(text, sizeof(text), "%.*s", (int)strcspn(entry->name, "("), entry->name);
+            lv_label_set_text(model_caption[index], text);
+            lv_obj_set_style_bg_color(model_button[index], lv_color_hex(chosen ? style->color : OPENRIG_UI_COLOR_PANEL),
+                                      LV_PART_MAIN);
+            openrig_ui_set_text_color(model_caption[index], chosen ? OPENRIG_UI_COLOR_BG : OPENRIG_UI_COLOR_TEXT);
+        }
+        // the bars make room for the row
+        top = model_shown ? 134 : 74;
+        for (uint8_t index = 0; index < OPENRIG_BLOCK_PARAMETER_COUNT; index++)
+        {
+            OpenRigBar* bar = &block_editor_bar[index];
+            lv_coord_t height = 422 - top;
+
+            lv_obj_set_pos(bar->box, 2 + (index * 200), top);
+            lv_obj_set_height(bar->box, height);
+            lv_obj_set_y(bar->value, height - lv_font_get_line_height(&openrig_bold_52) - 4);
+            lv_obj_invalidate(bar->box);
+            bar->known = 0;
+        }
+    }
+#endif
 
     for (uint8_t index = 0; index < OPENRIG_BLOCK_PARAMETER_COUNT; index++)
         openrig_ui_refresh_bar(&block_editor_bar[index], 1, block->parameter[index]);

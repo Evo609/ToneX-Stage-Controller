@@ -67,6 +67,9 @@ void tonex_link_set_parameter(uint8_t parameter, uint8_t value);
 void tonex_link_set_block_enabled(uint8_t block, uint8_t enabled);
 void tonex_link_toggle_block_enabled(uint8_t block);
 void tonex_link_set_block_parameter(uint8_t block, uint8_t index, uint8_t value);
+// Called for every preset change, from the footswitches too
+void tonex_link_note_preset(uint32_t slot);
+void tonex_link_set_block_model(uint8_t block, uint8_t model);
 
 // For the tests: the conversion between the pedal's values and 0 to 127
 uint8_t tonex_link_to_127(float value, float min, float max);

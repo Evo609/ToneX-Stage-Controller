@@ -75,6 +75,8 @@ void openrig_usb_pulse_parameter(uint8_t parameter);
 void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled);
 void openrig_usb_toggle_block_enabled(uint8_t block);
 void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value);
+// Only the IK firmware has several models in a block: a Mod, a Delay, a Reverb or a Cab
+void openrig_usb_set_block_model(uint8_t block, uint8_t model);
 void openrig_usb_set_tuner(uint8_t enabled);
 void openrig_usb_toggle_tuner(void);
 uint8_t openrig_usb_tuner_on(void);

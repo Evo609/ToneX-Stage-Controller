@@ -26,6 +26,7 @@ limitations under the License.
 #include <string.h>
 
 #include "esp_err.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 
 #include "tonex_link.h"
@@ -232,11 +233,40 @@ uint8_t tonex_link_active(void)
     return (type == AMP_MODELLER_TONEX_ONE) || (type == AMP_MODELLER_TONEX_ONE_PLUS);
 }
 
+// The pedal needs a moment to confirm a preset. The screen shows the one asked for at once, and a
+// second tap goes on from it, so that quick taps are not lost.
+#define TARGET_TIMEOUT_US   2000000
+static uint8_t target_slot = 255;
+static int64_t target_time;
+
+static uint8_t current_slot(void)
+{
+    uint8_t slot = (uint8_t)control_get_current_preset_index();
+
+    if (target_slot < PRESET_COUNT)
+    {
+        if ((slot == target_slot) || ((esp_timer_get_time() - target_time) > TARGET_TIMEOUT_US))
+            target_slot = 255;
+        else
+            slot = target_slot;
+    }
+    return slot;
+}
+
+void tonex_link_note_preset(uint32_t slot)
+{
+    if (slot < PRESET_COUNT)
+    {
+        target_slot = (uint8_t)slot;
+        target_time = esp_timer_get_time();
+    }
+}
+
 void tonex_link_get_status(OpenRigStatus* status)
 {
     tModellerParameter* params;
     uint8_t ready = control_get_sync_complete();
-    uint8_t slot = (uint8_t)control_get_current_preset_index();
+    uint8_t slot = current_slot();
     uint8_t place = 0;
 
     memset(status, 0, sizeof(*status));
@@ -315,19 +345,25 @@ void tonex_link_get_status(OpenRigStatus* status)
 
 void tonex_link_step_preset(int delta, uint8_t wrap)
 {
-    int next = (int)control_get_current_preset_index() + delta;
+    int next = (int)current_slot() + delta;
 
     if (wrap)
         next = ((next % PRESET_COUNT) + PRESET_COUNT) % PRESET_COUNT;
     else if ((next < 0) || (next >= PRESET_COUNT))
         return;
+    target_slot = (uint8_t)next;
+    target_time = esp_timer_get_time();
     usb_set_preset((uint32_t)next);
 }
 
 void tonex_link_select_preset(uint8_t slot)
 {
     if (slot < PRESET_COUNT)
+    {
+        target_slot = slot;
+        target_time = esp_timer_get_time();
         usb_set_preset(slot);
+    }
 }
 
 void tonex_link_set_parameter(uint8_t parameter, uint8_t value)
@@ -373,6 +409,13 @@ void tonex_link_toggle_block_enabled(uint8_t block)
     on = enabled_of(params, block);
     tonex_params_release_locked_access();
     tonex_link_set_block_enabled(block, !on);
+}
+
+void tonex_link_set_block_model(uint8_t block, uint8_t model)
+{
+    if ((block >= TONEX_LINK_BLOCK_COUNT) || (block_def[block].model == NONE) || (model >= block_def[block].models))
+        return;
+    change(block_def[block].model, (float)model);
 }
 
 void tonex_link_set_block_parameter(uint8_t block, uint8_t index, uint8_t value)

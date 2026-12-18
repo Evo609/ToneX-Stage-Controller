@@ -300,6 +300,17 @@ void openrig_usb_toggle_block_enabled(uint8_t block)
     xSemaphoreGive(state_mutex);
 }
 
+void openrig_usb_set_block_model(uint8_t block, uint8_t model)
+{
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+        tonex_link_set_block_model(block, model);
+#else
+    (void)block;
+    (void)model;
+#endif
+}
+
 void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value)
 {
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE

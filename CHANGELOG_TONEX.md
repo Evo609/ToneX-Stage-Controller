@@ -3,6 +3,19 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-18
+
+### Added
+- Block editor: a row of buttons chooses the model of a Mod, Delay, Reverb or Cab block.
+
+### Changed
+- Start: the current preset is read first and the names of the other presets after it, so the controller is ready
+  after one answer instead of twenty.
+- The screen shows a preset change at once, and a second tap goes on from it.
+
+### Fixed
+- The Master volume was one tenth of a dB off on the screen.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added

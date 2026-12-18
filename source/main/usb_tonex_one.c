@@ -176,6 +176,7 @@ static QueueHandle_t input_queue;
 static uint8_t boot_init_needed = 0;
 static uint8_t boot_global_request = 0;
 static uint8_t boot_preset_request = 0;
+static uint8_t boot_names_later = 0;
 static volatile tInputBufferEntry* InputBuffers;
 
 /*
@@ -1330,8 +1331,16 @@ static esp_err_t usb_tonex_one_process_single_message(uint8_t* data, uint16_t le
 
                     if (boot_init_needed)
                     {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+                        // the current preset first, so that the controller is ready after one answer.
+                        // The names of the 20 presets are read afterwards.
+                        boot_names_later = 1;
+                        boot_preset_request = MAX_PRESETS_TONEX_ONE + 1;
+                        usb_tonex_one_request_preset_details(current_preset, 0);
+#else
                         // start getting preset names
                         usb_tonex_one_request_preset_details(boot_preset_request, 0);
+#endif
                         boot_init_needed = 0;
                     }
                     else
@@ -1414,6 +1423,15 @@ static esp_err_t usb_tonex_one_process_single_message(uint8_t* data, uint16_t le
                         }
 
                         control_set_sync_complete();
+
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+                        if (boot_names_later)
+                        {
+                            boot_names_later = 0;
+                            boot_preset_request = 0;
+                            usb_tonex_one_request_preset_details(boot_preset_request, 0);
+                        }
+#endif
                         
                         // debug dump parameters
                         //tonex_dump_parameters();

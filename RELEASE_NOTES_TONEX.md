@@ -1,9 +1,18 @@
-# ToneX Stage Controller 1.0.0
+# ToneX Stage Controller 1.0.1
 
 Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 The touch interface of the OpenRig Controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
+
+## What is new in 1.0.1
+
+- **Start is faster**: the controller reads the current preset first and is ready after one answer. The names of
+  the other presets follow in the background.
+- **Changing the preset is quicker to see**: the screen shows the new preset at once and fast taps are not lost.
+- **Choosing the model**: hold an effect and a row of buttons above the settings picks Chorus, Tremolo, Phaser,
+  Flanger or Rotary (Mod), the Spring 1 to 4, Room or Plate (Reverb), Digital or Tape (Delay) and the cabinet.
+- Phone panel and screen: Master volume now rounds as the pedal does.
 
 ## The pages
 
@@ -49,6 +58,15 @@ find.
 # Polski
 
 Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+
+## Co nowego w 1.0.1
+
+- **Szybszy start**: sterownik czyta najpierw bieżący preset i jest gotowy po jednej odpowiedzi. Nazwy pozostałych
+  presetów dochodzą w tle.
+- **Szybsza zmiana presetu**: ekran od razu pokazuje nowy preset, a szybkie dotknięcia nie giną.
+- **Wybór modelu**: przytrzymaj efekt, a rząd przycisków nad ustawieniami wybierze Chorus, Tremolo, Phaser,
+  Flanger lub Rotary (Mod), Spring 1 do 4, Room lub Plate (Reverb), Digital lub Tape (Delay) oraz kolumnę.
+- Panel w telefonie i ekran: głośność główna zaokrągla się tak jak w pedale.
 
 Dotykowy interfejs OpenRig Controller dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba
 niczego instalować.

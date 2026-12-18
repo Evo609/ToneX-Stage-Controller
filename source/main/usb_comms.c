@@ -17,6 +17,8 @@ limitations under the License.
 
 #include <stdio.h>
 #include "sdkconfig.h"
+#include "tonex_link.h"
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
@@ -644,6 +646,9 @@ void usb_set_preset(uint32_t preset)
 {
     tUSBMessage message;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    tonex_link_note_preset(preset);
+#endif
     if (usb_input_queue == NULL)
     {
         ESP_LOGE(TAG, "usb_set_preset queue null");            
