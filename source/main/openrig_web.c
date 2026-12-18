@@ -253,7 +253,7 @@ static esp_err_t command_handler(httpd_req_t* req)
     int length = 0;
 
     // Only the panel sends this header; a page from another site cannot
-    if (httpd_req_get_hdr_value_len(req, "X-OpenRig") == 0)
+    if ((httpd_req_get_hdr_value_len(req, "X-Panel") == 0) && (httpd_req_get_hdr_value_len(req, "X-OpenRig") == 0))
         return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the panel");
 
     if ((req->content_len > 0) && (req->content_len < sizeof(text)))
@@ -281,9 +281,16 @@ void openrig_web_register(httpd_handle_t server)
 {
     static const httpd_uri_t handlers[OPENRIG_WEB_HANDLERS] =
     {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        // the page finds its own address, so the same page serves both editions
+        { .uri = "/stage", .method = HTTP_GET, .handler = page_handler },
+        { .uri = "/stage/state", .method = HTTP_GET, .handler = state_handler },
+        { .uri = "/stage/set", .method = HTTP_POST, .handler = command_handler },
+#else
         { .uri = "/openrig", .method = HTTP_GET, .handler = page_handler },
         { .uri = "/openrig/state", .method = HTTP_GET, .handler = state_handler },
         { .uri = "/openrig/set", .method = HTTP_POST, .handler = command_handler },
+#endif
     };
 
     for (size_t index = 0; index < OPENRIG_WEB_HANDLERS; index++)

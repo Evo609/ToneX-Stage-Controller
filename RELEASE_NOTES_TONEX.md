@@ -1,11 +1,18 @@
-# ToneX Stage Controller 1.0.3
+# ToneX Stage Controller 1.0.4
 
 Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
-The touch interface of the OpenRig Controller for a ToneX One with the **original IK Multimedia firmware**.
+A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.3
+## What is new in 1.0.4
+
+- **Fewer lost messages from the pedal**: the display is now started on the second processor core. On the first
+  core its interrupts took time from the USB connection to the ToneX, and fast preset changes could lose messages
+  (found by a contributor of TonexOneController, issue #475 there). This also helps the stability of the display.
+- **New address of the phone panel: http://tonex.local/stage** (or http://192.168.4.1/stage).
+
+## What was new in 1.0.3
 
 - **Fixed: the memory for pictures ran out.** Every one of the 20 presets kept its own copy of the large amp
   picture, about 3 MB in all. Once the memory was full the amp choice stayed empty, the effect editor lost its
@@ -43,12 +50,12 @@ Nothing has to be installed on the pedal.
 - **Pedal**: input level, master volume, tempo, bypass, cabinet, direct monitoring, shared or preset tempo,
   button assignments (footswitches and M-Vave Chocolate) and the language.
 
-The phone panel is the same as with OpenRig: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
-starting the controller and open http://tonex.local/openrig. The pins of external footswitches are set there.
+Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
+starting the controller and open http://tonex.local/stage. The pins of external footswitches are set there.
 
 ## The display stays on
 
-The check of the backlight chip from OpenRig Controller 1.1.1 is included: after a dip of the supply voltage the
+The backlight chip is checked every second: after a dip of the supply voltage the
 display is switched on again within a second. Phone panel, Pedal page, Power and display shows how often that
 happened. Use a separate 9 V supply with at least 1 A.
 
@@ -60,11 +67,11 @@ happened. Use a separate 9 V supply with at least 1 A.
 
 ## Installing
 
-- Over OpenRig Controller or other firmware: choose **Full install**. Settings and button assignments start
+- Over other firmware: choose **Full install**. Settings and button assignments start
   from the defaults.
 - Later versions of ToneX Stage Controller: **Update** keeps the settings.
 
-To go back to the OpenRig Controller install its uploader again, with Full install.
+To go back to other firmware, install it with its own tool.
 
 This version was tested in a simulator with a model of the pedal, not yet on the hardware. Please report what you
 find.
@@ -74,6 +81,13 @@ find.
 # Polski
 
 Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+
+## Co nowego w 1.0.4
+
+- **Mniej zgubionych wiadomości z pedału**: ekran działa teraz na drugim rdzeniu procesora. Na pierwszym jego
+  przerwania zabierały czas połączeniu USB z ToneX, a przy szybkim przełączaniu presetów wiadomości mogły ginąć
+  (odkryte w projekcie TonexOneController, zgłoszenie #475). Pomaga to też stabilności ekranu.
+- **Nowy adres panelu w telefonie: http://tonex.local/stage** (albo http://192.168.4.1/stage).
 
 ## Co nowego w 1.0.3
 
@@ -100,7 +114,7 @@ Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
   Flanger lub Rotary (Mod), Spring 1 do 4, Room lub Plate (Reverb), Digital lub Tape (Delay) oraz kolumnę.
 - Panel w telefonie i ekran: głośność główna zaokrągla się tak jak w pedale.
 
-Dotykowy interfejs OpenRig Controller dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba
+Dotykowy sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba
 niczego instalować.
 
 ## Strony
@@ -117,12 +131,12 @@ niczego instalować.
 - **Pedał**: poziom wejścia, głośność główna, tempo, bypass, kolumna, odsłuch bezpośredni, tempo wspólne lub
   z presetu, przypisanie przycisków (footswitche i M-Vave Chocolate) oraz język.
 
-Panel w telefonie działa tak jak z OpenRig: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
-"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/openrig. Tam ustawia się piny zewnętrznych footswitchy.
+Panel w telefonie: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
+"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/stage. Tam ustawia się piny zewnętrznych footswitchy.
 
 ## Ekran nie gaśnie
 
-Zawiera kontrolę układu podświetlenia z OpenRig Controller 1.1.1: po spadku napięcia zasilania ekran włącza się
+Sterownik co sekundę sprawdza układ podświetlenia: po spadku napięcia zasilania ekran włącza się
 z powrotem w ciągu sekundy. Panel w telefonie, strona Pedał, Zasilanie i ekran pokazuje, ile razy to nastąpiło.
 Użyj osobnego zasilacza 9 V, minimum 1 A.
 
@@ -134,10 +148,10 @@ Użyj osobnego zasilacza 9 V, minimum 1 A.
 
 ## Instalacja
 
-- Na OpenRig Controller lub inny firmware: wybierz **Pełne wgranie**. Ustawienia i przypisania przycisków
+- Na inny firmware: wybierz **Pełne wgranie**. Ustawienia i przypisania przycisków
   wracają do domyślnych.
 - Kolejne wersje ToneX Stage Controller: **Aktualizuj** zostawia ustawienia.
 
-Powrót do OpenRig Controller: uruchom jego uploader i wybierz Pełne wgranie.
+Powrót do innego firmware: wgraj go jego własnym narzędziem.
 
 Ta wersja była testowana w symulatorze z modelem pedału, jeszcze nie na sprzęcie. Daj znać, co zauważysz.

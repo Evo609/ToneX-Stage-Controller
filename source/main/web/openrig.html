@@ -28,7 +28,7 @@ nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid
 nav button{flex:1;max-width:150px;padding:8px 4px}
 a{color:var(--accent)}
 </style></head><body>
-<header><h1><b id="num"></b><span id="name">OpenRig</span></h1><div id="info" role="status" data-t="connecting"></div></header>
+<header><h1><b id="num"></b><span id="name"></span></h1><div id="info" role="status" data-t="connecting"></div></header>
 <main>
 <section id="presety" class="on"><div class="grid" id="presets"></div></section>
 <section id="brzmienie"><div class="card" id="tone"></div></section>
@@ -41,6 +41,9 @@ a{color:var(--accent)}
 </main>
 <nav><button data-v="presety" class="on" data-t="presets"></button><button data-v="brzmienie" data-t="tone"></button><button data-v="efekty" data-t="effects"></button><button data-v="pedal" data-t="pedal"></button></nav>
 <script>
+// the address tells the edition: /stage for the original IK firmware
+const BASE=location.pathname.replace(/\/+$/,'')||'/openrig',STAGE=BASE.endsWith('/stage'),EDITION=STAGE?'ToneX One':'OpenRig';
+if(STAGE)document.title='ToneX Stage Controller';
 const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %',
   db=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1)+' dB',
   // the IK settings in their own units
@@ -170,7 +173,7 @@ async function send(key,cmd){
   if(key in pending){pending[key]=cmd;return}
   pending[key]=null;
   for(let c=cmd;c;){
-    try{const r=await fetch('/openrig/set',{method:'POST',headers:{'X-OpenRig':'1'},body:c});if(!r.ok)throw 0}
+    try{const r=await fetch(BASE+'/set',{method:'POST',headers:{'X-Panel':'1'},body:c});if(!r.ok)throw 0}
     catch(e){$('info').textContent=t('nosend')}
     c=pending[key];pending[key]=null}
   delete pending[key];clearTimeout(timer);timer=setTimeout(load,300)}
@@ -258,9 +261,9 @@ function values(){
 async function load(){
   clearTimeout(timer);
   if(!busy&&!Object.keys(pending).length&&!document.hidden){
-    try{const r=await fetch('/openrig/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
+    try{const r=await fetch(BASE+'/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
       if(!busy&&!Object.keys(pending).length){const was=S&&S.ik;S=n;if((S.lang!=null&&S.lang!=lang)||(!!S.ik!=!!was)){if(S.lang!=null)lang=S.lang;texts();shape=''}
-        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):(S.ik?'ToneX One':'OpenRig');
+        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):EDITION;
         $('info').textContent=S.ik?(S.ready?t('ikok'):S.connected?t('iksync'):t('waiting')):S.ready?t('connected')+' '+S.fw:S.connected?t('noreply'):t('waiting');
         // rebuild only when names or models change, so open details and focus survive
         const k=JSON.stringify([S.map,S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
@@ -271,7 +274,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.v));
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
-texts();load();
+$('name').textContent=EDITION;texts();load();
 // a page brought back with the Back button has stopped timers: ask again at once
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script></body></html>

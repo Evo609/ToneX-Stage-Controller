@@ -3,6 +3,13 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] - 2026-12-18
+
+### Changed
+- The RGB panel is created from a task on core 1, so its bounce buffer interrupts no longer take time from the
+  USB host on core 0 (as Builty/TonexOneController#475 found for the 7B).
+- The phone panel is at /stage. The product texts no longer name another project.
+
 ## [1.0.3] - 2026-12-18
 
 ### Fixed
@@ -36,7 +43,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ## [1.0.0] - 2026-12-18
 
 ### Added
-- The touch interface of OpenRig Controller 1.1.1 for the original IK firmware of the ToneX One:
+- A touch controller for the original IK firmware of the ToneX One:
   Stage, Presets, Blocks, Tone and Pedal pages, six languages, lock.
 - Stage: amp picture chosen per preset, effects as pictures of equal size in the order of the signal, large slider
   with - and + for Gain, Bass, Mid, Treble and Volume, swipe for the next or previous preset.
@@ -44,6 +51,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - Tone: Presence and Depth beside the five main values.
 - Pedal: input level, master volume, tempo, bypass, cabinet, direct monitoring, shared or preset tempo.
 - Footswitches and M-Vave Chocolate assignable to next, previous, bypass, a preset or an effect on or off.
-- Phone panel at http://tonex.local/openrig with the settings of the IK firmware and the diagnostics of the
+- Phone panel at http://tonex.local/stage with the settings of the IK firmware and the diagnostics of the
   power supply.
-- The backlight chip is checked every second, as in OpenRig Controller 1.1.1.
+- The backlight chip is checked every second.

@@ -11,13 +11,13 @@ Installing
    The screen stays dark, that is normal.
 3. Click CONNECT. The uploader checks the board and highlights the right button:
    UPDATE        keeps the settings and pictures
-   FULL INSTALL  erases the settings, needed over OpenRig Controller
+   FULL INSTALL  erases the settings, needed over other firmware
 4. After "Done!" unplug the cable and start the controller as usual.
 If something interrupts it, start again from step 2. BOOT mode always works.
 
 Language of the controller: PEDAL page, LANGUAGE.
 Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
-starting the controller and open http://tonex.local/openrig
+starting the controller and open http://tonex.local/stage
 
 Without the uploader
 The "firmware" folder has the same files for any ESP32 flashing tool:
@@ -33,18 +33,18 @@ Instalacja
    Ekran zostaje ciemny, to normalne.
 3. Kliknij POŁĄCZ. Uploader sprawdzi płytkę i podświetli właściwy przycisk:
    AKTUALIZUJ     zostawia ustawienia i grafiki
-   PEŁNE WGRANIE  kasuje ustawienia, potrzebne na OpenRig Controller
+   PEŁNE WGRANIE  kasuje ustawienia, potrzebne na inny firmware
 4. Po "Gotowe!" odłącz kabel i włącz sterownik normalnie.
 Jeśli coś to przerwie, zacznij od punktu 2. Tryb BOOT działa zawsze.
 
 Język sterownika: strona PEDAL, LANGUAGE.
 Panel w telefonie: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
-"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/openrig
+"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/stage
 
 
 CREDITS
-Based on TonexOneController by Greg Smith (Builty) and its OpenRig port by buzzyc,
+Based on TonexOneController by Greg Smith (Builty) and the port by buzzyc,
 Apache License 2.0. Amp and pedal pictures from TonexOneController.
-Independent project, not affiliated with IK Multimedia, Waveshare or OpenRig.
+Independent project, not affiliated with IK Multimedia or Waveshare.
 ToneX is a trademark of IK Multimedia.
 Licences of the parts are in the "licenses" folder.

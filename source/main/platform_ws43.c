@@ -276,6 +276,25 @@ __attribute__((unused)) lv_dir_t platform_adjust_gesture(lv_dir_t gesture)
 * RETURN:      
 * NOTES:       
 *****************************************************************************/
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+typedef struct
+{
+    const esp_lcd_rgb_panel_config_t* config;
+    esp_lcd_panel_handle_t panel;
+    esp_err_t result;
+    TaskHandle_t caller;
+} tPanelCreate;
+
+static void platform_create_panel_task(void* arg)
+{
+    tPanelCreate* create = (tPanelCreate*)arg;
+
+    create->result = esp_lcd_new_rgb_panel(create->config, &create->panel);
+    xTaskNotifyGive(create->caller);
+    vTaskDelete(NULL);
+}
+#endif
+
 void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMutex, lv_disp_drv_t* pdisp_drv)
 {    
     __attribute__((unused)) esp_err_t ret = ESP_OK;
@@ -376,7 +395,26 @@ void platform_init(i2c_master_bus_handle_t bus_handle, SemaphoreHandle_t I2CMute
     // did it (a lot of PSRAM was allocated for skin images.)
     // If anybody figures out the root cause here I'd love to hear it.
     void* psram_workaround_ptr = heap_caps_malloc(80000, MALLOC_CAP_SPIRAM);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // The bounce buffer refill runs in interrupts on the core that creates the panel. On core 0 they starve
+    // the USB host, and fast preset changes lose messages from the pedal (Builty/TonexOneController#475).
+    // Created from core 1, as on the 7B.
+    {
+        tPanelCreate panel_create = {
+            .config = &panel_config,
+            .panel = NULL,
+            .result = ESP_FAIL,
+            .caller = xTaskGetCurrentTaskHandle(),
+        };
+
+        xTaskCreatePinnedToCore(platform_create_panel_task, "LcdInit", 4096, &panel_create, tskIDLE_PRIORITY + 5, NULL, 1);
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        ESP_ERROR_CHECK(panel_create.result);
+        panel_handle = panel_create.panel;
+    }
+#else
     ESP_ERROR_CHECK(esp_lcd_new_rgb_panel(&panel_config, &panel_handle));
+#endif
     free(psram_workaround_ptr);   
 
     ESP_LOGI(TAG, "Register event callbacks");
