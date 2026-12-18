@@ -17,7 +17,8 @@ limitations under the License.
 
 #include "sdkconfig.h"
 
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL
+// The edition for the IK firmware has its own small Stage: tonex_ui_small.c
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL && !CONFIG_TONEX_CONTROLLER_IK_STAGE
 
 #include "openrig_ui.h"
 
@@ -239,6 +240,22 @@ static void refresh_amp(void)
     char text[2][64];
     uint8_t line = 0;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // The IK firmware does not say which amp the tone model is: the line tells the cabinet
+    for (uint8_t index = 0; (index < OPENRIG_BLOCK_COUNT) && status.blocks_known; index++)
+    {
+        const OpenRigBlock* block = &status.block[index];
+
+        if (block->category == CATEGORY_CAB)
+        {
+            snprintf(text[line++], sizeof(text[0]), "%s", !(block->flags & BLOCK_FLAG_ON) ? "Tone model, no cab" :
+                     (block->model == 1) ? "Tone model + VIR cab" : "Tone model + its cab");
+            break;
+        }
+    }
+    if (line == 0)
+        snprintf(text[line++], sizeof(text[0]), "%s", status.blocks_known ? "Tone model" : "");
+#else
     for (uint8_t index = 0; (index < OPENRIG_BLOCK_COUNT) && (line < 2) && status.blocks_known; index++)
     {
         const OpenRigBlock* block = &status.block[status.chain_order[index]];
@@ -252,6 +269,7 @@ static void refresh_amp(void)
 
     if ((line == 0) && status.blocks_known)
         snprintf(text[line++], sizeof(text[0]), "Amp off");
+#endif
 
     for (uint8_t index = 0; index < line; index++)
     {
@@ -300,6 +318,10 @@ static void refresh_fx(void)
         const OpenRigBlock* block = &status.block[status.chain_order[index]];
 
         if ((block->flags & BLOCK_FLAG_ON) && (block->category != 0) &&
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+            // the EQ of the IK firmware is always on
+            (block->category != 4) &&
+#endif
             (block->category != CATEGORY_AMP) && (block->category != CATEGORY_CAB))
             active[count++] = fx_style(block->category);
     }
@@ -407,7 +429,11 @@ static void refresh_message(void)
     if (!status.connected)
     {
         lv_label_set_text(message_label, "Waiting for pedal");
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        lv_label_set_text(message_hint_label, "ToneX One");
+#else
         lv_label_set_text(message_hint_label, "OpenRig ToneX One");
+#endif
     }
     else if (status.hello_status == OPENRIG_HELLO_INCOMPATIBLE)
     {

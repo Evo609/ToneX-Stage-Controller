@@ -1,0 +1,89 @@
+# ToneX Stage Controller 1.0.4
+
+Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
+[Polska wersja niżej](#polski).
+
+A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
+The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
+
+## The screen
+
+The layout of the official TonexOneController screen for the 1.69, in the colours and fonts of the 4.3B Stage:
+
+- the preset number, large and orange, with "/ 20",
+- the preset name on a large card, in the largest font that shows all of it on two lines,
+- the tempo of the pedal, with a dot that lights on every beat,
+- the row of effects: Gate, Comp, Mod, Delay, Reverb, Amp and Cab, lit in their colours when on,
+- BYPASS in red, and the Bluetooth sign when a MIDI controller is connected.
+
+## Switches and MIDI
+
+- The two switches of the board: previous and next preset, as set on the main page (http://tonex.local).
+- M-Vave Chocolate: every one of its buttons can be set to next, previous, bypass, a preset or an effect on or off.
+
+## Phone panel
+
+Join the Wi-Fi "TonexConfig" (password 12345678) within a minute of starting the controller and open
+http://tonex.local/stage (or http://192.168.4.1/stage). Presets, tone, effects with their models, the settings of the pedal, the Chocolate buttons and the language of the panel.
+
+## Fixes from the 4.3B edition that are in it
+
+- The current preset is read first, so the controller is ready after one answer; the other names follow.
+- A preset change shows at once and fast presses are not lost.
+
+## What the IK firmware does not offer
+
+- No tuner, looper or freeze: the original firmware has no commands for them.
+- The pedal does not send the names of the tone models.
+
+## Installing
+
+Over other firmware choose **Full install**. Later versions of this firmware: **Update** keeps the settings.
+
+This version was tested in a simulator with a model of the pedal, not yet on the hardware. Please report what you
+find.
+
+---
+
+# Polski
+
+Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku.
+
+Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
+firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
+
+## Ekran
+
+Układ oficjalnego ekranu TonexOneController dla 1,69, w kolorach i fontach Sceny z 4.3B:
+
+- numer presetu, duży i pomarańczowy, z „/ 20”,
+- nazwa presetu na dużej karcie, największym fontem, w którym mieści się cała w dwóch liniach,
+- tempo pedału z kropką, która zapala się na każde uderzenie,
+- rząd efektów: Gate, Comp, Mod, Delay, Reverb, Amp i Cab, podświetlone swoim kolorem, gdy są włączone,
+- czerwone BYPASS i znak Bluetooth, gdy kontroler MIDI jest połączony.
+
+## Przyciski i MIDI
+
+- Dwa przyciski płytki: poprzedni i następny preset, według ustawień na stronie głównej (http://tonex.local).
+- M-Vave Chocolate: każdy jego przycisk można ustawić na następny, poprzedni, bypass, preset albo włączanie efektu.
+
+## Panel w telefonie
+
+W ciągu minuty od włączenia sterownika połącz się z Wi-Fi "TonexConfig" (hasło 12345678) i otwórz
+http://tonex.local/stage (albo http://192.168.4.1/stage). Presety, brzmienie, efekty z modelami, ustawienia pedału, przyciski Chocolate i język panelu.
+
+## Poprawki z edycji 4.3B, które tu są
+
+- Najpierw czytany jest bieżący preset, więc sterownik jest gotowy po jednej odpowiedzi; reszta nazw dochodzi w tle.
+- Zmiana presetu pokazuje się od razu, a szybkie naciśnięcia nie giną.
+
+## Czego nie ma w firmware IK
+
+- Brak tunera, loopera i freeze: oryginalny firmware nie ma do nich komend.
+- Pedał nie wysyła nazw modeli brzmień.
+
+## Instalacja
+
+Na inny firmware wybierz **Pełne wgranie**. Kolejne wersje tego firmware: **Aktualizuj** zostawia ustawienia.
+
+Ta wersja była testowana w symulatorze z modelem pedału, jeszcze nie na sprzęcie. Daj znać, co zauważysz.

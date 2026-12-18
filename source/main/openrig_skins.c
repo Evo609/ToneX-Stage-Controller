@@ -205,8 +205,14 @@ static void scale_down(const uint8_t* source, uint32_t source_w, uint32_t source
             if (alpha > 0)
                 pixel = (uint16_t)((((red + (alpha / 2)) / alpha) << 11) | (((green + (alpha / 2)) / alpha) << 5) |
                                    ((blue + (alpha / 2)) / alpha));
+#if LV_COLOR_16_SWAP
+            // the small displays take the bytes the other way round
+            *target++ = (uint8_t)(pixel >> 8);
+            *target++ = (uint8_t)pixel;
+#else
             *target++ = (uint8_t)pixel;
             *target++ = (uint8_t)(pixel >> 8);
+#endif
             *target++ = (uint8_t)(alpha / ((y1 - y0) * (x1 - x0)));
         }
     }

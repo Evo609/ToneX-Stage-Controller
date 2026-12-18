@@ -125,6 +125,17 @@ static void build_state(Json* json, const OpenRigStatus* status)
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
     // the page shows the settings of the IK firmware
     json_add(json, "],\"ik\":1");
+#if !CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL
+    // the amp picture of every preset, chosen on the screen or here
+    json_add(json, ",\"skins\":[");
+    for (uint8_t slot = 0; slot < OPENRIG_PRESET_COUNT; slot++)
+        json_add(json, "%s%u", slot ? "," : "", openrig_settings_skin(slot));
+    json_add(json, "]");
+#endif
+#if CONFIG_TONEX_CONTROLLER_DISPLAY_SMALL
+    // no touch: the switches of the board follow the settings of the main page
+    json_add(json, ",\"small\":1");
+#endif
     {
         uint16_t fails;
         uint8_t reason;
@@ -232,6 +243,11 @@ static uint8_t run_command(const char* text)
         openrig_usb_set_tuner((uint8_t)a);
     else if ((command == 'h') && (count == 2))
         openrig_settings_set_hold_seconds((uint8_t)a);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the amp picture of a preset: 0 to 27, 255 for none
+    else if ((command == 'g') && (count == 3) && (a < OPENRIG_PRESET_COUNT) && ((b < 28) || (b == 255)))
+        openrig_settings_set_skin((uint8_t)a, (uint8_t)b);
+#endif
     else if ((command == 'l') && (count == 2) && (a < OPENRIG_LANG_COUNT))
         openrig_settings_set_language((uint8_t)a);
     else if ((command == 'w') && (count == 2))

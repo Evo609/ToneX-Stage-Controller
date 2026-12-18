@@ -30,7 +30,7 @@ a{color:var(--accent)}
 </style></head><body>
 <header><h1><b id="num"></b><span id="name"></span></h1><div id="info" role="status" data-t="connecting"></div></header>
 <main>
-<section id="presety" class="on"><div class="grid" id="presets"></div></section>
+<section id="presety" class="on"><div class="grid" id="presets"></div><div class="card" id="ampcard" hidden></div></section>
 <section id="brzmienie"><div class="card" id="tone"></div></section>
 <section id="efekty"><div id="blocks"></div></section>
 <section id="pedal"><div class="card" id="pedalset"></div>
@@ -50,6 +50,8 @@ const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %',
   show=(id,v)=>!(S&&S.ik)?pct(v):id=='p25'?db(v<=64?(v-64)*15/64:(v-64)*15/63):id=='p22'?db(Math.round(-400+(v*430+63)/127|0)/10):id=='p27'?40+Math.floor((v*200+63)/127)+' BPM':pct(v);
 // English, Polish, German, Spanish, French, Italian, in the order of openrig_lang.h
 const L={connecting:["Connecting…","Łączenie…","Verbinde…","Conectando…","Connexion…","Connessione…"],
+amppic:["Amp picture of this preset","Obrazek wzmacniacza tego presetu","Verstärkerbild dieses Presets","Imagen del amplificador de este preset","Image de l’ampli de ce preset","Immagine dell’ampli di questo preset"],
+nopic:["No picture","Bez obrazka","Kein Bild","Sin imagen","Sans image","Nessuna immagine"],
 presets:["Presets","Presety","Presets","Presets","Presets","Preset"],
 tone:["Tone","Brzmienie","Klang","Tono","Son","Suono"],
 effects:["Effects","Efekty","Effekte","Efectos","Effets","Effetti"],
@@ -190,7 +192,8 @@ function pick(name,id,change){
 function group(s,name,list){const g=document.createElement('optgroup');g.label=name;list.forEach(o=>g.append(new Option(o[1],o[0])));s.append(g)}
 function buildButtons(){
   const box=$('buttons');if(!S.buttons)return;
-  box.replaceChildren(...S.buttons.map((a,i)=>{
+  // a small screen reads its own switches by the settings of the main page: only the Chocolate here
+  box.replaceChildren(...S.buttons.map((a,i)=>{if(S.small&&i<4)return document.createComment('');
     const d=pick(BTN[i]||'Chocolate '+(i-3),'a'+i,v=>send('a'+i,'a '+i+' '+v)),s=d.querySelector('select');
     if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' '+t('default'),255));
     group(s,t('commands'),CMD);group(s,t('fxonoff'),FX.map(([c,n])=>[64+c,n]));
@@ -200,9 +203,10 @@ function buildButtons(){
   const x=document.createElement('button');x.textContent=t('reset');x.style.cssText='width:100%;margin-top:12px';let sure=0;
   x.onclick=()=>{if(!sure){sure=1;x.textContent=t('sure');setTimeout(()=>{sure=0;x.textContent=t('reset')},4000);return}
     sure=0;x.textContent=t('reset');send('d','d 1')};
-  box.append(h,w,x)}
+  if(S.small)box.append(x);else box.append(h,w,x)}
 function buildInputs(){
-  if(!S.ext)return;
+  $('wiring').hidden=!!S.small;
+  if(!S.ext||S.small)return;
   $('inputs').replaceChildren(...[t('lbtn'),t('rbtn')].map((n,i)=>{
     const d=pick(n,'in'+i,v=>send('in'+i,'i '+i+' '+v));
     for(let k=0;k<16;k++)d.querySelector('select').add(new Option(t('input')+' '+(k+1)+' (IO'+k+')',k));return d}))}
@@ -210,8 +214,14 @@ function buildLanguage(){
   if(!S.langs)return;
   const d=pick(t('language'),'lang',v=>send('lang','l '+v));S.langs.forEach((n,i)=>d.querySelector('select').add(new Option(n,i)));
   $('langs').replaceChildren(d);$('ver').textContent=(S.version||'').split('-').pop()}
+// the 28 amp pictures of the skins partition, in its order
+const AMPS=['JCM','Silverface','ToneX Amp Black','5150','Ampeg Chrome','Fender Tweed Big','Fender Hot Rod','Mesa Boogie Dual','Elegant Blue','Modern White Plexi','Roland Jazz','Orange OR120','Modern Black Plexi','Fender Twin','BA500','Mesa Mark Wood','Mesa Mark V','JTM','JB Dumble','Jet City','AC30','EVH','ToneX Amp Red','Friedman','Supro','Diezel','White Modern','Wood Amp'];
+function buildAmp(){
+  const c=$('ampcard');c.hidden=!S.skins;if(!S.skins)return;
+  const d=pick(t('amppic'),'amp',v=>send('amp','g '+S.slot+' '+v)),s=d.querySelector('select');
+  s.add(new Option(t('nopic'),255));AMPS.forEach((n,i)=>s.add(new Option(n,i)));c.replaceChildren(d)}
 function build(){
-  buildLanguage();
+  buildLanguage();buildAmp();
   buildButtons();buildInputs();
   $('presets').replaceChildren(...S.presets.map((p,i)=>{const b=document.createElement('button');b.innerHTML='<small></small><span></span>';
     b.children[0].textContent=i+1;b.children[1].textContent=p.on?p.name||t('unnamed'):t('empty');b.disabled=!p.on;b.onclick=()=>send('s','s '+i);return b}));
@@ -237,18 +247,19 @@ function diag(){
   $('diag').hidden=!S.diag;if(!S.diag)return;
   const [start,watched,rest,low,err,min]=S.diag;
   $('dsum').textContent=t(rest||low||start==1?'dbad':'dok');
-  $('drows').replaceChildren(...[[t('drest'),watched?rest:'–'],[t('dlow'),low],[t('derr'),err],[t('dstart'),t('dst'+start)],[t('dup'),(min>59?Math.floor(min/60)+' h ':'')+min%60+' min']].concat(S.mem?[[t('pics'),S.mem[0]+', '+S.mem[1]+(S.mem[1]?' (#'+S.mem[3]+', '+S.mem[2]+')':'')],[t('memi'),S.mem[4]+' / '+S.mem[5]],[t('memp'),S.mem[6]+' / '+S.mem[7]]]:[]).map(r=>{
+  $('drows').replaceChildren(...[[t('drest'),watched?rest:'–'],[t('dlow'),low],[t('derr'),err],[t('dstart'),t('dst'+start)],[t('dup'),(min>59?Math.floor(min/60)+' h ':'')+min%60+' min']].concat(S.mem?(S.small?[]:[[t('pics'),S.mem[0]+', '+S.mem[1]+(S.mem[1]?' (#'+S.mem[3]+', '+S.mem[2]+')':'')]]).concat([[t('memi'),S.mem[4]+' / '+S.mem[5]],[t('memp'),S.mem[6]+' / '+S.mem[7]]]):[]).map(r=>{
     const d=document.createElement('div');d.className='row';r.forEach(x=>{const e=document.createElement('span');e.textContent=x;d.append(e)});d.lastChild.style.textAlign='right';return d}))}
 $('dclear').onclick=()=>send('c','c 1');
 function values(){
   diag();
+  if(S.skins&&$('amp')&&document.activeElement!=$('amp'))$('amp').value=S.skins[S.slot];
   if($('lang')&&document.activeElement!=$('lang'))$('lang').value=S.lang;
   if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(s&&document.activeElement!=s)s.value=v;s.disabled=!found||!used});
     $('extinfo').textContent=!found?t('nosx'):!used?t('layout'):
       last==255?t('pressme'):t('lastin')+' '+(last+1)+' (IO'+last+').'}
   if(S.buttons){S.buttons.forEach((a,i)=>{const s=$('a'+i);if(s&&document.activeElement!=s)s.value=a});
-    $('hold').value=S.hold;$('swap').value=S.swap;
-    if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i==S.last[0]));
+    if($('hold')){$('hold').value=S.hold;$('swap').value=S.swap}
+    if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i+(S.small?4:0)==S.last[0]));
     seen=S.last[1]}
   [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i==S.slot));
   TONE.forEach(([id])=>setKnob('p'+id,S.params[id]));

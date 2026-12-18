@@ -9,16 +9,19 @@ Before: build the firmware with ESP-IDF, run `npm ci` in uploader/ and uploader/
 `pip install esptool pillow`. Environment: BUILD = the firmware build folder (default source/build),
 RELEASE = where the packages go (default uploader/release/v<version>), ESPTOOL_PYTHON = the Python that has esptool,
 RCODESIGN = rcodesign (apple-codesign), which signs the macOS app when this does not run on a Mac,
-EDITION = openrig (default) or tonex, the ToneX Stage Controller for the original IK firmware."""
+EDITION = openrig (default) or tonex, the ToneX Stage Controller for the original IK firmware,
+BOARDID = ws43b (default) or ws169l, the Waveshare 1.69" in landscape, without touch (tonex only)."""
 import base64,glob,gzip,json,os,shutil,subprocess,sys
 H=os.path.dirname(os.path.abspath(__file__));W=os.path.dirname(H)
-EDITION=os.environ.get('EDITION','openrig');BOARD='Waveshare ESP32-S3 4.3B'
-if EDITION not in('openrig','tonex'): sys.exit('EDITION is openrig or tonex')
-IK=EDITION=='tonex';TAIL='_tonex' if IK else ''
-VER=open(W+f'/source/version{TAIL}.txt').read().strip();PREFIX=EDITION+'-ws43b-'
+EDITION=os.environ.get('EDITION','openrig');BOARDID=os.environ.get('BOARDID','ws43b')
+BOARDS=dict(ws43b=('Waveshare ESP32-S3 4.3B','WS43B',16),ws169l=('Waveshare ESP32-S3 LCD 1.69 (landscape)','WS169L',8))
+if EDITION not in('openrig','tonex') or BOARDID not in BOARDS or (BOARDID!='ws43b' and EDITION!='tonex'): sys.exit('EDITION is openrig or tonex, BOARDID ws43b or (tonex only) ws169l')
+BOARD,TAG,FLASH_MB=BOARDS[BOARDID]
+IK=EDITION=='tonex';TAIL='_tonex' if IK else '';SMALL='169' if BOARDID=='ws169l' else ''
+VER=open(W+f'/source/version{TAIL}.txt').read().strip();PREFIX=f'{EDITION}-{BOARDID}-'
 B=os.path.abspath(os.environ.get('BUILD',W+'/source/build'));REL=os.path.abspath(os.environ.get('RELEASE',H+f'/release/v{VER}'));OUT=H+'/out'
-TITLE='ToneX Stage Controller' if IK else 'OpenRig Controller';APPNAME=TITLE+' Uploader';SLUG=TITLE.replace(' ','-')+f'-WS43B-v{VER}';FW=TITLE.lower().replace(' ','-')+f'-ws43b-v{VER}'
-NOTES,CHANGES,README=(f'RELEASE_NOTES{TAIL.upper()}.md',f'CHANGELOG{TAIL.upper()}.md',f'README{TAIL}.txt')
+TITLE='ToneX Stage Controller' if IK else 'OpenRig Controller';APPNAME=TITLE+' Uploader';SLUG=TITLE.replace(' ','-')+f'-{TAG}-v{VER}';FW=TITLE.lower().replace(' ','-')+f'-{BOARDID}-v{VER}'
+NOTES,CHANGES,README=(f'RELEASE_NOTES{TAIL.upper()}{SMALL}.md',f'CHANGELOG{TAIL.upper()}{SMALL}.md',f'README{TAIL}{SMALL}.txt')
 LANGS=('en-US','pl','de','es','fr','it')
 b64=lambda d:base64.b64encode(d).decode()
 run=lambda *a,**k:subprocess.run(a,check=True,**k)
@@ -32,7 +35,7 @@ def firmware():
     full,upd=f'{REL}/{FW}-full.bin',f'{REL}/{FW}-update-0x10000.bin'
     app=read(B+'/TonexController.bin');found=app[48:80].rstrip(b'\0').decode()
     if found!=PREFIX+VER: sys.exit(f'{B} holds {found}, expected {PREFIX+VER}: build the firmware first')
-    run(os.environ.get('ESPTOOL_PYTHON',sys.executable),'-m','esptool','--chip','esp32s3','merge-bin','-o',full,'--flash-mode','dio','--flash-freq','80m','--flash-size','16MB',
+    run(os.environ.get('ESPTOOL_PYTHON',sys.executable),'-m','esptool','--chip','esp32s3','merge-bin','-o',full,'--flash-mode','dio','--flash-freq','80m','--flash-size',f'{FLASH_MB}MB',
         *[x for a,f in flash_args() for x in(a,f'{B}/{f}')],stdout=subprocess.DEVNULL)
     with open(upd,'wb') as f: f.write(app)
     m=read(full)
@@ -46,7 +49,7 @@ def page():
         n=names[os.path.basename(f)[:-4]];parts.append(dict(name=n,at=int(a,16)))
         files+=f'<script type="text/plain" id="f-{n}">{b64(gzip.compress(read(f"{B}/{f}"),9,mtime=0))}</script>\n'
     known=json.loads(text(H+'/assets/known.json'))          # builds from before the version was in the header
-    cfg=dict(number=VER,title=TITLE,board=BOARD,prefix=PREFIX,chip='ESP32-S3',flash=16*1024*1024,known=known,reset=['0.1'],parts=parts)
+    cfg=dict(number=VER,title=TITLE,board=BOARD,prefix=PREFIX,chip='ESP32-S3',flash=FLASH_MB*1024*1024,known=known,reset=['0.1'],parts=parts)
     run('node','-e','''const p={name:'s3only',setup(b){b.onLoad({filter:/stub_flasher.*json$/},a=>a.path.endsWith('esp32s3.json')?undefined:{contents:'null',loader:'json'})}};
 require('esbuild').build({entryPoints:['src/app.js'],bundle:true,minify:true,format:'iife',target:'chrome100',charset:'utf8',outfile:'out/app.min.js',plugins:[p],logLevel:'warning'}).catch(()=>process.exit(1))''',cwd=H)
     s=text(H+'/src/page.html');F=lambda w:b64(read(H+f'/assets/Montserrat-{w}.woff2'))
@@ -79,7 +82,7 @@ def papers(d,bins,en,pl):
     for n,f in {'esptool-js':M+'esptool-js/LICENSE','pako':M+'pako/LICENSE','spark-md5':M+'spark-md5/LICENSE','atob-lite':M+'atob-lite/LICENSE.md','Electron':H+'/desk/node_modules/electron/LICENSE','Montserrat':H+'/src/OFL.txt','TonexOneController':W+'/LICENSE'}.items(): shutil.copy(f,f'{d}/licenses/{n}.txt')
     notes=text(W+'/'+NOTES)
     if not notes.startswith(f'# {TITLE} {VER}\n'): sys.exit(f'{NOTES} is not about {TITLE} {VER}')
-    for f in(CHANGES,NOTES): shutil.copy(W+'/'+f,d+'/'+f.replace('_TONEX',''))
+    for f in(CHANGES,NOTES): shutil.copy(W+'/'+f,d+'/'+f.replace('_TONEX','').replace('169.','.'))
     t=text(H+'/src/'+README)
     for k,v in dict(VER=VER,FW=FW,BOARD=BOARD,HOW_EN=en,HOW_PL=pl).items(): t=t.replace(f'@{k}@',v)
     assert '@' not in t
