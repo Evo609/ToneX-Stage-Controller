@@ -39,12 +39,22 @@ static OpenRigInputs external = { .last = OPENRIG_INPUT_NONE };
 
 static uint8_t is_effect(uint8_t category)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the effects of the IK firmware that can be switched; its EQ is always on
+    return (category == 1) || (category == 2) || (category == 6) || (category == 9) || (category == 10) ||
+           (category == CATEGORY_AMP) || (category == CATEGORY_CAB);
+#endif
     return ((category >= 1) && (category <= 15) && (category != CATEGORY_MOD_2) && (category != CATEGORY_FREEZE)) ||
            (category == CATEGORY_AMP) || (category == CATEGORY_CAB);
 }
 
 uint8_t openrig_action_valid(uint8_t action)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the IK firmware tells nothing about its tuner, and has no freeze and no looper
+    if ((action == OPENRIG_ACTION_TUNER) || ((action >= OPENRIG_ACTION_FREEZE) && (action <= OPENRIG_ACTION_LOOPER_CLEAR)))
+        return 0;
+#endif
     return (action < OPENRIG_ACTION_COMMAND_COUNT) ||
            ((action >= OPENRIG_ACTION_PRESET) && (action < (OPENRIG_ACTION_PRESET + OPENRIG_PRESET_COUNT))) ||
            ((action >= OPENRIG_ACTION_EFFECT) && (action < (OPENRIG_ACTION_EFFECT + CATEGORY_LIMIT)) &&

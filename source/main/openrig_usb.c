@@ -15,6 +15,9 @@ limitations under the License.
 */
 
 #include "openrig_usb.h"
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "tonex_link.h"
+#endif
 
 #include <string.h>
 
@@ -192,6 +195,13 @@ void openrig_usb_step_preset(int delta)
 
 void openrig_usb_step_preset_wrap(int delta, uint8_t wrap)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_step_preset(delta, wrap);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -201,6 +211,13 @@ void openrig_usb_step_preset_wrap(int delta, uint8_t wrap)
 
 void openrig_usb_select_preset(uint8_t slot)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_select_preset(slot);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -228,6 +245,13 @@ void openrig_usb_request_parameters(void)
 
 void openrig_usb_set_parameter(uint8_t parameter, uint8_t value)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_set_parameter(parameter, value);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -246,6 +270,13 @@ void openrig_usb_pulse_parameter(uint8_t parameter)
 
 void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_set_block_enabled(block, enabled);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -255,6 +286,13 @@ void openrig_usb_set_block_enabled(uint8_t block, uint8_t enabled)
 
 void openrig_usb_toggle_block_enabled(uint8_t block)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_toggle_block_enabled(block);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -264,6 +302,13 @@ void openrig_usb_toggle_block_enabled(uint8_t block)
 
 void openrig_usb_set_block_parameter(uint8_t block, uint8_t index, uint8_t value)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_set_block_parameter(block, index, value);
+        return;
+    }
+#endif
     if ((state_mutex == NULL) || (xSemaphoreTake(state_mutex, pdMS_TO_TICKS(100)) != pdTRUE))
         return;
     if (connected)
@@ -316,6 +361,15 @@ void openrig_usb_looper(uint8_t op, uint8_t loop, uint8_t value)
     xSemaphoreGive(state_mutex);
 }
 
+uint8_t openrig_usb_owns_pedal(void)
+{
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+        return 1;
+#endif
+    return usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE;
+}
+
 uint8_t openrig_usb_tuner_on(void)
 {
     uint8_t on = 0;
@@ -332,6 +386,13 @@ uint8_t openrig_usb_get_status(OpenRigStatus* status)
 {
     const OpenRigProtocolState* protocol = &session.protocol;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (tonex_link_active())
+    {
+        tonex_link_get_status(status);
+        return 1;
+    }
+#endif
     memset(status, 0, sizeof(*status));
     // Created with the first connection. Until then the answer is "not connected", not "unknown".
     if (state_mutex == NULL)

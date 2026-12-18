@@ -8,12 +8,17 @@
 Before: build the firmware with ESP-IDF, run `npm ci` in uploader/ and uploader/desk/, and
 `pip install esptool pillow`. Environment: BUILD = the firmware build folder (default source/build),
 RELEASE = where the packages go (default uploader/release/v<version>), ESPTOOL_PYTHON = the Python that has esptool,
-RCODESIGN = rcodesign (apple-codesign), which signs the macOS app when this does not run on a Mac."""
+RCODESIGN = rcodesign (apple-codesign), which signs the macOS app when this does not run on a Mac,
+EDITION = openrig (default) or tonex, the ToneX Stage Controller for the original IK firmware."""
 import base64,glob,gzip,json,os,shutil,subprocess,sys
 H=os.path.dirname(os.path.abspath(__file__));W=os.path.dirname(H)
-VER=open(W+'/source/version.txt').read().strip();PREFIX='openrig-ws43b-';BOARD='Waveshare ESP32-S3 4.3B'
+EDITION=os.environ.get('EDITION','openrig');BOARD='Waveshare ESP32-S3 4.3B'
+if EDITION not in('openrig','tonex'): sys.exit('EDITION is openrig or tonex')
+IK=EDITION=='tonex';TAIL='_tonex' if IK else ''
+VER=open(W+f'/source/version{TAIL}.txt').read().strip();PREFIX=EDITION+'-ws43b-'
 B=os.path.abspath(os.environ.get('BUILD',W+'/source/build'));REL=os.path.abspath(os.environ.get('RELEASE',H+f'/release/v{VER}'));OUT=H+'/out'
-TITLE='OpenRig Controller';APPNAME='OpenRig Controller Uploader';SLUG=f'OpenRig-Controller-WS43B-v{VER}';FW=f'openrig-controller-ws43b-v{VER}'
+TITLE='ToneX Stage Controller' if IK else 'OpenRig Controller';APPNAME=TITLE+' Uploader';SLUG=TITLE.replace(' ','-')+f'-WS43B-v{VER}';FW=TITLE.lower().replace(' ','-')+f'-ws43b-v{VER}'
+NOTES,CHANGES,README=(f'RELEASE_NOTES{TAIL.upper()}.md',f'CHANGELOG{TAIL.upper()}.md',f'README{TAIL}.txt')
 LANGS=('en-US','pl','de','es','fr','it')
 b64=lambda d:base64.b64encode(d).decode()
 run=lambda *a,**k:subprocess.run(a,check=True,**k)
@@ -51,16 +56,16 @@ require('esbuild').build({entryPoints:['src/app.js'],bundle:true,minify:true,for
 def icons():
     from PIL import Image,ImageDraw,ImageFont
     i=Image.new('RGBA',(1024,1024),(0,0,0,0));d=ImageDraw.Draw(i);d.rounded_rectangle((64,64,960,960),180,fill='#e8743b')
-    d.text((512,400),'1',font=ImageFont.truetype(W+'/tools/fonts/Montserrat-Bold.ttf',560),fill='#000',anchor='mm')
+    d.text((512,400),'T' if IK else '1',font=ImageFont.truetype(W+'/tools/fonts/Montserrat-Bold.ttf',560),fill='#000',anchor='mm')
     a=Image.open(H+'/assets/amp.png');a=a.resize((740,740*a.height//a.width),Image.LANCZOS);i.alpha_composite(a,(142,650))
     i.resize((512,512),Image.LANCZOS).save(OUT+'/icon.png');i.save(OUT+'/icon.ico',sizes=[(x,x) for x in(16,24,32,48,64,128,256)]);i.save(OUT+'/icon.icns')
 
 def electron(platform,arch):
     stage=OUT+'/stage';shutil.rmtree(stage,ignore_errors=True);os.makedirs(stage)
     for f in(H+'/desk/main.js',H+'/desk/preload.js',OUT+'/icon.png',OUT+'/Uploader.html'): shutil.copy(f,stage)
-    with open(stage+'/package.json','w') as f: json.dump(dict(name='openrig-controller-uploader',productName=APPNAME,version=VER,main='main.js',description=f'Firmware {VER} for the OpenRig Controller on {BOARD}',author='OpenRig Controller contributors',license='Apache-2.0'),f)
+    with open(stage+'/package.json','w') as f: json.dump(dict(name=TITLE.lower().replace(' ','-')+'-uploader',productName=APPNAME,version=VER,main='main.js',description=f'Firmware {VER} for the {TITLE} on {BOARD}',author=f'{TITLE} contributors',license='Apache-2.0'),f)
     o=dict(dir=stage,name=APPNAME,platform=platform,arch=arch,electronVersion=json.loads(text(H+'/desk/node_modules/electron/package.json'))['version'],out=OUT+'/app',overwrite=True,asar=True,icon=OUT+'/icon',appVersion=VER,
-        appBundleId='io.github.openrig-controller.uploader',appCategoryType='public.app-category.utilities',win32metadata=dict(CompanyName='OpenRig Controller',FileDescription=APPNAME),quiet=True)
+        appBundleId='io.github.'+TITLE.lower().replace(' ','-')+'.uploader',appCategoryType='public.app-category.utilities',win32metadata=dict(CompanyName=TITLE,FileDescription=APPNAME),quiet=True)
     return run('node','-e',f"import('@electron/packager').then(({{packager}})=>packager({json.dumps(o)})).then(p=>console.log(p[0]),e=>{{console.error(e);process.exit(1)}})",cwd=H+'/desk',capture_output=True,text=True).stdout.strip().splitlines()[-1]
 
 def folder(name):
@@ -72,10 +77,10 @@ def papers(d,bins,en,pl):
     for f in bins: shutil.copy(f,d+'/firmware/')
     M=H+'/node_modules/'
     for n,f in {'esptool-js':M+'esptool-js/LICENSE','pako':M+'pako/LICENSE','spark-md5':M+'spark-md5/LICENSE','atob-lite':M+'atob-lite/LICENSE.md','Electron':H+'/desk/node_modules/electron/LICENSE','Montserrat':H+'/src/OFL.txt','TonexOneController':W+'/LICENSE'}.items(): shutil.copy(f,f'{d}/licenses/{n}.txt')
-    notes=text(W+'/RELEASE_NOTES.md')
-    if not notes.startswith(f'# OpenRig Controller {VER}\n'): sys.exit(f'RELEASE_NOTES.md is not about {VER}')
-    for f in('CHANGELOG.md','RELEASE_NOTES.md'): shutil.copy(W+'/'+f,d)
-    t=text(H+'/src/README.txt')
+    notes=text(W+'/'+NOTES)
+    if not notes.startswith(f'# {TITLE} {VER}\n'): sys.exit(f'{NOTES} is not about {TITLE} {VER}')
+    for f in(CHANGES,NOTES): shutil.copy(W+'/'+f,d+'/'+f.replace('_TONEX',''))
+    t=text(H+'/src/'+README)
     for k,v in dict(VER=VER,FW=FW,BOARD=BOARD,HOW_EN=en,HOW_PL=pl).items(): t=t.replace(f'@{k}@',v)
     assert '@' not in t
     with open(d+'/README.txt','w',encoding='utf-8-sig',newline='\r\n') as f: f.write(t)

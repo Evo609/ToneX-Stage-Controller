@@ -35,7 +35,14 @@ limitations under the License.
 #define IMAGE_MAX_SIZE          1024
 #define BYTES_PER_PIXEL         LV_IMG_PX_SIZE_ALPHA_BYTE
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// a settings blob of its own: it has 20 presets, and nothing of the OpenRig edition may be taken for it
+#define SETTINGS_NAMESPACE      "tonexstage"
+#define DEFAULT_RIGHT_HOLD      OPENRIG_ACTION_NONE
+#else
 #define SETTINGS_NAMESPACE      "openrig"
+#define DEFAULT_RIGHT_HOLD      OPENRIG_ACTION_TUNER
+#endif
 #define SETTINGS_KEY            "ui"
 #define SETTINGS_VERSION        4
 #define SETTINGS_SIZE_1         offsetof(Settings, hold_seconds)
@@ -73,7 +80,7 @@ static esp_partition_mmap_handle_t skin_map;
 
 static const uint8_t default_switch[OPENRIG_BUTTON_PROGRAM] =
 {
-    OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, OPENRIG_ACTION_TUNER
+    OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, DEFAULT_RIGHT_HOLD
 };
 
 static Settings settings =
@@ -82,7 +89,7 @@ static Settings settings =
     .hold_seconds = HOLD_SECONDS,
     .button =
     {
-        OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, OPENRIG_ACTION_TUNER,
+        OPENRIG_ACTION_PREVIOUS, OPENRIG_ACTION_NONE, OPENRIG_ACTION_NEXT, DEFAULT_RIGHT_HOLD,
         [OPENRIG_BUTTON_PROGRAM ... (OPENRIG_BUTTON_COUNT - 1)] = OPENRIG_ACTION_DEFAULT
     },
     .input = { 0, 1 }
@@ -95,7 +102,12 @@ static void load_settings(void)
     size_t size = sizeof(stored);
     nvs_handle_t handle;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // an amp on Stage from the start: the pictures of the pedals around it need one
+    memset(settings.skin, 0, sizeof(settings.skin));
+#else
     memset(settings.skin, OPENRIG_SKIN_NONE, sizeof(settings.skin));
+#endif
     if (nvs_open(SETTINGS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK)
         return;
     if (nvs_get_blob(handle, SETTINGS_KEY, &stored, &size) == ESP_OK)

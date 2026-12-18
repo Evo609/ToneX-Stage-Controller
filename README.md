@@ -9,7 +9,8 @@ Waveshare ESP32-S3 4.3B, takes two footswitches and can also be driven by an M-V
 Current version: **1.1.1**. See the [release notes](RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
 
 > This firmware talks only to a ToneX One with OpenRig on it. For a pedal with the original IK Multimedia
-> firmware use [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
+> firmware use the **ToneX Stage Controller** edition below, or
+> [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
 
 ## Features
 
@@ -144,3 +145,20 @@ The macOS app needs at least an ad-hoc signature, otherwise macOS refuses to ope
 
 Independent project, not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or OpenRig.
 TONEX is a trademark of IK Multimedia.
+
+## ToneX Stage Controller: the edition for the original IK firmware
+
+The same touch interface for a ToneX One with the original IK Multimedia firmware, built from the same source with
+`sdkconfig.ws43B_tonex`. Current version: **1.0.0**, see its [release notes](RELEASE_NOTES_TONEX.md) and
+[changelog](CHANGELOG_TONEX.md).
+
+| | |
+|---|---|
+| ![Stage](docs/tonex-stage/stage.png) | ![Blocks](docs/tonex-stage/blocks.png) |
+| ![Tone](docs/tonex-stage/tone.png) | ![Pedal](docs/tonex-stage/pedal.png) |
+
+The IK firmware has no tuner, looper or freeze and does not report the names of the tone models.
+
+    idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ws43B_tonex" build
+    EDITION=tonex BUILD=source/build python3 uploader/build.py windows macos
+

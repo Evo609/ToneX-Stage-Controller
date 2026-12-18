@@ -82,6 +82,9 @@ void openrig_usb_set_meters(uint8_t on);
 void openrig_usb_set_looper_view(uint8_t open);
 void openrig_usb_looper(uint8_t op, uint8_t loop, uint8_t value);
 uint8_t openrig_usb_get_status(OpenRigStatus* status);
+// The pedal is driven by these functions: OpenRig, or with CONFIG_TONEX_CONTROLLER_IK_STAGE a ToneX One
+// with the IK firmware. Its buttons, footswitches and MIDI then go through openrig_buttons.c.
+uint8_t openrig_usb_owns_pedal(void);
 
 #ifdef __cplusplus
 } /*extern "C"*/

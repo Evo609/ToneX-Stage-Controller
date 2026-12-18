@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1f1e1d"><title>OpenRig ToneX One</title>
+<meta name="theme-color" content="#1f1e1d"><title>ToneX One controller</title>
 <style>
 :root{--bg:#1f1e1d;--panel:#2a2826;--off:#32302d;--line:#47443f;--text:#f0eee6;--muted:#c2bcb0;--accent:#d97757}
 *{box-sizing:border-box}
@@ -41,7 +41,10 @@ a{color:var(--accent)}
 </main>
 <nav><button data-v="presety" class="on" data-t="presets"></button><button data-v="brzmienie" data-t="tone"></button><button data-v="efekty" data-t="effects"></button><button data-v="pedal" data-t="pedal"></button></nav>
 <script>
-const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %';
+const $=i=>document.getElementById(i),pct=v=>Math.round(v*100/127)+' %',
+  db=x=>(x<0?'−':'+')+Math.abs(x).toFixed(1)+' dB',
+  // the IK settings in their own units
+  show=(id,v)=>!(S&&S.ik)?pct(v):id=='p25'?db(v<=64?(v-64)*15/64:(v-64)*15/63):id=='p22'?db(Math.round(-400+(v*430+63)/127|0)/10):id=='p27'?40+Math.floor((v*200+63)/127)+' BPM':pct(v);
 // English, Polish, German, Spanish, French, Italian, in the order of openrig_lang.h
 const L={connecting:["Connecting…","Łączenie…","Verbinde…","Conectando…","Connexion…","Connessione…"],
 presets:["Presets","Presety","Presets","Presets","Presets","Preset"],
@@ -128,6 +131,13 @@ tunon:["Tuner on","Włącz tuner","Tuner einschalten","Encender afinador","Lance
 connected:["Connected, OpenRig","Połączono, OpenRig","Verbunden, OpenRig","Conectado, OpenRig","Connecté, OpenRig","Connesso, OpenRig"],
 noreply:["The pedal does not answer. Update its OpenRig firmware.","Pedał nie odpowiada. Zaktualizuj firmware OpenRig.","Das Pedal antwortet nicht. OpenRig-Firmware aktualisieren.","El pedal no responde. Actualiza su firmware OpenRig.","La pédale ne répond pas. Mettez à jour son firmware OpenRig.","Il pedale non risponde. Aggiorna il firmware OpenRig."],
 waiting:["Waiting for the pedal. Connect the ToneX One to the controller.","Czekam na pedał. Podłącz Tonexa do sterownika.","Warte auf das Pedal. ToneX One am Controller anschließen.","Esperando el pedal. Conecta el ToneX One al controlador.","En attente de la pédale. Branchez le ToneX One au contrôleur.","In attesa del pedale. Collega il ToneX One al controller."],
+master:["Master volume","Głośność główna","Gesamtpegel","Volumen general","Volume général","Volume generale"],
+cabsim:["Cabinet","Kolumna","Box","Pantalla","Baffle","Cassa"],
+dmon:["Direct monitoring","Odsłuch bezpośredni","Direktes Mithören","Monitorización directa","Écoute directe","Monitoraggio diretto"],
+tempo:["Tempo","Tempo","Tempo","Tempo","Tempo","Tempo"],
+shared:["Shared","Wspólne","Gemeinsam","Global","Commun","Comune"],
+ikok:["Connected, ToneX One","Połączono, ToneX One","Verbunden, ToneX One","Conectado, ToneX One","Connecté, ToneX One","Connesso, ToneX One"],
+iksync:["Reading the presets of the pedal…","Czytam presety z pedału…","Presets des Pedals werden gelesen…","Leyendo los presets del pedal…","Lecture des presets de la pédale…","Lettura dei preset del pedale…"],
 lost:["No connection to the controller. Join its Wi-Fi with this phone.","Brak połączenia ze sterownikiem. Połącz telefon z jego Wi-Fi.","Keine Verbindung zum Controller. Dieses Telefon mit seinem WLAN verbinden.","Sin conexión con el controlador. Conecta el teléfono a su Wi-Fi.","Pas de connexion au contrôleur. Connectez le téléphone à son Wi-Fi.","Nessuna connessione al controller. Collega il telefono al suo Wi-Fi."]},CODE=['en','pl','de','es','fr','it'];
 let lang=Math.max(0,CODE.indexOf((navigator.language||'').slice(0,2)));
 const t=k=>L[k][lang];
@@ -142,7 +152,14 @@ function texts(){
 [29,t('trails'),ONOFF],[32,t('mute'),ONOFF],[36,t('kill'),ONOFF],[23,t('volknob'),ONOFF],[38,t('phones'),OUT],[37,t('usb'),OUT]];
   CMD=[[2,t('next')],[1,t('prev')],[3,t('tuner')],[4,'Bypass'],[5,'Freeze'],[6,t('ltap')],[7,t('lstop')],[8,t('lclear')],[0,t('none')]];
   FX=[[3,'Drive'],[13,'Boost / Fuzz'],[9,'Delay'],[10,'Reverb'],[6,t('modulation')],[2,t('comp')],[4,'EQ'],[5,t('filter')],[8,'Pitch'],[1,t('gate')],[14,'Feedbacker'],[11,t('acoustic')],[15,'Dynamic EQ'],[32,t('ampfx')],[33,t('cab')]];
-  BTN=[t('lp'),t('lh'),t('rp'),t('rh')];$('tone').replaceChildren()}
+  BTN=[t('lp'),t('lh'),t('rp'),t('rh')];
+  if(S&&S.ik){
+    // the original IK firmware: its own settings, no tuner and no looper
+    TONE.push([20,'Presence'],[21,'Depth']);
+    PEDAL=[[25,t('trim')],[22,t('master')],[27,t('tempo')+' (BPM)'],[23,t('cabsim'),ONOFF],[26,t('dmon'),ONOFF],
+      [24,t('tempo'),[['Preset',0,63],[t('shared'),127,127]]]];
+    CMD=CMD.filter(c=>[1,2,4,0].includes(c[0]));FX=FX.filter(f=>[1,2,6,9,10,32,33].includes(f[0]))}
+  $('tone').replaceChildren()}
 let seen=null;
 let S=null,busy=0,shape='',pending={},timer=0;
 // One request per control at a time, always ending with the newest value
@@ -158,9 +175,9 @@ function knob(name,id,cmd){
   const l=document.createElement('label');l.className='knob';
   l.innerHTML='<span><span></span><output></output></span><input type="range" min="0" max="127">';
   l.querySelector('span span').textContent=name;const r=l.querySelector('input'),o=l.querySelector('output');
-  r.id=id;r.oninput=()=>{o.textContent=pct(r.value);send(id,cmd+' '+r.value)};
+  r.id=id;r.oninput=()=>{o.textContent=show(id,+r.value);send(id,cmd+' '+r.value)};
   r.onpointerdown=()=>busy++;r.onpointerup=r.onpointercancel=()=>busy=0;return l}
-function setKnob(id,v){const r=$(id);if(!r)return;r.disabled=v==null;if(v!=null){r.value=v;r.parentNode.querySelector('output').textContent=pct(v)}}
+function setKnob(id,v){const r=$(id);if(!r)return;r.disabled=v==null;if(v!=null){r.value=v;r.parentNode.querySelector('output').textContent=show(id,v)}}
 function pick(name,id,change){
   const d=document.createElement('label');d.className='row';d.append(name);const s=document.createElement('select');s.id=id;
   s.onchange=()=>change(s.value);d.append(s);return d}
@@ -171,7 +188,7 @@ function buildButtons(){
     const d=pick(BTN[i]||'Chocolate '+(i-3),'a'+i,v=>send('a'+i,'a '+i+' '+v)),s=d.querySelector('select');
     if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' '+t('default'),255));
     group(s,t('commands'),CMD);group(s,t('fxonoff'),FX.map(([c,n])=>[64+c,n]));
-    group(s,t('presets'),Array.from({length:16},(_,k)=>[32+k,(k+1)+'. '+((S.presets[k]||{}).on?S.presets[k].name:t('empty'))]));return d}));
+    group(s,t('presets'),Array.from({length:S.presets.length||16},(_,k)=>[32+k,(k+1)+'. '+((S.presets[k]||{}).on?S.presets[k].name:t('empty'))]));return d}));
   const h=pick(t('holdtime'),'hold',v=>send('hold','h '+v));[1,2,3].forEach(n=>h.querySelector('select').add(new Option(n+' s',n)));
   const w=pick(t('swap'),'swap',v=>send('swap','w '+v));[[t('off'),0],[t('on'),1]].forEach(o=>w.querySelector('select').add(new Option(...o)));
   const x=document.createElement('button');x.textContent=t('reset');x.style.cssText='width:100%;margin-top:12px';let sure=0;
@@ -197,7 +214,7 @@ function build(){
     const by=document.createElement('button');by.id='bypass';by.style.cssText='width:100%;margin-top:16px';
     by.onclick=()=>send('p19','p 19 '+(S.params[19]>63?0:127));$('tone').append(by);
     const tu=document.createElement('button');tu.id='tuner';tu.style.cssText='width:100%;margin-top:8px';
-    tu.onclick=()=>send('t','t '+(S.tuner?0:1));$('tone').append(tu)}
+    tu.onclick=()=>send('t','t '+(S.tuner?0:1));tu.hidden=!!S.ik;$('tone').append(tu)}
   $('pedalset').replaceChildren(...PEDAL.map(([id,n,opt])=>{
     if(!opt)return knob(n,'p'+id,'p '+id);
     const d=document.createElement('label');d.className='row';d.textContent=n;const s=document.createElement('select');s.id='p'+id;
@@ -239,9 +256,9 @@ async function load(){
   clearTimeout(timer);
   if(!busy&&!Object.keys(pending).length&&!document.hidden){
     try{const r=await fetch('/openrig/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
-      if(!busy&&!Object.keys(pending).length){S=n;if(S.lang!=null&&S.lang!=lang){lang=S.lang;texts();shape=''}
-        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):'OpenRig';
-        $('info').textContent=S.ready?t('connected')+' '+S.fw:S.connected?t('noreply'):t('waiting');
+      if(!busy&&!Object.keys(pending).length){const was=S&&S.ik;S=n;if((S.lang!=null&&S.lang!=lang)||(!!S.ik!=!!was)){if(S.lang!=null)lang=S.lang;texts();shape=''}
+        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):(S.ik?'ToneX One':'OpenRig');
+        $('info').textContent=S.ik?(S.ready?t('ikok'):S.connected?t('iksync'):t('waiting')):S.ready?t('connected')+' '+S.fw:S.connected?t('noreply'):t('waiting');
         // rebuild only when names or models change, so open details and focus survive
         const k=JSON.stringify([S.map,S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
         if(S.blocks.length||!S.ready){if(k!=shape){shape=k;build()}values()}}}

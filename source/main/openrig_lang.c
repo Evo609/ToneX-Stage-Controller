@@ -922,6 +922,60 @@ static const char* const text_table[TR_COUNT][OPENRIG_LANG_COUNT] =
         "%+d cents",
         "%+d cent"
     },
+    [TR_MASTER_VOLUME] =
+    {
+        "Master volume",
+        "Głośność główna",
+        "Gesamtpegel",
+        "Volumen general",
+        "Volume général",
+        "Volume generale"
+    },
+    [TR_BPM] =
+    {
+        "Tempo (BPM)",
+        "Tempo (BPM)",
+        "Tempo (BPM)",
+        "Tempo (BPM)",
+        "Tempo (BPM)",
+        "Tempo (BPM)"
+    },
+    [TR_CAB_SIM] =
+    {
+        "Cabinet",
+        "Kolumna",
+        "Box",
+        "Pantalla",
+        "Baffle",
+        "Cassa"
+    },
+    [TR_DIRECT_MONITOR] =
+    {
+        "Direct monitoring",
+        "Odsłuch bezpośredni",
+        "Direktes Mithören",
+        "Monitorización directa",
+        "Écoute directe",
+        "Monitoraggio diretto"
+    },
+    [TR_TEMPO_SOURCE] =
+    {
+        "Tempo",
+        "Tempo",
+        "Tempo",
+        "Tempo",
+        "Tempo",
+        "Tempo"
+    },
+    [TR_GLOBAL] =
+    {
+        "SHARED",
+        "WSPÓLNE",
+        "GEMEINSAM",
+        "GLOBAL",
+        "COMMUN",
+        "COMUNE"
+    },
 };
 
 static const char* const language_name[OPENRIG_LANG_COUNT] =

@@ -1,0 +1,93 @@
+# ToneX Stage Controller 1.0.0
+
+Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
+
+The touch interface of the OpenRig Controller for a ToneX One with the **original IK Multimedia firmware**.
+Nothing has to be installed on the pedal.
+
+## The pages
+
+- **Stage**: preset number and name, the picture of the amp, Gain, Bass, Mid, Treble and Volume, and the effects
+  as pictures in the order of the signal. Swipe left or right for the next or previous preset.
+  Tap a value for a large slider with - and +, tap an effect to switch it on or off.
+  Tap the amp to choose its picture for this preset, from the 28 amps of the original TonexOneController.
+- **Presets**: the 20 presets of the pedal.
+- **Blocks**: Gate, Comp, EQ, Amp, Cab, Mod, Delay and Reverb. Tap to switch on or off, hold to change the
+  model and its settings.
+- **Tone**: Gain, Bass, Mid, Treble, Volume, Presence and Depth.
+- **Pedal**: input level, master volume, tempo, bypass, cabinet, direct monitoring, shared or preset tempo,
+  button assignments (footswitches and M-Vave Chocolate) and the language.
+
+The phone panel is the same as with OpenRig: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
+starting the controller and open http://tonex.local/openrig. The pins of external footswitches are set there.
+
+## The display stays on
+
+The check of the backlight chip from OpenRig Controller 1.1.1 is included: after a dip of the supply voltage the
+display is switched on again within a second. Phone panel, Pedal page, Power and display shows how often that
+happened. Use a separate 9 V supply with at least 1 A.
+
+## What the IK firmware does not offer
+
+- No tuner, looper or freeze: the original firmware has no commands for them.
+- The pedal does not send the names of the tone models, so the Stage shows the preset names and the amp picture
+  that you choose.
+
+## Installing
+
+- Over OpenRig Controller or other firmware: choose **Full install**. Settings and button assignments start
+  from the defaults.
+- Later versions of ToneX Stage Controller: **Update** keeps the settings.
+
+To go back to the OpenRig Controller install its uploader again, with Full install.
+
+This version was tested in a simulator with a model of the pedal, not yet on the hardware. Please report what you
+find.
+
+---
+
+# Polski
+
+Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+
+Dotykowy interfejs OpenRig Controller dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba
+niczego instalować.
+
+## Strony
+
+- **Scena**: numer i nazwa presetu, obrazek wzmacniacza, Gain, Bass, Mid, Treble i Volume oraz efekty jako
+  obrazki w kolejności sygnału. Przesunięcie w lewo lub w prawo zmienia preset.
+  Dotknięcie wartości otwiera duży suwak z - i +, dotknięcie efektu włącza go lub wyłącza.
+  Dotknięcie wzmacniacza pozwala wybrać jego obrazek dla tego presetu, spośród 28 wzmacniaczy z oryginalnego
+  TonexOneController.
+- **Presety**: 20 presetów pedału.
+- **Efekty**: Gate, Comp, EQ, Amp, Cab, Mod, Delay i Reverb. Dotknięcie włącza lub wyłącza, przytrzymanie
+  otwiera model i jego ustawienia.
+- **Brzmienie**: Gain, Bass, Mid, Treble, Volume, Presence i Depth.
+- **Pedał**: poziom wejścia, głośność główna, tempo, bypass, kolumna, odsłuch bezpośredni, tempo wspólne lub
+  z presetu, przypisanie przycisków (footswitche i M-Vave Chocolate) oraz język.
+
+Panel w telefonie działa tak jak z OpenRig: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
+"TonexConfig" (hasło 12345678) i otwórz http://tonex.local/openrig. Tam ustawia się piny zewnętrznych footswitchy.
+
+## Ekran nie gaśnie
+
+Zawiera kontrolę układu podświetlenia z OpenRig Controller 1.1.1: po spadku napięcia zasilania ekran włącza się
+z powrotem w ciągu sekundy. Panel w telefonie, strona Pedał, Zasilanie i ekran pokazuje, ile razy to nastąpiło.
+Użyj osobnego zasilacza 9 V, minimum 1 A.
+
+## Czego nie ma w firmware IK
+
+- Brak tunera, loopera i freeze: oryginalny firmware nie ma do nich komend.
+- Pedał nie wysyła nazw modeli brzmień, więc Scena pokazuje nazwy presetów i wybrany przez Ciebie obrazek
+  wzmacniacza.
+
+## Instalacja
+
+- Na OpenRig Controller lub inny firmware: wybierz **Pełne wgranie**. Ustawienia i przypisania przycisków
+  wracają do domyślnych.
+- Kolejne wersje ToneX Stage Controller: **Aktualizuj** zostawia ustawienia.
+
+Powrót do OpenRig Controller: uruchom jego uploader i wybierz Pełne wgranie.
+
+Ta wersja była testowana w symulatorze z modelem pedału, jeszcze nie na sprzęcie. Daj znać, co zauważysz.

@@ -306,7 +306,7 @@ static uint8_t process_control_command(tControlMessage* message)
             if (ControlData.USBStatus != 0)
             {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                if (openrig_usb_owns_pedal())
                 {
                     // same as the pedal itself: skip empty slots and wrap around
                     openrig_usb_step_preset(-1);
@@ -336,7 +336,7 @@ static uint8_t process_control_command(tControlMessage* message)
             if (ControlData.USBStatus != 0)
             {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                if (openrig_usb_owns_pedal())
                 {
                     // same as the pedal itself: skip empty slots and wrap around
                     openrig_usb_step_preset(1);
@@ -1487,6 +1487,24 @@ uint32_t control_get_current_preset_index(void)
 {
     return ControlData.ConfigData.PresetOrderMappingConfig.PresetOrder[ControlData.PresetIndex];
 }  
+
+/****************************************************************************
+* NAME:        
+* DESCRIPTION: 
+* PARAMETERS:  
+* RETURN:      
+* NOTES:       
+*****************************************************************************/
+void control_get_preset_name(uint16_t preset, char* dest, uint16_t size)
+{
+    if ((size == 0) || (preset >= MAX_SUPPORTED_PRESETS))
+    {
+        if (size)
+            dest[0] = 0;
+        return;
+    }
+    snprintf(dest, size, "%.*s", MAX_PRESET_NAME_LENGTH - 1, ControlData.PresetNames[preset]);
+}
 
 /****************************************************************************
 * NAME:        

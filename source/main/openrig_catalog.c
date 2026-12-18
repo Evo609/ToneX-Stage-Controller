@@ -35,6 +35,9 @@ SOFTWARE.
 
 #include "openrig_catalog.h"
 
+// tonex_catalog.c instead for the IK firmware
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
+
 static const OpenRigCatalogModel k_models[] = {
     { 1, 0, "Classic Gate", { "Threshold", "Release", "Hold", "Floor" }, 0x0F },
     { 1, 1, "Hard Metal Gate", { "Threshold", "Release", "Hold", "Unused" }, 0x07 },
@@ -216,3 +219,5 @@ const char* openrig_catalog_block_slot(uint8_t id)
     };
     return (id < 14) ? slots[id] : "Unknown";
 }
+
+#endif

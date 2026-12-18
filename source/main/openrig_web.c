@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+#include "sdkconfig.h"
 #include "openrig_web.h"
 
 #include <stdarg.h>
@@ -121,7 +122,13 @@ static void build_state(Json* json, const OpenRigStatus* status)
         }
         json_add(json, "]}");
     }
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the page shows the settings of the IK firmware
+    json_add(json, "],\"ik\":1");
+    json_add(json, ",\"lang\":%u,\"langs\":[", openrig_settings_language());
+#else
     json_add(json, "],\"lang\":%u,\"langs\":[", openrig_settings_language());
+#endif
     for (uint8_t language = 0; language < OPENRIG_LANG_COUNT; language++)
         json_add(json, "%s\"%s\"", language ? "," : "", openrig_lang_name(language));
     json_add(json, "],\"version\":");

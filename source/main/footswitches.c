@@ -874,7 +874,7 @@ static void footswitch_handle_effects(tFootswitchHandler* handler, tFootswitchEf
                         if (value == 1)
                         {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-                            if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                            if (openrig_usb_owns_pedal())
                             {
                                 openrig_midi_cc_toggle(fx_handler[loop].config.CC, fx_handler[loop].config.Value_1,
                                                        fx_handler[loop].config.Value_2);
@@ -1094,7 +1094,7 @@ void footswitch_task(void *arg)
             case FOOTSWITCH_LAYOUT_1X2:
             {
 #if OPENRIG_FOOTSWITCH_HANDLER
-                if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                if (openrig_usb_owns_pedal())
                     footswitch_handle_openrig(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_PRESETS]);
                 else
 #endif
@@ -1132,7 +1132,7 @@ void footswitch_task(void *arg)
         // handle effects switching
 #if OPENRIG_FOOTSWITCH_HANDLER
         // the two onboard switches are always previous / next (and tuner) here
-        if (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE)
+        if (!openrig_usb_owns_pedal())
 #endif
         {
             footswitch_handle_effects(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_ONBOARD_EFFECTS],
@@ -1149,7 +1149,7 @@ void footswitch_task(void *arg)
                 case FOOTSWITCH_LAYOUT_1X2:
                 {
 #if OPENRIG_FOOTSWITCH_HANDLER
-                    if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+                    if (openrig_usb_owns_pedal())
                         footswitch_handle_openrig_external(&FootswitchControl.Handlers[FOOTSWITCH_HANDLER_EXTERNAL_PRESETS]);
                     else
 #endif
@@ -1197,7 +1197,7 @@ void footswitch_task(void *arg)
         // Binary footswitch modes always hold button states, so can't check for reset
         if (
 #if OPENRIG_FOOTSWITCH_HANDLER
-            (usb_get_connected_modeller_type() != AMP_MODELLER_OPENRIG_TONEX_ONE) &&
+            (!openrig_usb_owns_pedal()) &&
 #endif
             (FootswitchControl.onboard_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY) &&
             (FootswitchControl.external_switch_mode != FOOTSWITCH_LAYOUT_1X4_BINARY))

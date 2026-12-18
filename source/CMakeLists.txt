@@ -11,9 +11,17 @@ set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON CACHE INTERNAL "")
 
 # The version in the image header: the board in it tells a flashing tool what it is looking at
 # a new version number has to reach the header without a clean build
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/version.txt")
-file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/version.txt" OPENRIG_CONTROLLER_VERSION LIMIT_COUNT 1)
-set(PROJECT_VER "openrig-ws43b-${OPENRIG_CONTROLLER_VERSION}")
+# The edition for the IK firmware has a version of its own: a flashing tool must not take one for the other
+if(SDKCONFIG_DEFAULTS MATCHES "ws43B_tonex")
+    set(OPENRIG_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/version_tonex.txt")
+    set(OPENRIG_VERSION_PREFIX "tonex-ws43b-")
+else()
+    set(OPENRIG_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/version.txt")
+    set(OPENRIG_VERSION_PREFIX "openrig-ws43b-")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENRIG_VERSION_FILE}")
+file(STRINGS "${OPENRIG_VERSION_FILE}" OPENRIG_CONTROLLER_VERSION LIMIT_COUNT 1)
+set(PROJECT_VER "${OPENRIG_VERSION_PREFIX}${OPENRIG_CONTROLLER_VERSION}")
 project(TonexController)
 
 if(CONFIG_TONEX_CONTROLLER_DISPLAY_FULL_UI)

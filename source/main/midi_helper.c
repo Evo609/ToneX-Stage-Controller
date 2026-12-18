@@ -124,7 +124,7 @@ float midi_helper_boolean_midi_to_float(uint8_t midi_value)
 esp_err_t midi_helper_adjust_param_via_midi(uint8_t change_num, uint8_t midi_value)
 {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-    if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+    if (openrig_usb_owns_pedal())
         return openrig_midi_cc(change_num, midi_value) ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 #endif
 
@@ -156,7 +156,7 @@ esp_err_t midi_helper_adjust_param_via_midi(uint8_t change_num, uint8_t midi_val
 uint16_t midi_helper_get_param_for_change_num(uint8_t change_num, uint8_t midi_value_1, uint8_t midi_value_2)
 {
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
-    if (usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE)
+    if (openrig_usb_owns_pedal())
         return TONEX_UNKNOWN;
 #endif
 
@@ -252,7 +252,7 @@ uint8_t midi_helper_process_incoming_data(uint8_t* data, uint8_t length, uint8_t
 
 #if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER
                     // a program number can have another action than its preset
-                    if ((usb_get_connected_modeller_type() == AMP_MODELLER_OPENRIG_TONEX_ONE) &&
+                    if ((openrig_usb_owns_pedal()) &&
                         openrig_button_program(*ptr))
                     {
                         ptr++;

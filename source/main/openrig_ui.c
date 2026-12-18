@@ -67,7 +67,12 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_COLOR_BT         0x4DA3FF
 #define OPENRIG_UI_VIEW_HEIGHT      424
 #define OPENRIG_UI_NAV_Y            428
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// no looper: five pages, and the padlock right of them
+#define OPENRIG_UI_NAV_WIDTH        146
+#else
 #define OPENRIG_UI_NAV_WIDTH        122
+#endif
 #define OPENRIG_UI_NAME_X           326
 #define OPENRIG_UI_NAME_WIDTH       468
 #define OPENRIG_UI_NAME_HEIGHT      196
@@ -83,8 +88,14 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_IN_TUNE_CENTS    3
 #define OPENRIG_UI_CLOSE_CENTS      15
 #define OPENRIG_UI_VIEW_COUNT       6
+#define OPENRIG_UI_STAGE_KNOBS      5       // the first ones of tone_knob_def
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#define OPENRIG_UI_TONE_KNOB_COUNT  7
+#define OPENRIG_UI_CHOICE_COUNT     0
+#else
 #define OPENRIG_UI_TONE_KNOB_COUNT  5
 #define OPENRIG_UI_CHOICE_COUNT     7
+#endif
 #define OPENRIG_UI_PEDAL_PAGES      2
 #define OPENRIG_UI_PICKER_CARDS     9
 #define OPENRIG_UI_PRESET_TILES     6
@@ -95,12 +106,39 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_CHAIN_MEDIUM_MAX 11
 #define OPENRIG_UI_CHAIN_HEIGHT     112
 #define OPENRIG_UI_GLOBAL_SLIDER_COUNT 3
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#define OPENRIG_UI_GLOBAL_TOGGLE_COUNT 4
+#else
 #define OPENRIG_UI_GLOBAL_TOGGLE_COUNT 6
+#endif
 #define OPENRIG_UI_DRAG_START       10      // pixels before a touch moves a bar
 
 // The large slider on Stage, for the tone value that was tapped
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// over the picture of the amp, the full width
+#define OPENRIG_UI_EDIT_HEIGHT      136
+#define OPENRIG_UI_EDIT_WIDTH       560
+#define OPENRIG_UI_EDIT_STEP_Y      68
+#define OPENRIG_UI_EDIT_STEP_H      64
+// the tone values on Stage
+#define OPENRIG_UI_METER_X          20
+#define OPENRIG_UI_METER_Y          232
+#define OPENRIG_UI_METER_STEP       152
+#define OPENRIG_UI_METER_WIDTH      144
+// the chain on Stage: tiles of one size, a picture in each
+#define OPENRIG_UI_CHAIN_Y          312
+#define OPENRIG_UI_TILE_WIDTH       72
+#define OPENRIG_UI_TILE_HEIGHT      54
+#else
 #define OPENRIG_UI_EDIT_HEIGHT      242
 #define OPENRIG_UI_EDIT_WIDTH       284
+#define OPENRIG_UI_EDIT_STEP_Y      104
+#define OPENRIG_UI_EDIT_STEP_H      128
+#define OPENRIG_UI_METER_X          (OPENRIG_UI_NAME_X - 1)
+#define OPENRIG_UI_METER_Y          242
+#define OPENRIG_UI_METER_STEP       94
+#define OPENRIG_UI_METER_WIDTH      88
+#endif
 #define OPENRIG_UI_EDIT_EDGE        6
 #define OPENRIG_UI_EDIT_CLOSE_MS    4000    // without a touch
 #define OPENRIG_UI_TAP_RANGE        24      // a finger that moved further did not tap
@@ -129,6 +167,9 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_PARAM_PHONES_OUT    38
 #define OPENRIG_PARAM_LIMITER       42
 #define OPENRIG_PARAM_LIMITER_CEIL  43
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "tonex_link.h"
+#endif
 
 enum OpenRigView
 {
@@ -152,7 +193,9 @@ enum OpenRigGlobalFormat
 {
     OPENRIG_FORMAT_PERCENT,
     OPENRIG_FORMAT_INPUT_TRIM,
-    OPENRIG_FORMAT_LIMITER_CEILING
+    OPENRIG_FORMAT_LIMITER_CEILING,
+    OPENRIG_FORMAT_MASTER,              // -40 to +3 dB
+    OPENRIG_FORMAT_BPM                  // 40 to 240
 };
 
 typedef struct
@@ -251,14 +294,28 @@ static const OpenRigCategoryStyle unknown_category_style =
 // Pedal-wide settings from the public OpenRig parameter table (sysex-protocol.md 4.3).
 static const OpenRigGlobalSlider global_slider_def[OPENRIG_UI_GLOBAL_SLIDER_COUNT] =
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    { TONEX_LINK_PARAM_INPUT_TRIM, OPENRIG_FORMAT_INPUT_TRIM, TR_INPUT_TRIM },
+    { TONEX_LINK_PARAM_MASTER, OPENRIG_FORMAT_MASTER, TR_MASTER_VOLUME },
+    { TONEX_LINK_PARAM_BPM, OPENRIG_FORMAT_BPM, TR_BPM },
+};
+#else
     { OPENRIG_PARAM_INPUT_TRIM, OPENRIG_FORMAT_INPUT_TRIM, TR_INPUT_TRIM },
     { OPENRIG_PARAM_HP_BOOST, OPENRIG_FORMAT_PERCENT, TR_PHONES_BOOST },
     { OPENRIG_PARAM_LIMITER_CEIL, OPENRIG_FORMAT_LIMITER_CEILING, TR_LIMITER_CEILING },
 };
+#endif
 
 static const OpenRigGlobalToggle global_toggle_def[OPENRIG_UI_GLOBAL_TOGGLE_COUNT] =
 {
+    // first: the Tone page switches it as toggle 0
     { OPENRIG_PARAM_BYPASS, TR_T_BYPASS, TR_BYPASSED, TR_ACTIVE },
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    { TONEX_LINK_PARAM_CAB_SIM, TR_CAB_SIM, TR_ON, TR_OFF },
+    { TONEX_LINK_PARAM_DIRECT_MONITOR, TR_DIRECT_MONITOR, TR_ON, TR_OFF },
+    { TONEX_LINK_PARAM_TEMPO_GLOBAL, TR_TEMPO_SOURCE, TR_GLOBAL, TR_PRESET },
+};
+#else
     // Off: Volume is saved per preset. On: Volume follows the pedal knob for every preset.
     { OPENRIG_PARAM_VOL_FOLLOWS_KNOB, TR_VOLUME_SOURCE, TR_KNOB, TR_PRESET },
     { OPENRIG_PARAM_TRAILS, TR_TRAILS, TR_ON, TR_OFF },
@@ -266,6 +323,7 @@ static const OpenRigGlobalToggle global_toggle_def[OPENRIG_UI_GLOBAL_TOGGLE_COUN
     { OPENRIG_PARAM_KILL_DRY, TR_KILL_DRY, TR_ON, TR_OFF },
     { OPENRIG_PARAM_LIMITER, TR_LIMITER, TR_ON, TR_OFF },
 };
+#endif
 
 // The knobs of the pedal itself, saved with the preset. Named as on the pedal in every language.
 static const OpenRigToneKnob tone_knob_def[OPENRIG_UI_TONE_KNOB_COUNT] =
@@ -275,6 +333,11 @@ static const OpenRigToneKnob tone_knob_def[OPENRIG_UI_TONE_KNOB_COUNT] =
     { OPENRIG_PARAM_MID, "Mid" },
     { OPENRIG_PARAM_TREBLE, "Treble" },
     { OPENRIG_PARAM_VOLUME, "Volume" },
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // on the Tone page only
+    { TONEX_LINK_PARAM_PRESENCE, "Presence" },
+    { TONEX_LINK_PARAM_DEPTH, "Depth" },
+#endif
 };
 
 // Settings with a list of values. "send" is what SET_PARAM gets, "upto" the highest value that
@@ -296,6 +359,7 @@ typedef struct
     OpenRigChoiceValue value[5];
 } OpenRigChoice;
 
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
 static const OpenRigChoice choice_def[OPENRIG_UI_CHOICE_COUNT] =
 {
     { OPENRIG_PARAM_FOOTSWITCH, 5, TR_C_FOOTSWITCH, 0,
@@ -312,6 +376,7 @@ static const OpenRigChoice choice_def[OPENRIG_UI_CHOICE_COUNT] =
         { NULL, TR_V_OFF, 3, 127 } } },
     { OPENRIG_PARAM_COLOUR, 8, TR_C_COLOUR, 1, { { NULL, 0, 0, 0 } } },
 };
+#endif
 
 typedef struct
 {
@@ -324,18 +389,31 @@ static const OpenRigActionName command_name[] =
 {
     { OPENRIG_ACTION_NEXT, NULL, TR_A_NEXT },
     { OPENRIG_ACTION_PREVIOUS, NULL, TR_A_PREVIOUS },
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    { OPENRIG_ACTION_BYPASS, "Bypass", 0 },
+#else
     { OPENRIG_ACTION_TUNER, NULL, TR_A_TUNER },
     { OPENRIG_ACTION_BYPASS, "Bypass", 0 },
     { OPENRIG_ACTION_FREEZE, "Freeze", 0 },
     { OPENRIG_ACTION_LOOPER_TAP, NULL, TR_A_LOOPER_TAP },
     { OPENRIG_ACTION_LOOPER_STOP, NULL, TR_A_LOOPER_STOP },
     { OPENRIG_ACTION_LOOPER_CLEAR, NULL, TR_A_LOOPER_CLEAR },
+#endif
     { OPENRIG_ACTION_NONE, NULL, TR_A_NONE },
 };
 
 // On / off of an effect
 static const OpenRigActionName effect_name[] =
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    { OPENRIG_ACTION_EFFECT + 9, "Delay", 0 },
+    { OPENRIG_ACTION_EFFECT + 10, "Reverb", 0 },
+    { OPENRIG_ACTION_EFFECT + 6, NULL, TR_E_MODULATION },
+    { OPENRIG_ACTION_EFFECT + 2, NULL, TR_E_COMPRESSOR },
+    { OPENRIG_ACTION_EFFECT + 1, NULL, TR_E_GATE },
+    { OPENRIG_ACTION_EFFECT + 32, NULL, TR_E_AMP },
+    { OPENRIG_ACTION_EFFECT + 33, NULL, TR_E_CAB },
+#else
     { OPENRIG_ACTION_EFFECT + 3, "Drive", 0 },
     { OPENRIG_ACTION_EFFECT + 13, "Boost / Fuzz", 0 },
     { OPENRIG_ACTION_EFFECT + 9, "Delay", 0 },
@@ -351,6 +429,7 @@ static const OpenRigActionName effect_name[] =
     { OPENRIG_ACTION_EFFECT + 15, "Dynamic EQ", 0 },
     { OPENRIG_ACTION_EFFECT + 32, NULL, TR_E_AMP },
     { OPENRIG_ACTION_EFFECT + 33, NULL, TR_E_CAB },
+#endif
 };
 
 static const uint8_t action_page_name[OPENRIG_UI_ACTION_PAGES] = { TR_TAB_COMMANDS, TR_NAV_BLOCKS, TR_NAV_PRESETS };
@@ -414,6 +493,17 @@ static lv_obj_t* chain_label[OPENRIG_BLOCK_COUNT];
 static OpenRigTile chain_tile[OPENRIG_BLOCK_COUNT];
 static uint8_t chain_count;
 static OpenRigSkin large_skin[OPENRIG_PRESET_COUNT];       // scaled once per preset, then only shown
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+static lv_obj_t* chain_image[OPENRIG_BLOCK_COUNT];
+static lv_obj_t* chain_cab[OPENRIG_BLOCK_COUNT];
+static OpenRigSkin chain_skin[OPENRIG_BLOCK_COUNT];
+static lv_obj_t* block_image[OPENRIG_BLOCK_COUNT];
+static lv_obj_t* block_cab[OPENRIG_BLOCK_COUNT];
+static OpenRigSkin block_skin[OPENRIG_BLOCK_COUNT];
+static lv_obj_t* editor_image;
+static OpenRigSkin editor_skin;
+static uint8_t chain_slot = 0xFF;   // the preset whose amp the tiles show
+#endif
 
 // Presets
 static lv_obj_t* preset_card[OPENRIG_UI_PRESET_TILES];
@@ -475,8 +565,10 @@ static OpenRigBar global_bar[OPENRIG_UI_GLOBAL_SLIDER_COUNT];
 static lv_obj_t* global_toggle[OPENRIG_UI_GLOBAL_TOGGLE_COUNT];
 static lv_obj_t* global_toggle_state[OPENRIG_UI_GLOBAL_TOGGLE_COUNT];
 static uint8_t global_toggle_context[OPENRIG_UI_GLOBAL_TOGGLE_COUNT];
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
 static lv_obj_t* choice_value_label[OPENRIG_UI_CHOICE_COUNT];
 static uint8_t choice_context[OPENRIG_UI_CHOICE_COUNT][2];
+#endif
 static lv_obj_t* status_label;
 
 // What the buttons do: the list of buttons, and over it the list of actions
@@ -898,6 +990,18 @@ static void openrig_ui_format_global(char* text, size_t size, const char** unit,
             tenths = 127 - (int)value;
             snprintf(text, size, "%s%d.%d", tenths ? "-" : "", tenths / 10, tenths % 10);
             *unit = "dB";
+            break;
+
+        case OPENRIG_FORMAT_MASTER:
+            // -40 to +3 dB
+            tenths = -400 + ((((int)value * 430) + 63) / 127);
+            snprintf(text, size, "%s%d.%d", (tenths < 0) ? "-" : "+", abs(tenths) / 10, abs(tenths) % 10);
+            *unit = "dB";
+            break;
+
+        case OPENRIG_FORMAT_BPM:
+            snprintf(text, size, "%d", 40 + ((((int)value * 200) + 63) / 127));
+            *unit = "";
             break;
 
         default:
@@ -1347,11 +1451,13 @@ static void openrig_ui_meter_event(lv_event_t* event)
     lv_label_set_text(edit_name, tone_knob_def[edit_knob].name);
     openrig_ui_edit_show(edit_shown);
     openrig_ui_set_text_color(meter_name[edit_knob], OPENRIG_UI_COLOR_TEXT);
-    lv_obj_set_x(meter_frame, (edit_knob * 94) + 3);
+    lv_obj_set_x(meter_frame, (edit_knob * OPENRIG_UI_METER_STEP) + 3);
     openrig_ui_set_hidden(meter_frame, 0);
     openrig_ui_set_hidden(edit_panel, 0);
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
     // off the slider
     lv_obj_set_pos(clip_badge, 70, 0);
+#endif
 }
 
 // The value moves by as much as the finger does, so that a touch alone cannot make the pedal loud
@@ -1429,19 +1535,33 @@ static void openrig_ui_create_edit_step(lv_coord_t x, int8_t* step)
     {
         LV_EVENT_PRESSED, LV_EVENT_LONG_PRESSED, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST
     };
-    lv_obj_t* button = openrig_ui_box(edit_panel, x, 104, 88, 128, OPENRIG_UI_COLOR_PANEL, 0);
+    lv_obj_t* button = openrig_ui_box(edit_panel, x, OPENRIG_UI_EDIT_STEP_Y, 88, OPENRIG_UI_EDIT_STEP_H,
+                                      OPENRIG_UI_COLOR_PANEL, 0);
 
     lv_obj_set_style_bg_color(button, lv_color_hex(OPENRIG_UI_COLOR_LINE), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
     for (uint8_t index = 0; index < (sizeof(codes) / sizeof(codes[0])); index++)
         lv_obj_add_event_cb(button, openrig_ui_edit_step_event, codes[index], step);
-    openrig_ui_box(button, 26, 60, 36, 8, OPENRIG_UI_COLOR_TEXT, 0);
+    openrig_ui_box(button, 26, (OPENRIG_UI_EDIT_STEP_H / 2) - 4, 36, 8, OPENRIG_UI_COLOR_TEXT, 0);
     if (*step > 0)
-        openrig_ui_box(button, 40, 46, 8, 36, OPENRIG_UI_COLOR_TEXT, 0);
+        openrig_ui_box(button, 40, (OPENRIG_UI_EDIT_STEP_H / 2) - 18, 8, 36, OPENRIG_UI_COLOR_TEXT, 0);
 }
 
 static void openrig_ui_create_edit(void)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // covers the picture of the amp
+    edit_panel = openrig_ui_box(stage_panel, 0, 96, 800, OPENRIG_UI_EDIT_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(edit_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(edit_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    edit_name = openrig_ui_label(edit_panel, &openrig_bold_44, OPENRIG_UI_COLOR_TEXT, 24, 6, 400, LV_TEXT_ALIGN_LEFT);
+    edit_value = openrig_ui_label(edit_panel, &openrig_bold_62, OPENRIG_UI_COLOR_TEXT, 560, -6, 216,
+                                  LV_TEXT_ALIGN_RIGHT);
+    openrig_ui_create_edit_step(24, &edit_step[0]);
+    openrig_ui_create_edit_step(688, &edit_step[1]);
+    edit_slider = openrig_ui_box(edit_panel, 120, OPENRIG_UI_EDIT_STEP_Y, OPENRIG_UI_EDIT_WIDTH, OPENRIG_UI_EDIT_STEP_H,
+                                 OPENRIG_UI_COLOR_PANEL, 0);
+#else
     // covers the name of the preset
     edit_panel = openrig_ui_box(stage_panel, OPENRIG_UI_NAME_X - 4, 0, 478, OPENRIG_UI_EDIT_HEIGHT,
                                 OPENRIG_UI_COLOR_BG, 0);
@@ -1455,6 +1575,7 @@ static void openrig_ui_create_edit(void)
     openrig_ui_create_edit_step(386, &edit_step[1]);
 
     edit_slider = openrig_ui_box(edit_panel, 98, 104, OPENRIG_UI_EDIT_WIDTH, 128, OPENRIG_UI_COLOR_PANEL, 0);
+#endif
     lv_obj_add_flag(edit_slider, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(edit_slider, openrig_ui_edit_draw, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_add_event_cb(edit_slider, openrig_ui_edit_slider_event, LV_EVENT_PRESSED, NULL);
@@ -1464,6 +1585,161 @@ static void openrig_ui_create_edit(void)
     lv_obj_add_flag(edit_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// The picture of an effect, like the pedals of the original controller. The amp is the picture of the preset.
+static uint8_t openrig_ui_pedal_picture(uint8_t category, uint8_t slot)
+{
+    // the order of the skins partition: 28 amps, then the pedals
+    switch (category)
+    {
+        case 1: return 29;      // black Boss
+        case 2: return 44;      // gold MXR
+        case 4: return 41;      // black MXR, two knobs a row
+        case 6: return 34;      // blue Ibanez
+        case 9: return 30;      // silver Boss
+        case 10: return 35;     // dark blue Ibanez
+        case 32: return openrig_settings_skin(slot);
+        default: return OPENRIG_SKIN_NONE;
+    }
+}
+
+// The cabinet has no picture: a grille cloth is drawn instead
+static lv_obj_t* openrig_ui_cab(lv_obj_t* parent, lv_coord_t size)
+{
+    lv_obj_t* cab = openrig_ui_box(parent, 0, 0, size, size, 0x1A1714, 0);
+    lv_obj_t* cloth = openrig_ui_box(cab, size / 9, size / 9, size - (2 * (size / 9)), size - (2 * (size / 9)), 0x4A2E24, 0);
+
+    lv_obj_set_style_radius(cab, 4, LV_PART_MAIN);
+    lv_obj_set_style_border_color(cab, lv_color_hex(0x3A3530), LV_PART_MAIN);
+    lv_obj_set_style_border_width(cab, 2, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(0x2E1C16), LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(cloth, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_center(cab);
+    lv_obj_clear_flag(cab, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(cab, LV_OBJ_FLAG_HIDDEN);
+    return cab;
+}
+
+// Shows the picture of a block; 0 when there is none
+static uint8_t openrig_ui_show_pedal(lv_obj_t* image, lv_obj_t* cab, OpenRigSkin* skin, uint8_t category, uint8_t slot,
+                                     uint16_t width, uint16_t height)
+{
+    uint8_t picture = openrig_ui_pedal_picture(category, slot);
+    uint8_t shown = (picture != OPENRIG_SKIN_NONE) && openrig_skin_load(skin, picture, width, height);
+
+    if (shown)
+    {
+        lv_img_set_src(image, &skin->image);
+        lv_obj_center(image);
+    }
+    openrig_ui_set_hidden(image, !shown);
+    if (cab != NULL)
+        openrig_ui_set_hidden(cab, shown || (category != 33));
+    return shown;
+}
+
+static lv_obj_t* openrig_ui_tile_image(lv_obj_t* parent)
+{
+    lv_obj_t* image = lv_img_create(parent);
+
+    lv_obj_clear_flag(image, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(image, LV_OBJ_FLAG_HIDDEN);
+    return image;
+}
+
+static void openrig_ui_style_tile(lv_obj_t* card, lv_obj_t* image, lv_obj_t* cab, lv_obj_t* label, uint8_t on)
+{
+    // a switched off effect is dimmed, like an unlit pedal
+    lv_obj_set_style_img_opa(image, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_opa(cab, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_border_color(card, lv_color_hex(on ? OPENRIG_UI_COLOR_LINE : 0x1C1814), LV_PART_MAIN);
+    if (label != NULL)
+        openrig_ui_set_text_color(label, on ? OPENRIG_UI_COLOR_TEXT : OPENRIG_UI_COLOR_ICON_OFF);
+}
+
+static void openrig_ui_create_stage(lv_obj_t* screen)
+{
+    stage_panel = openrig_ui_box(screen, 0, 0, 800, OPENRIG_UI_VIEW_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(stage_panel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(stage_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(stage_panel, openrig_ui_stage_gesture, LV_EVENT_GESTURE, NULL);
+
+    preset_number_label = openrig_ui_label(stage_panel, &openrig_font_name, OPENRIG_UI_COLOR_ACCENT, 16, -6, 156,
+                                           LV_TEXT_ALIGN_LEFT);
+    preset_name_label = openrig_ui_label(stage_panel, &openrig_bold_44, OPENRIG_UI_COLOR_TEXT, 176, 10, 570,
+                                         LV_TEXT_ALIGN_LEFT);
+    amp_name_label = openrig_ui_label(stage_panel, &openrig_bold_22, OPENRIG_UI_COLOR_MUTED, 178, 64, 520,
+                                      LV_TEXT_ALIGN_LEFT);
+    bt_label = openrig_ui_label(stage_panel, &lv_font_montserrat_30, OPENRIG_UI_COLOR_ICON_OFF, 762, 8, 32,
+                                LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(bt_label, LV_SYMBOL_BLUETOOTH);
+    bypass_badge = openrig_ui_badge(stage_panel, 178, 60, 130, "BYPASS");
+
+    // the amp: a hold chooses its picture
+    skin_card = openrig_ui_box(stage_panel, 150, 98, 500, 128, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_add_flag(skin_card, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(skin_card, openrig_ui_skin_event, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(skin_card, openrig_ui_skin_event, LV_EVENT_LONG_PRESSED, NULL);
+    skin_image = openrig_ui_icon(skin_card, openrig_icon_large[OPENRIG_ICON_AMP], 0, 0);
+    lv_obj_set_style_img_recolor(skin_image, lv_color_hex(OPENRIG_UI_COLOR_ICON_OFF), LV_PART_MAIN);
+    skin_hint_label = openrig_ui_label(skin_card, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 0, 96, 500,
+                                       LV_TEXT_ALIGN_CENTER);
+    openrig_ui_bind(skin_hint_label, TR_HOLD_PICTURE);
+
+    // the touch areas are larger than the bars and leave no gaps
+    meter_panel = openrig_ui_box(stage_panel, OPENRIG_UI_METER_X - 4, OPENRIG_UI_METER_Y - 4,
+                                 (OPENRIG_UI_STAGE_KNOBS * OPENRIG_UI_METER_STEP) + 8, 70, OPENRIG_UI_COLOR_BG, 0);
+    for (uint8_t index = 0; index < OPENRIG_UI_STAGE_KNOBS; index++)
+    {
+        lv_obj_t* zone = openrig_ui_box(meter_panel, 4 + (index * OPENRIG_UI_METER_STEP) - 4, 0, OPENRIG_UI_METER_STEP, 70,
+                                        OPENRIG_UI_COLOR_BG, 0);
+        lv_obj_t* track = openrig_ui_box(zone, 4, 4, OPENRIG_UI_METER_WIDTH, 34, OPENRIG_UI_COLOR_LINE, 0);
+
+        meter_context[index] = index;
+        lv_obj_add_flag(zone, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(zone, openrig_ui_meter_event, LV_EVENT_PRESSED, &meter_context[index]);
+        lv_obj_add_event_cb(zone, openrig_ui_meter_event, LV_EVENT_CLICKED, &meter_context[index]);
+        meter_fill[index] = openrig_ui_box(track, 0, 0, 0, 34,
+                                           (tone_knob_def[index].parameter == OPENRIG_PARAM_VOLUME) ?
+                                           OPENRIG_UI_COLOR_VOLUME : OPENRIG_UI_COLOR_ACCENT, 0);
+        meter_value[index] = openrig_ui_label(track, &openrig_bold_28, OPENRIG_UI_COLOR_TEXT, 0, 0, OPENRIG_UI_METER_WIDTH,
+                                              LV_TEXT_ALIGN_CENTER);
+        meter_shown[index] = OPENRIG_UI_NOTHING_SHOWN;
+        meter_name[index] = openrig_ui_label(zone, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 4, 40, OPENRIG_UI_METER_WIDTH,
+                                             LV_TEXT_ALIGN_CENTER);
+        lv_label_set_text(meter_name[index], tone_knob_def[index].name);
+    }
+    meter_frame = openrig_ui_box(meter_panel, 4, 4, OPENRIG_UI_METER_WIDTH, 34, OPENRIG_UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(meter_frame, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_color(meter_frame, lv_color_hex(OPENRIG_UI_COLOR_TEXT), LV_PART_MAIN);
+    lv_obj_set_style_border_width(meter_frame, 3, LV_PART_MAIN);
+    lv_obj_add_flag(meter_frame, LV_OBJ_FLAG_HIDDEN);
+    openrig_ui_create_edit();
+
+    chain_panel = openrig_ui_box(stage_panel, 0, OPENRIG_UI_CHAIN_Y, 800, OPENRIG_UI_TILE_HEIGHT + 30, OPENRIG_UI_COLOR_BG, 0);
+    for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
+    {
+        // wider than the tile, for the label under it
+        lv_obj_t* zone = openrig_ui_box(chain_panel, 0, 0, 96, OPENRIG_UI_TILE_HEIGHT + 30, OPENRIG_UI_COLOR_BG, 0);
+        lv_obj_t* card = openrig_ui_box(zone, (96 - OPENRIG_UI_TILE_WIDTH) / 2, 0, OPENRIG_UI_TILE_WIDTH,
+                                        OPENRIG_UI_TILE_HEIGHT, OPENRIG_UI_COLOR_PANEL, 0);
+
+        lv_obj_set_style_radius(card, 8, LV_PART_MAIN);
+        lv_obj_set_style_border_width(card, 1, LV_PART_MAIN);
+        lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
+        chain_chip[index] = zone;
+        chain_icon[index] = card;
+        chain_image[index] = openrig_ui_tile_image(card);
+        chain_cab[index] = openrig_ui_cab(card, OPENRIG_UI_TILE_HEIGHT - 12);
+        chain_label[index] = openrig_ui_label(zone, &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, 0, OPENRIG_UI_TILE_HEIGHT + 4,
+                                              96, LV_TEXT_ALIGN_CENTER);
+        chain_tile[index].id = OPENRIG_UI_NOTHING_SHOWN;
+        openrig_ui_add_block_events(zone, &chain_tile[index]);
+        lv_obj_add_flag(zone, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_add_flag(chain_panel, LV_OBJ_FLAG_HIDDEN);
+}
+#else
 static void openrig_ui_create_stage(lv_obj_t* screen)
 {
     stage_panel = openrig_ui_box(screen, 0, 0, 800, OPENRIG_UI_VIEW_HEIGHT, OPENRIG_UI_COLOR_BG, 0);
@@ -1532,6 +1808,7 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
     }
     lv_obj_add_flag(chain_panel, LV_OBJ_FLAG_HIDDEN);
 }
+#endif
 
 static void openrig_ui_show_preset_page(uint8_t page)
 {
@@ -1594,6 +1871,25 @@ static void openrig_ui_create_blocks(lv_obj_t* screen)
                                            LV_TEXT_ALIGN_CENTER);
     for (uint8_t block = 0; block < OPENRIG_BLOCK_COUNT; block++)
     {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        // eight blocks: four a row, with the picture of the pedal
+        lv_obj_t* card = openrig_ui_box(blocks_panel, 2 + ((block % 4) * 200), (block / 4) * 197, 196, 193,
+                                        OPENRIG_UI_COLOR_PANEL, 0);
+
+        block_card[block] = card;
+        block_tile[block].id = OPENRIG_UI_NOTHING_SHOWN;
+        lv_obj_set_style_border_width(card, 1, LV_PART_MAIN);
+        lv_obj_add_flag(card, LV_OBJ_FLAG_HIDDEN);
+        openrig_ui_add_block_events(card, &block_tile[block]);
+        block_icon[block] = openrig_ui_box(card, 8, 6, 180, 104, OPENRIG_UI_COLOR_PANEL, 0);
+        lv_obj_clear_flag(block_icon[block], LV_OBJ_FLAG_CLICKABLE);
+        block_image[block] = openrig_ui_tile_image(block_icon[block]);
+        block_cab[block] = openrig_ui_cab(block_icon[block], 96);
+        block_category_label[block] = openrig_ui_label(card, &openrig_bold_22, OPENRIG_UI_COLOR_TEXT, 0, 114, 196,
+                                                       LV_TEXT_ALIGN_CENTER);
+        block_model_label[block] = openrig_ui_wrapped_label(card, &openrig_medium_16, OPENRIG_UI_COLOR_TEXT, 4,
+                                                            146, 188, LV_TEXT_ALIGN_CENTER);
+#else
         lv_obj_t* card = openrig_ui_box(blocks_panel, 2 + ((block % 7) * 114), (block / 7) * 197, 110, 193,
                                         OPENRIG_UI_COLOR_PANEL, 0);
 
@@ -1606,6 +1902,7 @@ static void openrig_ui_create_blocks(lv_obj_t* screen)
                                                        LV_TEXT_ALIGN_CENTER);
         block_model_label[block] = openrig_ui_wrapped_label(card, &openrig_medium_16, OPENRIG_UI_COLOR_TEXT, 4,
                                                             126, OPENRIG_UI_BLOCK_NAME_WIDTH, LV_TEXT_ALIGN_CENTER);
+#endif
     }
     block_hint_label = openrig_ui_label(blocks_panel, &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 0, 397, 800,
                                         LV_TEXT_ALIGN_CENTER);
@@ -1936,6 +2233,7 @@ static void openrig_ui_refresh_buttons(void)
     openrig_ui_set_text_if_changed(hold_label, text);
 }
 
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
 static uint8_t openrig_ui_choice_index(const OpenRigChoice* choice, uint8_t value)
 {
     uint8_t index = 0;
@@ -1979,8 +2277,9 @@ static void openrig_ui_choice_event(lv_event_t* event)
         openrig_usb_set_parameter(choice->parameter, choice->value[index].send);
     }
 }
+#endif
 
-static void openrig_ui_tuner_event(lv_event_t* event)
+static void __attribute__((unused)) openrig_ui_tuner_event(lv_event_t* event)
 {
     (void)event;
     openrig_usb_set_tuner(1);
@@ -2062,33 +2361,50 @@ static void openrig_ui_create_global(lv_obj_t* screen)
     {
         lv_obj_t* name;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        global_toggle[index] = openrig_ui_box(global_page[0], 2 + (index * 200), 218, 196, 148,
+                                              OPENRIG_UI_COLOR_PANEL, 0);
+#else
         global_toggle[index] = openrig_ui_box(global_page[0], 2 + (index * 133), 218, 130, 148,
                                               OPENRIG_UI_COLOR_PANEL, 0);
+#endif
         lv_obj_add_flag(global_toggle[index], LV_OBJ_FLAG_CLICKABLE);
         global_toggle_context[index] = index;
         lv_obj_add_event_cb(global_toggle[index], openrig_ui_toggle_event, LV_EVENT_CLICKED,
                             &global_toggle_context[index]);
-        name = openrig_ui_label(global_toggle[index], &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, 4, 16, 122,
-                                LV_TEXT_ALIGN_CENTER);
+        name = openrig_ui_label(global_toggle[index], &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, 4, 16,
+                                lv_obj_get_style_width(global_toggle[index], LV_PART_MAIN) - 8, LV_TEXT_ALIGN_CENTER);
         lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
         openrig_ui_bind(name, global_toggle_def[index].text);
         global_toggle_state[index] = openrig_ui_label(global_toggle[index], &openrig_bold_22, OPENRIG_UI_COLOR_TEXT, 0,
-                                                      100, 130, LV_TEXT_ALIGN_CENTER);
+                                                      100, lv_obj_get_style_width(global_toggle[index], LV_PART_MAIN),
+                                                      LV_TEXT_ALIGN_CENTER);
         lv_label_set_text(global_toggle_state[index], "-");
     }
 
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the IK firmware tells nothing about its tuner, and all its settings fit one page
     openrig_ui_bind_button(openrig_ui_button(global_page[0], 482, 0, 156, 103, &openrig_bold_18, "",
                                              openrig_ui_tuner_event, NULL, NULL), TR_TUNER);
     openrig_ui_bind_between(lv_obj_get_child(openrig_ui_button(global_page[0], 642, 0, 156, 103, &openrig_bold_18, "",
                                                                openrig_ui_page_event, &page_context[1], NULL), 0),
                             TR_MORE, "", "  " LV_SYMBOL_RIGHT);
+#endif
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    openrig_ui_bind_button(openrig_ui_button(global_page[0], 482, 0, 316, 103, &openrig_bold_22, "",
+                                             openrig_ui_buttons_open_event, NULL, NULL), TR_BUTTONS);
+    openrig_ui_bind_button(openrig_ui_button(global_page[0], 482, 109, 316, 103, &openrig_bold_22, "",
+                                             openrig_ui_language_open_event, NULL, NULL), TR_LANGUAGE);
+#else
     openrig_ui_bind_button(openrig_ui_button(global_page[0], 482, 109, 156, 103, &openrig_bold_18, "",
                                              openrig_ui_buttons_open_event, NULL, NULL), TR_BUTTONS);
     openrig_ui_bind_button(openrig_ui_button(global_page[0], 642, 109, 156, 103, &openrig_bold_18, "",
                                              openrig_ui_language_open_event, NULL, NULL), TR_LANGUAGE);
+#endif
     status_label = openrig_ui_label(global_page[0], &openrig_bold_18, OPENRIG_UI_COLOR_MUTED, 10, 386, 600,
                                     LV_TEXT_ALIGN_LEFT);
 
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
     for (uint8_t index = 0; index < OPENRIG_UI_CHOICE_COUNT; index++)
     {
         lv_coord_t x = 2 + ((index % 2) * 400);
@@ -2113,6 +2429,7 @@ static void openrig_ui_create_global(lv_obj_t* screen)
     openrig_ui_bind_between(lv_obj_get_child(openrig_ui_button(global_page[1], 402, 318, 396, 102, &openrig_bold_28, "",
                                                                openrig_ui_page_event, &page_context[0], NULL), 0),
                             TR_BACK, LV_SYMBOL_LEFT "  ", "");
+#endif
 }
 
 static void openrig_ui_create_tone(lv_obj_t* screen)
@@ -2132,8 +2449,10 @@ static void openrig_ui_create_tone(lv_obj_t* screen)
 
     for (uint8_t index = 0; index < OPENRIG_UI_TONE_KNOB_COUNT; index++)
     {
-        openrig_ui_create_bar(&tone_bar[index], tone_panel, 2 + (index * 160), 74, 156, 348, &openrig_bold_28,
-                              &openrig_bold_52, (tone_knob_def[index].parameter == OPENRIG_PARAM_VOLUME) ?
+        openrig_ui_create_bar(&tone_bar[index], tone_panel, 2 + (index * (800 / OPENRIG_UI_TONE_KNOB_COUNT)), 74,
+                              (800 / OPENRIG_UI_TONE_KNOB_COUNT) - 4, 348,
+                              (OPENRIG_UI_TONE_KNOB_COUNT > 5) ? &openrig_bold_18 : &openrig_bold_28,
+                              (OPENRIG_UI_TONE_KNOB_COUNT > 5) ? &openrig_bold_44 : &openrig_bold_52, (tone_knob_def[index].parameter == OPENRIG_PARAM_VOLUME) ?
                               OPENRIG_UI_COLOR_VOLUME : OPENRIG_UI_COLOR_ACCENT, OPENRIG_SLIDER_TONE, index);
         lv_label_set_text(tone_bar[index].name, tone_knob_def[index].name);
     }
@@ -2206,6 +2525,9 @@ static void openrig_ui_create_block_editor(lv_obj_t* screen)
     lv_obj_clear_flag(block_editor_panel, LV_OBJ_FLAG_GESTURE_BUBBLE);
     block_editor_header = openrig_ui_box(block_editor_panel, 2, 2, 476, 66, OPENRIG_UI_COLOR_PANEL, 0);
     block_editor_icon = openrig_ui_icon(block_editor_header, openrig_icon_large[OPENRIG_ICON_UNKNOWN], 12, 9);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    editor_image = openrig_ui_tile_image(block_editor_header);
+#endif
     block_editor_title = openrig_ui_label(block_editor_header, &openrig_bold_28, OPENRIG_UI_COLOR_TEXT, 74, 16, 396,
                                           LV_TEXT_ALIGN_LEFT);
     openrig_ui_button(block_editor_panel, 482, 2, 156, 66, &openrig_bold_22, "-", openrig_ui_editor_state_event, NULL,
@@ -2219,9 +2541,20 @@ static void openrig_ui_create_block_editor(lv_obj_t* screen)
     lv_obj_add_flag(block_editor_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
+// The pictures to choose from for a preset
+static uint8_t openrig_ui_picker_count(void)
+{
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the amps only: the pedals of the partition are the pictures of the effects
+    return LV_MIN(openrig_skins_count(), 28);
+#else
+    return openrig_skins_count();
+#endif
+}
+
 static void openrig_ui_show_picker_page(uint8_t page)
 {
-    uint8_t count = openrig_skins_count();
+    uint8_t count = openrig_ui_picker_count();
     uint8_t current = openrig_settings_skin(picker_slot);
 
     picker_page = page;
@@ -2248,7 +2581,7 @@ static void openrig_ui_open_picker(uint8_t slot)
 
     picker_slot = slot;
     lv_label_set_text_fmt(picker_title, "%u  %s", (unsigned)slot + 1, shown.preset[slot].name);
-    openrig_ui_show_picker_page((current < openrig_skins_count()) ? (current / OPENRIG_UI_PICKER_CARDS) : 0);
+    openrig_ui_show_picker_page((current < openrig_ui_picker_count()) ? (current / OPENRIG_UI_PICKER_CARDS) : 0);
     lv_obj_clear_flag(picker_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -2285,7 +2618,7 @@ static void openrig_ui_picker_back_event(lv_event_t* event)
 
 static void openrig_ui_turn_picker(int8_t delta)
 {
-    uint8_t pages = (uint8_t)((openrig_skins_count() + OPENRIG_UI_PICKER_CARDS - 1) / OPENRIG_UI_PICKER_CARDS);
+    uint8_t pages = (uint8_t)((openrig_ui_picker_count() + OPENRIG_UI_PICKER_CARDS - 1) / OPENRIG_UI_PICKER_CARDS);
 
     if (pages > 0)
         openrig_ui_show_picker_page((uint8_t)((picker_page + pages + delta) % pages));
@@ -2348,7 +2681,14 @@ static void openrig_ui_create_navigation(lv_obj_t* screen)
 {
     for (uint8_t index = 0; index < OPENRIG_UI_VIEW_COUNT; index++)
     {
-        nav_button[index] = openrig_ui_box(screen, index * OPENRIG_UI_NAV_WIDTH, OPENRIG_UI_NAV_Y, OPENRIG_UI_NAV_WIDTH,
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        // the IK firmware has no looper: its button exists, but not on the screen
+        uint8_t place = (index > OPENRIG_VIEW_LOOPER) ? (index - 1) : index;
+#else
+        uint8_t place = index;
+#endif
+
+        nav_button[index] = openrig_ui_box(screen, place * OPENRIG_UI_NAV_WIDTH, OPENRIG_UI_NAV_Y, OPENRIG_UI_NAV_WIDTH,
                                            52, OPENRIG_UI_COLOR_BG, 0);
         lv_obj_add_flag(nav_button[index], LV_OBJ_FLAG_CLICKABLE);
         view_context[index] = (enum OpenRigView)index;
@@ -2360,6 +2700,9 @@ static void openrig_ui_create_navigation(lv_obj_t* screen)
                                          OPENRIG_UI_COLOR_ACCENT, 0);
         lv_obj_add_flag(nav_line[index], LV_OBJ_FLAG_HIDDEN);
     }
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    lv_obj_add_flag(nav_button[OPENRIG_VIEW_LOOPER], LV_OBJ_FLAG_HIDDEN);
+#endif
 }
 
 static void openrig_ui_set_locked(uint8_t lock)
@@ -2475,6 +2818,13 @@ void openrig_ui_init(void)
 
 static void openrig_ui_status_text(const OpenRigStatus* status, char* text, size_t size)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    if (status->connected)
+    {
+        snprintf(text, size, "%s", (status->hello_status == OPENRIG_HELLO_OK) ? "ToneX One" : openrig_tr(TR_CONNECTING));
+        return;
+    }
+#endif
     if (!status->connected)
         snprintf(text, size, "%s", openrig_tr(TR_WAITING));
     else if (status->hello_status == OPENRIG_HELLO_OK)
@@ -2529,6 +2879,54 @@ static uint16_t openrig_ui_stage_blocks(const OpenRigStatus* status)
     return chosen;
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// All eight blocks of the IK firmware, in the order of the signal, as pictures
+static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
+{
+    uint8_t place = 0;
+    uint8_t new_amp = chain_slot != status->active_slot;
+    uint8_t count = 0;
+
+    for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
+        count += status->block[status->chain_order[index]].category != 0;
+    openrig_ui_set_hidden(chain_panel, !ready || !status->blocks_known || (count == 0));
+    if (!ready || !status->blocks_known || (count == 0))
+        return;
+
+    for (uint8_t index = 0; index < OPENRIG_BLOCK_COUNT; index++)
+    {
+        uint8_t id = status->chain_order[index];
+        const OpenRigBlock* block = &status->block[id];
+        OpenRigTile* tile = &chain_tile[place];
+        uint8_t on = block->flags & 1U;
+        uint8_t moved;
+
+        if (block->category == 0)
+            continue;
+        moved = tile->id != id;
+        if (moved || (tile->category != block->category) || (tile->on != on) || (new_amp && (block->category == 32)))
+        {
+            lv_obj_set_x(chain_chip[place], ((800 - (count * 98)) / 2) + (place * 98) + 1);
+            openrig_ui_show_pedal(chain_image[place], chain_cab[place], &chain_skin[place], block->category,
+                                  status->active_slot, OPENRIG_UI_TILE_WIDTH - 10, OPENRIG_UI_TILE_HEIGHT - 10);
+            openrig_ui_set_text_if_changed(chain_label[place], openrig_catalog_block_slot(id));
+            openrig_ui_style_tile(chain_icon[place], chain_image[place], chain_cab[place], chain_label[place], on);
+            tile->id = id;
+            tile->category = block->category;
+            tile->on = on;
+            openrig_ui_set_hidden(chain_chip[place], 0);
+        }
+        place++;
+    }
+    chain_slot = status->active_slot;
+    for (; place < OPENRIG_BLOCK_COUNT; place++)
+    {
+        chain_tile[place].id = OPENRIG_UI_NOTHING_SHOWN;
+        openrig_ui_set_hidden(chain_chip[place], 1);
+    }
+    chain_count = count;
+}
+#else
 static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
 {
     uint16_t chosen;
@@ -2599,6 +2997,7 @@ static void openrig_ui_refresh_chain(const OpenRigStatus* status, uint8_t ready)
     }
     openrig_ui_set_hidden(chain_panel, 0);
 }
+#endif
 
 // "1.0.0" of "openrig-ws43b-1.0.0"
 static const char* openrig_ui_version(void)
@@ -2630,6 +3029,22 @@ static void openrig_ui_refresh_stage(const OpenRigStatus* status, uint8_t ready)
     else
         snprintf(name, sizeof(name), "%s", status->preset_name[0] ? status->preset_name :
                                            (status->presets_known ? openrig_tr(TR_UNNAMED) : ""));
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    snprintf(text, sizeof(text), "%02u", (unsigned)status->active_slot + 1);
+    openrig_ui_set_text_if_changed(preset_number_label, ready ? text : "--");
+    if (strcmp(name, shown_name) != 0)
+    {
+        static const lv_font_t* const line_fonts[] = { &openrig_bold_44, &openrig_bold_36, &openrig_bold_28 };
+        const lv_font_t* font;
+
+        strcpy(shown_name, name);
+        font = openrig_ui_fit_text(preset_name_label, name, 570, 56, line_fonts, 3, NULL);
+        lv_obj_set_height(preset_name_label, lv_font_get_line_height(font));
+        lv_obj_set_y(preset_name_label, 10 + ((56 - lv_font_get_line_height(font)) / 2));
+        lv_label_set_text(preset_name_label, name);
+    }
+    (void)fonts;
+#else
     snprintf(text, sizeof(text), "%u", (unsigned)status->active_slot + 1);
     openrig_ui_set_text_if_changed(preset_number_label, ready ? text : "-");
 
@@ -2643,17 +3058,18 @@ static void openrig_ui_refresh_stage(const OpenRigStatus* status, uint8_t ready)
         lv_obj_set_y(preset_name_label, 2 + ((OPENRIG_UI_NAME_HEIGHT - height) / 2));
         lv_label_set_text(preset_name_label, name);
     }
+#endif
 
     // the values of the last preset stay until the new ones come
     openrig_ui_set_hidden(meter_panel, !ready);
-    for (uint8_t index = 0; (index < OPENRIG_UI_TONE_KNOB_COUNT) && ready && status->parameters_known; index++)
+    for (uint8_t index = 0; (index < OPENRIG_UI_STAGE_KNOBS) && ready && status->parameters_known; index++)
     {
         uint8_t value = status->parameters[tone_knob_def[index].parameter];
 
         if (meter_shown[index] == value)
             continue;
         meter_shown[index] = value;
-        lv_obj_set_width(meter_fill[index], (88 * value) / 127);
+        lv_obj_set_width(meter_fill[index], (OPENRIG_UI_METER_WIDTH * value) / 127);
         lv_label_set_text_fmt(meter_value[index], "%u", openrig_ui_percent(value));
     }
 
@@ -2671,7 +3087,11 @@ static void openrig_ui_refresh_clip(const OpenRigStatus* status)
 
 static uint8_t openrig_ui_load_large(uint8_t slot)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    return openrig_skin_load(&large_skin[slot], openrig_settings_skin(slot), 380, 122);
+#else
     return openrig_skin_load(&large_skin[slot], openrig_settings_skin(slot), 252, 94);
+#endif
 }
 
 static uint8_t openrig_ui_load_small(uint8_t slot)
@@ -2716,16 +3136,25 @@ static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
 
     if (ready)
         openrig_ui_prepare_skins(status);
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
     openrig_ui_set_text_color(skin_hint_label, ready ? OPENRIG_UI_COLOR_BG : OPENRIG_UI_COLOR_ACCENT);
+#endif
     if ((skin == shown_skin) && ((slot == shown_slot) || (skin == OPENRIG_SKIN_NONE)))
         return;
     shown_slot = slot;
     shown_skin = skin;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    chain_slot = 0xFF;
+#endif
 
     picture = ready && openrig_ui_load_large(slot);
     lv_img_set_src(skin_image, picture ? image : openrig_icon_large[OPENRIG_ICON_AMP]);
     lv_obj_set_style_img_recolor_opa(skin_image, picture ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    lv_obj_align(skin_image, LV_ALIGN_TOP_MID, 0, picture ? ((128 - image->header.h) / 2) : 24);
+#else
     lv_obj_align(skin_image, LV_ALIGN_TOP_MID, 0, picture ? (196 + ((94 - image->header.h) / 2)) : 204);
+#endif
     openrig_ui_set_hidden(skin_hint_label, picture);
 
     picture = ready && openrig_ui_load_small(slot);
@@ -2861,6 +3290,15 @@ static void openrig_ui_refresh_blocks(const OpenRigStatus* status, uint8_t ready
 
         if ((tile->id == id) && (tile->category == block->category) && (tile->model == block->model) && (tile->on == on))
             continue;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        if (block->category == 0)
+        {
+            tile->id = id;
+            tile->category = 0;
+            openrig_ui_set_hidden(block_card[index], 1);
+            continue;
+        }
+#endif
 
         if ((tile->id != id) || (tile->category != block->category) || (tile->model != block->model))
         {
@@ -2871,16 +3309,27 @@ static void openrig_ui_refresh_blocks(const OpenRigStatus* status, uint8_t ready
                 snprintf(text, sizeof(text), "%s", model->name);
             else
                 snprintf(text, sizeof(text), "Model %u", block->model);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+            openrig_ui_show_pedal(block_image[index], block_cab[index], &block_skin[index], block->category,
+                                  status->active_slot, 176, 100);
+            openrig_ui_set_wrapped_text(block_model_label[index], &openrig_medium_16, 188, text);
+#else
             lv_img_set_src(block_icon[index], openrig_icon_large[style->icon]);
             openrig_ui_set_wrapped_text(block_model_label[index], &openrig_medium_16, OPENRIG_UI_BLOCK_NAME_WIDTH,
                                         text);
+#endif
             lv_label_set_text(block_category_label[index], style->short_name);
         }
         tile->id = id;
         tile->category = block->category;
         tile->model = block->model;
         tile->on = on;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        openrig_ui_style_tile(block_card[index], block_image[index], block_cab[index], block_category_label[index], on);
+        openrig_ui_set_text_color(block_model_label[index], on ? OPENRIG_UI_COLOR_MUTED : OPENRIG_UI_COLOR_ICON_OFF);
+#else
         openrig_ui_style_block(block_card[index], block_icon[index], style, on);
+#endif
         openrig_ui_set_hidden(block_card[index], 0);
     }
 }
@@ -2953,6 +3402,13 @@ static void openrig_ui_refresh_block_editor(const OpenRigStatus* status)
         lv_label_set_text(block_editor_title, text);
         lv_img_set_src(block_editor_icon, openrig_icon_large[style->icon]);
         openrig_ui_style_block(block_editor_header, block_editor_icon, style, on);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        // the picture of the pedal instead of the symbol
+        openrig_ui_set_hidden(block_editor_icon,
+                              openrig_ui_show_pedal(editor_image, NULL, &editor_skin, block->category, status->active_slot,
+                                                    60, 58));
+        lv_obj_align(editor_image, LV_ALIGN_LEFT_MID, 8, 0);
+#endif
         lv_label_set_text(block_editor_state, openrig_tr(on ? TR_ON : TR_OFF));
 
         for (uint8_t index = 0; index < OPENRIG_BLOCK_PARAMETER_COUNT; index++)
@@ -3090,6 +3546,14 @@ static void openrig_ui_refresh_tuner(const OpenRigStatus* status)
 // The amps that are on: "Vox AC30 Top Boost + NAM capture"
 static void openrig_ui_refresh_amp(const OpenRigStatus* status)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the IK protocol has no name of the tone model
+    char line[32];
+
+    snprintf(line, sizeof(line), "ToneX One     %u / %u", (unsigned)status->active_slot + 1, OPENRIG_PRESET_COUNT);
+    openrig_ui_set_text_if_changed(amp_name_label, status->connected ? line : "");
+    return;
+#endif
     static char shown_name[100];
     char text[100] = "";
     size_t used = 0;
@@ -3177,6 +3641,9 @@ static void openrig_ui_refresh_tone(const OpenRigStatus* status, uint8_t ready)
 
 static void openrig_ui_refresh_choices(const OpenRigStatus* status)
 {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    (void)status;
+#else
     char text[32];
 
     if (current_view != OPENRIG_VIEW_GLOBAL)
@@ -3210,6 +3677,7 @@ static void openrig_ui_refresh_choices(const OpenRigStatus* status)
             lv_label_set_text(choice_value_label[index], text);
         }
     }
+#endif
 }
 
 static void openrig_ui_refresh_looper(const OpenRigStatus* status, uint8_t ready)

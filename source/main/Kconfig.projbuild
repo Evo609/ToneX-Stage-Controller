@@ -102,6 +102,14 @@ menu "Tonex Controller Configuration"
             Select the documented OpenRig SysEx controller protocol for compatible
             ToneX One firmware. This must not be used with the stock IK ToneX protocol.
             
+    config TONEX_CONTROLLER_IK_STAGE
+       bool "Stage look for a ToneX One with the IK Multimedia firmware"
+        default "n"
+        depends on TONEX_CONTROLLER_OPENRIG_CONTROLLER
+        help
+            The pages and buttons of the OpenRig controller, for a ToneX One or One+ that runs
+            the original firmware. The pedal is reached through the IK protocol code.
+
     config TONEX_CONTROLLER_GPIO_FOOTSWITCHES
        bool "Footswitches are directly connected to GPIO"
         default "y"

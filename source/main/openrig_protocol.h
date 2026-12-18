@@ -21,6 +21,8 @@ limitations under the License.
 #include <stddef.h>
 #include <stdint.h>
 
+#include "sdkconfig.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -33,7 +35,12 @@ extern "C" {
 #define OPENRIG_PROTOCOL_MINOR               0
 #define OPENRIG_CONTROLLER_ROLE             0
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// a ToneX One with the IK firmware: tonex_link.c fills the same structures
+#define OPENRIG_PRESET_COUNT                 20
+#else
 #define OPENRIG_PRESET_COUNT                 16
+#endif
 #define OPENRIG_PRESET_NAME_LENGTH           20
 #define OPENRIG_BLOCK_COUNT                 14
 #define OPENRIG_BLOCK_PARAMETER_COUNT       4

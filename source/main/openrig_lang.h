@@ -137,6 +137,12 @@ enum OpenRigText
     TR_TUNER_EXIT,
     TR_PLAY_STRING,
     TR_CENTS,
+    TR_MASTER_VOLUME,
+    TR_BPM,
+    TR_CAB_SIM,
+    TR_DIRECT_MONITOR,
+    TR_TEMPO_SOURCE,
+    TR_GLOBAL,
     TR_COUNT
 };
 
