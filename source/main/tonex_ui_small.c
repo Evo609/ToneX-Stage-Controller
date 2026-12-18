@@ -50,7 +50,8 @@ LV_FONT_DECLARE(openrig_bold_18);
 #define COLOR_CARD              0x15110E
 #define COLOR_CARD_LINE         0x2E2620
 #define COLOR_TILE_OFF          0x0B0A09
-#define COLOR_ICON_OFF          0x3A3530
+#define COLOR_BEAT_OFF          0x3A3530
+#define COLOR_ICON_OFF          0x5E564E       // an effect that is off: grey, but still clear
 #define COLOR_BYPASS            0xD83A3A
 #define COLOR_BT                0x4DA3FF
 
@@ -168,7 +169,7 @@ static void build_stage(void)
     count_label = make_label(stage_panel, &lv_font_montserrat_14, COLOR_MUTED, 120, 44, 60, LV_TEXT_ALIGN_LEFT);
 
     // the tempo: a dot that lights on the beat, and the BPM
-    beat_dot = make_box(stage_panel, 184, 22, 10, 10, COLOR_ICON_OFF);
+    beat_dot = make_box(stage_panel, 184, 22, 10, 10, COLOR_BEAT_OFF);
     lv_obj_set_style_radius(beat_dot, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     bpm_label = make_label(stage_panel, &lv_font_montserrat_14, COLOR_MUTED, 198, 18, 70, LV_TEXT_ALIGN_LEFT);
 
@@ -192,6 +193,7 @@ static void build_stage(void)
     {
         fx_tile[index] = make_box(stage_panel, x0 + (index * FX_STEP), FX_Y, FX_W, FX_H, COLOR_TILE_OFF);
         lv_obj_set_style_radius(fx_tile[index], 6, LV_PART_MAIN);
+        lv_obj_set_style_border_width(fx_tile[index], 1, LV_PART_MAIN);
         fx_icon[index] = lv_img_create(fx_tile[index]);
         lv_img_set_src(fx_icon[index], openrig_icon_small[FxDef[index].icon]);
         lv_obj_set_style_img_recolor_opa(fx_icon[index], LV_OPA_COVER, LV_PART_MAIN);
@@ -256,6 +258,8 @@ static void refresh_stage(void)
             }
         }
         lv_obj_set_style_bg_color(fx_tile[index], lv_color_hex(on ? COLOR_CARD : COLOR_TILE_OFF), LV_PART_MAIN);
+        lv_obj_set_style_border_color(fx_tile[index], lv_color_hex(on ? FxDef[index].color : COLOR_CARD_LINE), LV_PART_MAIN);
+        lv_obj_set_style_border_opa(fx_tile[index], on ? LV_OPA_50 : LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_img_recolor(fx_icon[index], lv_color_hex(on ? FxDef[index].color : COLOR_ICON_OFF), LV_PART_MAIN);
         set_hidden(fx_bar[index], !on);
         set_hidden(fx_tile[index], !found && status.blocks_known);
@@ -275,7 +279,7 @@ static void refresh_beat(uint32_t now)
     if (lit != beat_lit)
     {
         beat_lit = lit;
-        lv_obj_set_style_bg_color(beat_dot, lv_color_hex(lit ? COLOR_ACCENT : COLOR_ICON_OFF), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(beat_dot, lv_color_hex(lit ? COLOR_ACCENT : COLOR_BEAT_OFF), LV_PART_MAIN);
     }
 }
 

@@ -1,4 +1,4 @@
-# ToneX Stage Controller 1.0.5
+# ToneX Stage Controller 1.0.6
 
 Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
 [Polska wersja niżej](#polski).
@@ -6,7 +6,17 @@ Released 18 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, wit
 A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
 The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
 
-## What is new in 1.0.5
+## What is new in 1.0.6
+
+- **The Wi-Fi of the controller stays on for 3 minutes** after starting, instead of 1, to find the phone panel.
+- Phone panel, Pedal page: **"Cab bypass, all presets"** instead of "Cabinet". It is the global cab bypass of the
+  pedal (the "Cab Bypass" of the settings page), now shown the same way: On means the cab is left out.
+- **The switches of the board are assignable**: Pedal page, Buttons. Left and right, press and hold, each with its
+  own action, as on the 4.3B. By default left is the previous preset and right the next.
+- Effects that are off are grey but still clear on the screen; those that are on have a frame of their colour.
+- Phone panel: the Tone page had an empty grey button, and some values were not shown. Fixed.
+
+## What was new in 1.0.5
 
 - **http://tonex.local opens the phone panel at once.** The settings page of TonexOneController (Wi-Fi, MIDI,
   switches) is at http://tonex.local/index.html, and the panel links to it at the bottom of the Pedal page.
@@ -28,7 +38,7 @@ The layout of the official TonexOneController screen for the 1.69, in the colour
 
 ## Phone panel
 
-Join the Wi-Fi "TonexConfig" (password 12345678) within a minute of starting the controller and open
+Join the Wi-Fi "TonexConfig" (password 12345678) within 3 minutes of starting the controller and open
 http://tonex.local/stage (or http://192.168.4.1/stage). Presets, tone, effects with their models, the settings of the pedal, the Chocolate buttons and the language of the panel.
 
 ## Fixes from the 4.3B edition that are in it
@@ -57,7 +67,18 @@ Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku
 Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
 firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
 
-## Co nowego w 1.0.5
+## Co nowego w 1.0.6
+
+- **Wi-Fi sterownika działa 3 minuty** od włączenia zamiast 1, żeby zdążyć otworzyć panel w telefonie.
+- Panel w telefonie, strona Pedał: **„Pomiń kolumnę we wszystkich presetach”** zamiast „Kolumna”. To globalne
+  pomijanie kolumny w pedale („Cab Bypass” na stronie ustawień), teraz pokazane tak samo: Wł. znaczy, że kolumna
+  jest pomijana.
+- **Przyciski płytki można przypisać**: strona Pedał, Przyciski. Lewy i prawy, wciśnięcie i przytrzymanie, każde
+  z własną akcją, jak na 4.3B. Domyślnie lewy to poprzedni preset, a prawy następny.
+- Wyłączone efekty są na ekranie szare, ale wyraźne; włączone mają ramkę w swoim kolorze.
+- Panel w telefonie: w zakładce Brzmienie był pusty szary przycisk, a część wartości się nie pokazywała. Poprawione.
+
+## Co nowego w 1.0.5 (poprzednio)
 
 - **http://tonex.local od razu otwiera panel w telefonie.** Strona ustawień TonexOneController (Wi-Fi, MIDI,
   przyciski) jest pod http://tonex.local/index.html, a panel ma do niej link na dole strony Pedał.
@@ -79,7 +100,7 @@ Układ oficjalnego ekranu TonexOneController dla 1,69, w kolorach i fontach Scen
 
 ## Panel w telefonie
 
-W ciągu minuty od włączenia sterownika połącz się z Wi-Fi "TonexConfig" (hasło 12345678) i otwórz
+W ciągu 3 minut od włączenia sterownika połącz się z Wi-Fi "TonexConfig" (hasło 12345678) i otwórz
 http://tonex.local/stage (albo http://192.168.4.1/stage). Presety, brzmienie, efekty z modelami, ustawienia pedału, przyciski Chocolate i język panelu.
 
 ## Poprawki z edycji 4.3B, które tu są

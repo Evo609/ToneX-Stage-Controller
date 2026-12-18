@@ -111,9 +111,9 @@ typedef struct
 
 static tFootswitchControl FootswitchControl;
 static SemaphoreHandle_t I2CMutexHandle;
-#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && !CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES
-// CH422G boards only: this handler expects active-low bits numbered by expander input. GPIO boards
-// use the standard handlers, which go through the control task.
+#if CONFIG_TONEX_CONTROLLER_OPENRIG_CONTROLLER && (!CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES || CONFIG_TONEX_CONTROLLER_IK_STAGE)
+// CH422G boards, and the GPIO boards of the edition for the IK firmware: the two onboard switches have the
+// actions of openrig_buttons.h. Other GPIO boards use the standard handlers.
 #define OPENRIG_FOOTSWITCH_HANDLER    1
 #define OPENRIG_PRESS_MIN_MS          30
 #if CONFIG_TONEX_CONTROLLER_HARDWARE_PLATFORM_WAVESHARE_43B
@@ -634,10 +634,16 @@ static void footswitch_handle_openrig(tFootswitchHandler* handler)
     if (handler->footswitch_multiple_reader(&values) != ESP_OK)
         return;
 
+#if CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES
+    // direct GPIO: bit 0 is the first switch, 1 when pressed. As in the dual mode, the first is previous.
+    left = (values & 0x01) != 0;
+    right = (values & 0x02) != 0;
+#else
     if (FOOTSWITCH_2 >= 0)
         left = ((values & (1U << FOOTSWITCH_2)) == 0);
     if (FOOTSWITCH_1 >= 0)
         right = ((values & (1U << FOOTSWITCH_1)) == 0);
+#endif
     if (openrig_settings_swap_footswitches())
     {
         uint8_t other = left;
@@ -1130,8 +1136,9 @@ void footswitch_task(void *arg)
         }
 
         // handle effects switching
-#if OPENRIG_FOOTSWITCH_HANDLER
-        // the two onboard switches are always previous / next (and tuner) here
+#if OPENRIG_FOOTSWITCH_HANDLER && !CONFIG_TONEX_CONTROLLER_GPIO_FOOTSWITCHES
+        // the two onboard switches are always previous / next (and tuner) here. On GPIO boards the
+        // effect switches of the settings page (3 and 4) stay as they are.
         if (!openrig_usb_owns_pedal())
 #endif
         {

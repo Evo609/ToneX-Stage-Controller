@@ -3,6 +3,19 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 LCD 1.69 in landscape, for a ToneX One with the original IK
 Multimedia firmware. Versions follow the ToneX Stage Controller for the 4.3B, built from the same source.
 
+## [1.0.6] - 2026-12-18
+
+### Changed
+- The access point of the controller stays on for 3 minutes after start (was 1).
+- Phone panel: the global cab setting is shown as "Cab bypass, all presets", as on the settings page.
+- The two onboard switches have the assignable actions of the 4.3B (press and hold); the effect switches of the
+  settings page stay as they are.
+- Effects that are off: lighter grey icon and a frame; on: a frame of their colour.
+
+### Fixed
+- Phone panel: the page stopped updating at the inputs of the external board, which this board does not show;
+  the Bypass button stayed empty.
+
 ## [1.0.5] - 2026-12-18
 
 ### Changed

@@ -3,6 +3,12 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.6] - 2026-12-18
+
+### Changed
+- The access point of the controller stays on for 3 minutes after start (was 1).
+- Phone panel: the global cab setting is shown as "Cab bypass, all presets", as on the settings page.
+
 ## [1.0.5] - 2026-12-18
 
 ### Changed

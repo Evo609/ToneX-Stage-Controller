@@ -2471,8 +2471,13 @@ static void wifi_config_task(void *arg)
         {            
             if (wifi_kill_checked == 0)
             {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+                // the phone panel needs time to be found: 3 minutes
+                if ((xTaskGetTickCount() - tick_timer) >= pdMS_TO_TICKS(180000))
+#else
                 // allow WiFi AP to run for 60 seconds
                 if ((xTaskGetTickCount() - tick_timer) >= 60000)
+#endif
                 {
                     wifi_kill_checked = 1;
 

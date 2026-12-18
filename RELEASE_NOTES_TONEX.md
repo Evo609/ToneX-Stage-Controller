@@ -1,11 +1,17 @@
-# ToneX Stage Controller 1.0.5
+# ToneX Stage Controller 1.0.6
 
 Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.5
+## What is new in 1.0.6
+
+- **The Wi-Fi of the controller stays on for 3 minutes** after starting, instead of 1, to find the phone panel.
+- Phone panel, Pedal page: **"Cab bypass, all presets"** instead of "Cabinet". It is the global cab bypass of the
+  pedal (the "Cab Bypass" of the settings page), now shown the same way: On means the cab is left out.
+
+## What was new in 1.0.5
 
 - **http://tonex.local opens the phone panel at once.** The settings page of TonexOneController (Wi-Fi, MIDI,
   switches) is at http://tonex.local/index.html, and the panel links to it at the bottom of the Pedal page.
@@ -55,7 +61,7 @@ Nothing has to be installed on the pedal.
 - **Pedal**: input level, master volume, tempo, bypass, cabinet, direct monitoring, shared or preset tempo,
   button assignments (footswitches and M-Vave Chocolate) and the language.
 
-Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within a minute of
+Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within 3 minutes of
 starting the controller and open http://tonex.local/stage. The pins of external footswitches are set there.
 
 ## The display stays on
@@ -87,7 +93,14 @@ find.
 
 Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.5
+## Co nowego w 1.0.6
+
+- **Wi-Fi sterownika działa 3 minuty** od włączenia zamiast 1, żeby zdążyć otworzyć panel w telefonie.
+- Panel w telefonie, strona Pedał: **„Pomiń kolumnę we wszystkich presetach”** zamiast „Kolumna”. To globalne
+  pomijanie kolumny w pedale („Cab Bypass” na stronie ustawień), teraz pokazane tak samo: Wł. znaczy, że kolumna
+  jest pomijana.
+
+## Co nowego w 1.0.5 (poprzednio)
 
 - **http://tonex.local od razu otwiera panel w telefonie.** Strona ustawień TonexOneController (Wi-Fi, MIDI,
   przyciski) jest pod http://tonex.local/index.html, a panel ma do niej link na dole strony Pedał.
@@ -141,7 +154,7 @@ niczego instalować.
 - **Pedał**: poziom wejścia, głośność główna, tempo, bypass, kolumna, odsłuch bezpośredni, tempo wspólne lub
   z presetu, przypisanie przycisków (footswitche i M-Vave Chocolate) oraz język.
 
-Panel w telefonie: w ciągu minuty od włączenia sterownika połącz się z Wi-Fi
+Panel w telefonie: w ciągu 3 minut od włączenia sterownika połącz się z Wi-Fi
 "TonexConfig" (hasło 12345678) i otwórz http://tonex.local/stage. Tam ustawia się piny zewnętrznych footswitchy.
 
 ## Ekran nie gaśnie

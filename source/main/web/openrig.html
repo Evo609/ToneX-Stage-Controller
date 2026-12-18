@@ -140,6 +140,7 @@ connected:["Connected, OpenRig","Połączono, OpenRig","Verbunden, OpenRig","Con
 noreply:["The pedal does not answer. Update its OpenRig firmware.","Pedał nie odpowiada. Zaktualizuj firmware OpenRig.","Das Pedal antwortet nicht. OpenRig-Firmware aktualisieren.","El pedal no responde. Actualiza su firmware OpenRig.","La pédale ne répond pas. Mettez à jour son firmware OpenRig.","Il pedale non risponde. Aggiorna il firmware OpenRig."],
 waiting:["Waiting for the pedal. Connect the ToneX One to the controller.","Czekam na pedał. Podłącz Tonexa do sterownika.","Warte auf das Pedal. ToneX One am Controller anschließen.","Esperando el pedal. Conecta el ToneX One al controlador.","En attente de la pédale. Branchez le ToneX One au contrôleur.","In attesa del pedale. Collega il ToneX One al controller."],
 master:["Master volume","Głośność główna","Gesamtpegel","Volumen general","Volume général","Volume generale"],
+cabbyp:["Cab bypass, all presets","Pomiń kolumnę we wszystkich presetach","Box umgehen, alle Presets","Omitir pantalla en todos los presets","Contourner le baffle, tous les presets","Escludi cassa in tutti i preset"],
 cabsim:["Cabinet","Kolumna","Box","Pantalla","Baffle","Cassa"],
 dmon:["Direct monitoring","Odsłuch bezpośredni","Direktes Mithören","Monitorización directa","Écoute directe","Monitoraggio diretto"],
 tempo:["Tempo","Tempo","Tempo","Tempo","Tempo","Tempo"],
@@ -164,7 +165,7 @@ function texts(){
   if(S&&S.ik){
     // the original IK firmware: its own settings, no tuner and no looper
     TONE.push([20,'Presence'],[21,'Depth']);
-    PEDAL=[[25,t('trim')],[22,t('master')],[27,t('tempo')+' (BPM)'],[23,t('cabsim'),ONOFF],[26,t('dmon'),ONOFF],
+    PEDAL=[[25,t('trim')],[22,t('master')],[27,t('tempo')+' (BPM)'],[23,t('cabbyp'),[[t('on'),0,63],[t('off'),127,127]]],[26,t('dmon'),ONOFF],
       [24,t('tempo'),[['Preset',0,63],[t('shared'),127,127]]]];
     CMD=CMD.filter(c=>[1,2,4,0].includes(c[0]));FX=FX.filter(f=>[1,2,6,9,10,32,33].includes(f[0]))}
   $('tone').replaceChildren()}
@@ -193,7 +194,7 @@ function group(s,name,list){const g=document.createElement('optgroup');g.label=n
 function buildButtons(){
   const box=$('buttons');if(!S.buttons)return;
   // a small screen reads its own switches by the settings of the main page: only the Chocolate here
-  box.replaceChildren(...S.buttons.map((a,i)=>{if(S.small&&i<4)return document.createComment('');
+  box.replaceChildren(...S.buttons.map((a,i)=>{
     const d=pick(BTN[i]||'Chocolate '+(i-3),'a'+i,v=>send('a'+i,'a '+i+' '+v)),s=d.querySelector('select');
     if(i>3)s.add(new Option('Preset '+(S.map[i-4]+1)+' '+t('default'),255));
     group(s,t('commands'),CMD);group(s,t('fxonoff'),FX.map(([c,n])=>[64+c,n]));
@@ -203,7 +204,7 @@ function buildButtons(){
   const x=document.createElement('button');x.textContent=t('reset');x.style.cssText='width:100%;margin-top:12px';let sure=0;
   x.onclick=()=>{if(!sure){sure=1;x.textContent=t('sure');setTimeout(()=>{sure=0;x.textContent=t('reset')},4000);return}
     sure=0;x.textContent=t('reset');send('d','d 1')};
-  if(S.small)box.append(x);else box.append(h,w,x)}
+  box.append(h,w,x)}
 function buildInputs(){
   $('wiring').hidden=!!S.small;
   if(!S.ext||S.small)return;
@@ -254,12 +255,12 @@ function values(){
   diag();
   if(S.skins&&$('amp')&&document.activeElement!=$('amp'))$('amp').value=S.skins[S.slot];
   if($('lang')&&document.activeElement!=$('lang'))$('lang').value=S.lang;
-  if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(s&&document.activeElement!=s)s.value=v;s.disabled=!found||!used});
+  if(S.ext){const [found,used,l,r,last]=S.ext;[l,r].forEach((v,i)=>{const s=$('in'+i);if(!s)return;if(document.activeElement!=s)s.value=v;s.disabled=!found||!used});
     $('extinfo').textContent=!found?t('nosx'):!used?t('layout'):
       last==255?t('pressme'):t('lastin')+' '+(last+1)+' (IO'+last+').'}
   if(S.buttons){S.buttons.forEach((a,i)=>{const s=$('a'+i);if(s&&document.activeElement!=s)s.value=a});
     if($('hold')){$('hold').value=S.hold;$('swap').value=S.swap}
-    if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i+(S.small?4:0)==S.last[0]));
+    if(seen!=null&&seen!=S.last[1])document.querySelectorAll('#buttons .row').forEach((d,i)=>d.classList.toggle('on',i==S.last[0]));
     seen=S.last[1]}
   [...$('presets').children].forEach((b,i)=>b.classList.toggle('on',i==S.slot));
   TONE.forEach(([id])=>setKnob('p'+id,S.params[id]));
