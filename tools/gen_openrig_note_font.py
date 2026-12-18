@@ -22,6 +22,7 @@ ASCII = "".join(chr(c) for c in range(0x20, 0x7F)) + (
 FONTS = [
     ("openrig_note_font.c", "openrig_font_note", 120, "-ABCDEFG", TTF, None),
     ("openrig_number_font.c", "openrig_font_number", 190, "-0123456789", BOLD, None),
+    ("openrig_bold_160.c", "openrig_bold_160", 160, "-0123456789", BOLD, None),
     ("openrig_name_font.c", "openrig_font_name", 84, ASCII, BOLD, None),
     ("openrig_bold_62.c", "openrig_bold_62", 62, ASCII, BOLD, None),
     ("openrig_bold_52.c", "openrig_bold_52", 52, "+-.0123456789", BOLD, None),

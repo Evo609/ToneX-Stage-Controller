@@ -1,11 +1,25 @@
-# ToneX Stage Controller 1.0.6
+# ToneX Stage Controller 1.0.9
 
-Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
+Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.6
+## What is new in 1.0.9
+
+- **New Stage layout**: a large preset number low on the left, the name on up to two lines beside it, under it
+  "ToneX One  n / 20" and the tempo of the pedal with a dot that lights on every beat. The amp is larger, top
+  right, without a frame. The five values are one bar row, and the effects are larger tiles in one row.
+- **A preset change is visible at a glance**: the number and the name slide in from the side of the change
+  (about 150 ms) and the number flashes light orange for a moment. The animation only moves and colours the text,
+  it takes no extra picture memory.
+- **The model under each effect**: "Plate", "Spring 2", "Chorus", "Tremolo", "Tape", "Digital", "VIR Cab"
+  instead of only "Reverb" or "Mod". A switched on effect has a frame in its own colour.
+- Phone panel, Pedal page: **the last MIDI message received** (channel, Program or Control Change, value), to
+  check the M-Vave Chocolate or another MIDI controller (as in the 1.69 edition 1.0.8).
+- Versions 1.0.7 and 1.0.8 were releases of the Waveshare 1.69 edition only; the 4.3B goes from 1.0.6 to 1.0.9.
+
+## What was new in 1.0.6
 
 - **The Wi-Fi of the controller stays on for 3 minutes** after starting, instead of 1, to find the phone panel.
 - Phone panel, Pedal page: **"Cab bypass, all presets"** instead of "Cabinet". It is the global cab bypass of the
@@ -53,7 +67,7 @@ Nothing has to be installed on the pedal.
 - **Stage**: preset number and name, the picture of the amp, Gain, Bass, Mid, Treble and Volume, and the effects
   as pictures in the order of the signal. Swipe left or right for the next or previous preset.
   Tap a value for a large slider with - and +, tap an effect to switch it on or off.
-  Tap the amp to choose its picture for this preset, from the 28 amps of the original TonexOneController.
+  Hold the amp to choose its picture for this preset, from the 28 amps of the original TonexOneController.
 - **Presets**: the 20 presets of the pedal.
 - **Blocks**: Gate, Comp, EQ, Amp, Cab, Mod, Delay and Reverb. Tap to switch on or off, hold to change the
   model and its settings.
@@ -91,9 +105,23 @@ find.
 
 # Polski
 
-Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.6
+## Co nowego w 1.0.9
+
+- **Nowy układ Sceny**: duży numer presetu nisko po lewej, obok nazwa w maksymalnie dwóch liniach, pod nią
+  „ToneX One  n / 20” oraz tempo pedału z kropką, która zapala się na każde uderzenie. Wzmacniacz jest większy,
+  w prawym górnym rogu, bez ramki. Pięć wartości tworzy jeden rząd pasków, a efekty to większe kafelki w jednym
+  rzędzie.
+- **Zmianę presetu widać kątem oka**: numer i nazwa wjeżdżają od strony zmiany (około 150 ms), a numer na chwilę
+  rozbłyska jasnym pomarańczem. Animacja tylko przesuwa i koloruje tekst, nie zajmuje dodatkowej pamięci na obrazki.
+- **Model pod każdym efektem**: „Plate”, „Spring 2”, „Chorus”, „Tremolo”, „Tape”, „Digital”, „VIR Cab” zamiast
+  samego „Reverb” czy „Mod”. Włączony efekt ma ramkę w swoim kolorze.
+- Panel w telefonie, strona Pedał: **ostatni odebrany komunikat MIDI** (kanał, Program lub Control Change,
+  wartość), do sprawdzenia M-Vave Chocolate lub innego kontrolera MIDI (jak w wersji 1.69, wydanie 1.0.8).
+- Wersje 1.0.7 i 1.0.8 były wydaniami tylko dla Waveshare 1.69; 4.3B przechodzi z 1.0.6 na 1.0.9.
+
+## Co nowego w 1.0.6 (poprzednio)
 
 - **Wi-Fi sterownika działa 3 minuty** od włączenia zamiast 1, żeby zdążyć otworzyć panel w telefonie.
 - Panel w telefonie, strona Pedał: **„Pomiń kolumnę we wszystkich presetach”** zamiast „Kolumna”. To globalne
@@ -145,7 +173,7 @@ niczego instalować.
 - **Scena**: numer i nazwa presetu, obrazek wzmacniacza, Gain, Bass, Mid, Treble i Volume oraz efekty jako
   obrazki w kolejności sygnału. Przesunięcie w lewo lub w prawo zmienia preset.
   Dotknięcie wartości otwiera duży suwak z - i +, dotknięcie efektu włącza go lub wyłącza.
-  Dotknięcie wzmacniacza pozwala wybrać jego obrazek dla tego presetu, spośród 28 wzmacniaczy z oryginalnego
+  Przytrzymanie wzmacniacza pozwala wybrać jego obrazek dla tego presetu, spośród 28 wzmacniaczy z oryginalnego
   TonexOneController.
 - **Presety**: 20 presetów pedału.
 - **Efekty**: Gate, Comp, EQ, Amp, Cab, Mod, Delay i Reverb. Dotknięcie włącza lub wyłącza, przytrzymanie

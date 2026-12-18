@@ -3,6 +3,18 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.9] - 2026-12-19
+
+### Added
+- Stage: the model of each effect under its tile (Plate, Spring 2, Chorus, Tape, VIR Cab, ...).
+- Stage: the tempo of the pedal with a beat dot.
+- Stage: a preset change slides the number and the name in from its side (150 ms) and flashes the number.
+- Phone panel: the last MIDI message received, on the Pedal page.
+
+### Changed
+- Stage layout: a large preset number (160 px), the name on two lines, a larger amp without a frame, one row of
+  value bars, larger effect tiles with a frame in the colour of the effect when on.
+
 ## [1.0.6] - 2026-12-18
 
 ### Changed
