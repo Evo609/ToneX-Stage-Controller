@@ -3,6 +3,13 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.10] - 2026-12-19
+
+### Changed
+- Stage: the preset number is aligned with the name and the tempo line.
+- The cab tile is a drawn 2x12 cabinet.
+- The amp picture is 10 px lower.
+
 ## [1.0.9] - 2026-12-19
 
 ### Added

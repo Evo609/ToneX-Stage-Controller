@@ -1,11 +1,17 @@
-# ToneX Stage Controller 1.0.9
+# ToneX Stage Controller 1.0.10
 
 Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.9
+## What is new in 1.0.10
+
+- Stage: the preset number now spans from the top of the name to the tempo line, level with the text beside it.
+- The Cab tile shows a drawn 2x12 cabinet (piping, grille cloth, two speakers) instead of a plain square.
+- The amp sits a little lower.
+
+## What was new in 1.0.9
 
 - **New Stage layout**: a large preset number low on the left, the name on up to two lines beside it, under it
   "ToneX One  n / 20" and the tempo of the pedal with a dot that lights on every beat. The amp is larger, top
@@ -17,7 +23,7 @@ Nothing has to be installed on the pedal.
   instead of only "Reverb" or "Mod". A switched on effect has a frame in its own colour.
 - Phone panel, Pedal page: **the last MIDI message received** (channel, Program or Control Change, value), to
   check the M-Vave Chocolate or another MIDI controller (as in the 1.69 edition 1.0.8).
-- Versions 1.0.7 and 1.0.8 were releases of the Waveshare 1.69 edition only; the 4.3B goes from 1.0.6 to 1.0.9.
+- Versions 1.0.7 and 1.0.8 were releases of the Waveshare 1.69 edition only; the 4.3B went from 1.0.6 to 1.0.9.
 
 ## What was new in 1.0.6
 
@@ -107,7 +113,13 @@ find.
 
 Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.9
+## Co nowego w 1.0.10
+
+- Scena: numer presetu sięga od góry nazwy do linii tempa, równo z tekstem obok.
+- Kafelek Cab pokazuje narysowaną kolumnę 2x12 (obszycie, maskownica, dwa głośniki) zamiast pustego kwadratu.
+- Wzmacniacz jest odrobinę niżej.
+
+## Co nowego w 1.0.9 (poprzednio)
 
 - **Nowy układ Sceny**: duży numer presetu nisko po lewej, obok nazwa w maksymalnie dwóch liniach, pod nią
   „ToneX One  n / 20” oraz tempo pedału z kropką, która zapala się na każde uderzenie. Wzmacniacz jest większy,
@@ -119,7 +131,7 @@ Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
   samego „Reverb” czy „Mod”. Włączony efekt ma ramkę w swoim kolorze.
 - Panel w telefonie, strona Pedał: **ostatni odebrany komunikat MIDI** (kanał, Program lub Control Change,
   wartość), do sprawdzenia M-Vave Chocolate lub innego kontrolera MIDI (jak w wersji 1.69, wydanie 1.0.8).
-- Wersje 1.0.7 i 1.0.8 były wydaniami tylko dla Waveshare 1.69; 4.3B przechodzi z 1.0.6 na 1.0.9.
+- Wersje 1.0.7 i 1.0.8 były wydaniami tylko dla Waveshare 1.69; 4.3B przeszło z 1.0.6 na 1.0.9.
 
 ## Co nowego w 1.0.6 (poprzednio)
 

@@ -133,7 +133,7 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_TILE_HEIGHT      108
 // the amp, top right, as large as the space allows
 #define OPENRIG_UI_AMP_X            418
-#define OPENRIG_UI_AMP_Y            14
+#define OPENRIG_UI_AMP_Y            24
 #define OPENRIG_UI_AMP_W            378
 #define OPENRIG_UI_AMP_H            132
 // the name and the lines under it, between the number and the amp
@@ -1642,16 +1642,38 @@ static uint8_t openrig_ui_pedal_picture(uint8_t category, uint8_t slot)
 }
 
 // The cabinet has no picture: a grille cloth is drawn instead
-static lv_obj_t* openrig_ui_cab(lv_obj_t* parent, lv_coord_t size)
+// A 2x12 guitar cabinet, drawn: tolex with light piping, the grille cloth and two speakers behind it
+static lv_obj_t* openrig_ui_cab(lv_obj_t* parent, lv_coord_t height)
 {
-    lv_obj_t* cab = openrig_ui_box(parent, 0, 0, size, size, 0x1A1714, 0);
-    lv_obj_t* cloth = openrig_ui_box(cab, size / 9, size / 9, size - (2 * (size / 9)), size - (2 * (size / 9)), 0x4A2E24, 0);
+    lv_coord_t width = (height * 3) / 4;
+    lv_coord_t edge = (width / 10) + 1;
+    lv_coord_t cloth_w = width - (2 * edge);
+    lv_coord_t cloth_h = height - (2 * edge) - (height / 10);
+    lv_coord_t speaker = ((cloth_h / 2) - 4 < cloth_w - 6) ? (cloth_h / 2) - 4 : cloth_w - 6;
+    lv_obj_t* cab = openrig_ui_box(parent, 0, 0, width, height, 0x1A1714, 0);
+    lv_obj_t* cloth = openrig_ui_box(cab, edge - 2, edge - 2 + (height / 10), cloth_w, cloth_h, 0x3B2A22, 0);
+    lv_obj_t* logo = openrig_ui_box(cab, (width / 2) - (width / 6) - 2, (height / 20) - 1, width / 3, height / 28 + 2,
+                                    0xB8AFA4, 0);
 
-    lv_obj_set_style_radius(cab, 4, LV_PART_MAIN);
-    lv_obj_set_style_border_color(cab, lv_color_hex(0x3A3530), LV_PART_MAIN);
+    lv_obj_set_style_radius(cab, 5, LV_PART_MAIN);
+    lv_obj_set_style_border_color(cab, lv_color_hex(0x6B6259), LV_PART_MAIN);
     lv_obj_set_style_border_width(cab, 2, LV_PART_MAIN);
-    lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(0x2E1C16), LV_PART_MAIN);
+    lv_obj_set_style_radius(cloth, 3, LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(0x241913), LV_PART_MAIN);
     lv_obj_set_style_bg_grad_dir(cloth, LV_GRAD_DIR_VER, LV_PART_MAIN);
+    lv_obj_set_style_radius(logo, 2, LV_PART_MAIN);
+    for (uint8_t index = 0; index < 2; index++)
+    {
+        lv_coord_t y = (index == 0) ? ((cloth_h / 2) - speaker) / 2 : (cloth_h / 2) + (((cloth_h / 2) - speaker) / 2);
+        lv_obj_t* cone = openrig_ui_box(cloth, (cloth_w - speaker) / 2, y, speaker, speaker, 0x17120F, 0);
+        lv_obj_t* cap = openrig_ui_box(cone, 0, 0, speaker / 3, speaker / 3, 0x2C2420, 0);
+
+        lv_obj_set_style_radius(cone, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_set_style_border_color(cone, lv_color_hex(0x5A4A40), LV_PART_MAIN);
+        lv_obj_set_style_border_width(cone, 2, LV_PART_MAIN);
+        lv_obj_set_style_radius(cap, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_center(cap);
+    }
     lv_obj_center(cab);
     lv_obj_clear_flag(cab, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(cab, LV_OBJ_FLAG_HIDDEN);
@@ -1695,8 +1717,11 @@ static void openrig_ui_style_tile(lv_obj_t* card, lv_obj_t* image, lv_obj_t* cab
         lv_obj_t* cloth = lv_obj_get_child(cab, 0);
 
         lv_obj_set_style_bg_color(cab, lv_color_hex(on ? 0x1A1714 : 0x0E0C0B), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(cloth, lv_color_hex(on ? 0x4A2E24 : 0x1E1411), LV_PART_MAIN);
-        lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(on ? 0x2E1C16 : 0x140C0A), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(cloth, lv_color_hex(on ? 0x3B2A22 : 0x1A120E), LV_PART_MAIN);
+        lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(on ? 0x241913 : 0x110B09), LV_PART_MAIN);
+        lv_obj_set_style_border_color(cab, lv_color_hex(on ? 0x6B6259 : 0x2E2A26), LV_PART_MAIN);
+        if (lv_obj_get_child_cnt(cab) > 1)
+            lv_obj_set_style_bg_color(lv_obj_get_child(cab, 1), lv_color_hex(on ? 0xB8AFA4 : 0x3A3530), LV_PART_MAIN);
     }
     lv_obj_set_style_border_color(card, lv_color_hex(on ? OPENRIG_UI_COLOR_LINE : 0x1C1814), LV_PART_MAIN);
     if (label != NULL)
@@ -1711,8 +1736,8 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
     lv_obj_add_event_cb(stage_panel, openrig_ui_stage_gesture, LV_EVENT_GESTURE, NULL);
 
     // the stage layout: a huge number, the name on two lines beside it, the amp top right
-    // the digits sit low, just above the bars, a little closer together
-    preset_number_label = openrig_ui_label(stage_panel, &openrig_bold_160, OPENRIG_UI_COLOR_ACCENT, 12, 23, 212,
+    // the digits from the top of the name to the tempo line, a little closer together
+    preset_number_label = openrig_ui_label(stage_panel, &openrig_bold_160, OPENRIG_UI_COLOR_ACCENT, 12, -8, 212,
                                            LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_letter_space(preset_number_label, -6, LV_PART_MAIN);
     lv_obj_set_height(preset_number_label, 172);
@@ -1786,7 +1811,7 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
         chain_chip[index] = zone;
         chain_icon[index] = card;
         chain_image[index] = openrig_ui_tile_image(card);
-        chain_cab[index] = openrig_ui_cab(card, OPENRIG_UI_TILE_HEIGHT - 12);
+        chain_cab[index] = openrig_ui_cab(card, OPENRIG_UI_TILE_HEIGHT - 20);
         chain_label[index] = openrig_ui_label(zone, &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, 0, OPENRIG_UI_TILE_HEIGHT + 2,
                                               96, LV_TEXT_ALIGN_CENTER);
         chain_tile[index].id = OPENRIG_UI_NOTHING_SHOWN;
