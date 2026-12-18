@@ -28,7 +28,7 @@ function draw({ view, number, unit = "", title, text, tiles = [], bar = null, to
   setNumber(number);
   $("unit").textContent = unit;
   $("title").textContent = title;
-  $("title").className = title.length > 13 ? "small" : "";
+  $("title").className = title.length > 18 ? "tiny" : title.length > 13 ? "small" : "";
   $("text").textContent = text;
   $("meter").hidden = bar == null;
   if (bar != null) setBar(bar);

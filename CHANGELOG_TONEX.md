@@ -3,6 +3,15 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-18
+
+### Fixed
+- The picture memory ran out: a large and a small amp picture were kept for every preset. They are now kept per
+  picture, the large one only for the preset shown and its neighbours. This caused the empty amp choice, the
+  effect editor without texts, artefacts, a frozen display and restarts.
+- Phone panel: it polls again at once after the Back button or when it becomes visible.
+- Uploader: a long title is set smaller so that it stays on one line.
+
 ## [1.0.2] - 2026-12-18
 
 ### Added

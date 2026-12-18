@@ -272,4 +272,6 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 texts();load();
+// a page brought back with the Back button has stopped timers: ask again at once
+window.addEventListener('pageshow',e=>{if(e.persisted)load()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script></body></html>

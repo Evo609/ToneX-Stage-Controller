@@ -492,7 +492,9 @@ static lv_obj_t* chain_icon[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_label[OPENRIG_BLOCK_COUNT];
 static OpenRigTile chain_tile[OPENRIG_BLOCK_COUNT];
 static uint8_t chain_count;
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
 static OpenRigSkin large_skin[OPENRIG_PRESET_COUNT];       // scaled once per preset, then only shown
+#endif
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
 static lv_obj_t* chain_image[OPENRIG_BLOCK_COUNT];
 static lv_obj_t* chain_cab[OPENRIG_BLOCK_COUNT];
@@ -512,7 +514,9 @@ static lv_obj_t* preset_image[OPENRIG_UI_PRESET_TILES];
 static lv_obj_t* preset_tile_name[OPENRIG_UI_PRESET_TILES];
 static lv_obj_t* preset_dot[OPENRIG_UI_PRESET_PAGES];
 static lv_obj_t* preset_message_label;
+#if !CONFIG_TONEX_CONTROLLER_IK_STAGE
 static OpenRigSkin small_skin[OPENRIG_PRESET_COUNT];       // on Presets and on Tone
+#endif
 static uint8_t preset_tile_slot[OPENRIG_UI_PRESET_TILES];
 static uint8_t preset_tile_active[OPENRIG_UI_PRESET_TILES];
 static uint8_t preset_tile_skin[OPENRIG_UI_PRESET_TILES];
@@ -3123,10 +3127,62 @@ static void openrig_ui_refresh_clip(const OpenRigStatus* status)
     openrig_ui_set_hidden(clip_badge, !(status->clip_in || status->clip_out));
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// A copy per preset of the large picture took 20 x 140 KB and the memory ran out. The pictures are kept
+// by their number instead: the large one for the preset shown and its two neighbours, the small ones
+// once for every picture in use.
+#define OPENRIG_UI_LARGE_POOL       3
+#define OPENRIG_UI_SMALL_POOL       64
+static OpenRigSkin large_pool[OPENRIG_UI_LARGE_POOL];
+static uint32_t large_used[OPENRIG_UI_LARGE_POOL];
+static uint32_t large_clock;
+static uint8_t large_shown = OPENRIG_SKIN_NONE;
+static OpenRigSkin small_pool[OPENRIG_UI_SMALL_POOL];
+static OpenRigSkin no_skin;
+
+static OpenRigSkin* openrig_ui_large(uint8_t slot)
+{
+    uint8_t picture = openrig_settings_skin(slot);
+    uint8_t victim = 0;
+
+    for (uint8_t index = 0; index < OPENRIG_UI_LARGE_POOL; index++)
+    {
+        if (large_pool[index].valid && (large_pool[index].index == picture))
+        {
+            large_used[index] = ++large_clock;
+            return &large_pool[index];
+        }
+    }
+    // the oldest one, never the picture on the screen
+    victim = OPENRIG_UI_LARGE_POOL;
+    for (uint8_t index = 0; index < OPENRIG_UI_LARGE_POOL; index++)
+    {
+        if (large_pool[index].valid && (large_pool[index].index == large_shown))
+            continue;
+        if ((victim == OPENRIG_UI_LARGE_POOL) || (large_used[index] < large_used[victim]))
+            victim = index;
+    }
+    large_used[victim] = ++large_clock;
+    return &large_pool[victim];
+}
+
+static OpenRigSkin* openrig_ui_small(uint8_t slot)
+{
+    uint8_t picture = openrig_settings_skin(slot);
+
+    return (picture < OPENRIG_UI_SMALL_POOL) ? &small_pool[picture] : &no_skin;
+}
+#define OPENRIG_UI_LARGE_SKIN(slot)     openrig_ui_large(slot)
+#define OPENRIG_UI_SMALL_SKIN(slot)     openrig_ui_small(slot)
+#else
+#define OPENRIG_UI_LARGE_SKIN(slot)     (&large_skin[slot])
+#define OPENRIG_UI_SMALL_SKIN(slot)     (&small_skin[slot])
+#endif
+
 static uint8_t openrig_ui_load_large(uint8_t slot)
 {
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
-    return openrig_skin_load(&large_skin[slot], openrig_settings_skin(slot), 380, 122);
+    return openrig_skin_load(openrig_ui_large(slot), openrig_settings_skin(slot), 380, 122);
 #else
     return openrig_skin_load(&large_skin[slot], openrig_settings_skin(slot), 252, 94);
 #endif
@@ -3134,7 +3190,7 @@ static uint8_t openrig_ui_load_large(uint8_t slot)
 
 static uint8_t openrig_ui_load_small(uint8_t slot)
 {
-    return openrig_skin_load(&small_skin[slot], openrig_settings_skin(slot), 156, 64);
+    return openrig_skin_load(OPENRIG_UI_SMALL_SKIN(slot), openrig_settings_skin(slot), 156, 64);
 }
 
 // Scaling takes a few milliseconds, so it is done ahead: one picture at a time while no finger is on
@@ -3144,6 +3200,29 @@ static void openrig_ui_prepare_skins(const OpenRigStatus* status)
     if (!status->presets_known || (lv_disp_get_inactive_time(NULL) < 500))
         return;
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // the neighbours of the preset shown, which a footswitch or a swipe brings next
+    for (int8_t step = -1; step <= 1; step += 2)
+    {
+        uint8_t slot = (uint8_t)((status->active_slot + OPENRIG_PRESET_COUNT + step) % OPENRIG_PRESET_COUNT);
+        uint8_t skin = openrig_settings_skin(slot);
+        OpenRigSkin* large;
+
+        if (skin >= openrig_skins_count())
+            continue;
+        large = openrig_ui_large(slot);
+        if ((!large->valid || (large->index != skin)) && openrig_ui_load_large(slot))
+            return;
+    }
+    for (uint8_t slot = 0; slot < OPENRIG_PRESET_COUNT; slot++)
+    {
+        uint8_t skin = openrig_settings_skin(slot);
+        OpenRigSkin* small = openrig_ui_small(slot);
+
+        if ((skin < openrig_skins_count()) && (!small->valid || (small->index != skin)) && openrig_ui_load_small(slot))
+            return;
+    }
+#else
     for (uint8_t slot = 0; slot < OPENRIG_PRESET_COUNT; slot++)
     {
         uint8_t skin = openrig_settings_skin(slot);
@@ -3161,6 +3240,7 @@ static void openrig_ui_prepare_skins(const OpenRigStatus* status)
                 return;
         }
     }
+#endif
 }
 
 static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
@@ -3169,7 +3249,7 @@ static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
     static uint8_t shown_skin = OPENRIG_UI_SKIN_NOT_SHOWN;
     uint8_t slot = status->active_slot % OPENRIG_PRESET_COUNT;
     uint8_t skin = ready ? openrig_settings_skin(slot) : OPENRIG_SKIN_NONE;
-    const lv_img_dsc_t* image = &large_skin[slot].image;
+    const lv_img_dsc_t* image;
     uint8_t picture;
 
     if (ready)
@@ -3186,6 +3266,10 @@ static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
 #endif
 
     picture = ready && openrig_ui_load_large(slot);
+    image = &OPENRIG_UI_LARGE_SKIN(slot)->image;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    large_shown = picture ? skin : OPENRIG_SKIN_NONE;
+#endif
     lv_img_set_src(skin_image, picture ? image : openrig_icon_large[OPENRIG_ICON_AMP]);
     lv_obj_set_style_img_recolor_opa(skin_image, picture ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
@@ -3198,7 +3282,7 @@ static void openrig_ui_refresh_skins(const OpenRigStatus* status, uint8_t ready)
     picture = ready && openrig_ui_load_small(slot);
     if (picture)
     {
-        image = &small_skin[slot].image;
+        image = &OPENRIG_UI_SMALL_SKIN(slot)->image;
         lv_img_set_src(tone_image, image);
         lv_obj_set_pos(tone_image, 8 + ((156 - image->header.w) / 2), 3 + ((64 - image->header.h) / 2));
     }
@@ -3284,8 +3368,8 @@ static void openrig_ui_refresh_presets(const OpenRigStatus* status, uint8_t read
         skin = openrig_settings_skin(slot);
         if (changed || (skin != preset_tile_skin[tile]))
         {
-            const lv_img_dsc_t* image = &small_skin[slot].image;
             uint8_t picture = openrig_ui_load_small(slot);
+            const lv_img_dsc_t* image = &OPENRIG_UI_SMALL_SKIN(slot)->image;
 
             preset_tile_skin[tile] = skin;
             if (picture)
