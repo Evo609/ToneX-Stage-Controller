@@ -120,6 +120,9 @@ dstart:["Last start","Ostatni start","Letzter Start","Último inicio","Dernier d
 dst0:["normal","normalny","normal","normal","normal","normale"],
 dst1:["after low voltage","po spadku napięcia","nach Unterspannung","tras tensión baja","après tension faible","dopo tensione bassa"],
 dst2:["after a software error","po błędzie programu","nach einem Softwarefehler","tras un error de software","après une erreur logicielle","dopo un errore software"],
+pics:["Pictures: in memory, failed","Obrazki: w pamięci, nieudane","Bilder: im Speicher, fehlgeschlagen","Imágenes: en memoria, fallidas","Images : en mémoire, échecs","Immagini: in memoria, fallite"],
+memi:["Free memory, now / lowest (KB)","Wolna pamięć, teraz / najmniej (KB)","Freier Speicher, jetzt / minimal (KB)","Memoria libre, ahora / mínima (KB)","Mémoire libre, maintenant / minimum (Ko)","Memoria libera, ora / minima (KB)"],
+memp:["Free picture memory (KB)","Wolna pamięć obrazków (KB)","Freier Bildspeicher (KB)","Memoria de imágenes libre (KB)","Mémoire d’images libre (Ko)","Memoria immagini libera (KB)"],
 dup:["Running for","Działa od","Läuft seit","En marcha","En marche depuis","Acceso da"],
 dok:["No signs of a weak power supply.","Brak oznak słabego zasilania.","Keine Anzeichen einer schwachen Versorgung.","Sin señales de alimentación débil.","Aucun signe d’alimentation faible.","Nessun segno di alimentazione debole."],
 dbad:["Signs of a weak power supply. Use a separate 9 V supply with at least 1 A.","Są oznaki słabego zasilania. Użyj osobnego zasilacza 9 V, minimum 1 A.","Anzeichen einer schwachen Versorgung. Ein eigenes 9-V-Netzteil mit mindestens 1 A verwenden.","Hay señales de alimentación débil. Usa una fuente propia de 9 V y al menos 1 A.","Signes d’une alimentation faible. Utilisez une alimentation 9 V dédiée d’au moins 1 A.","Segni di alimentazione debole. Usa un alimentatore 9 V dedicato da almeno 1 A."],
@@ -231,7 +234,7 @@ function diag(){
   $('diag').hidden=!S.diag;if(!S.diag)return;
   const [start,watched,rest,low,err,min]=S.diag;
   $('dsum').textContent=t(rest||low||start==1?'dbad':'dok');
-  $('drows').replaceChildren(...[[t('drest'),watched?rest:'–'],[t('dlow'),low],[t('derr'),err],[t('dstart'),t('dst'+start)],[t('dup'),(min>59?Math.floor(min/60)+' h ':'')+min%60+' min']].map(r=>{
+  $('drows').replaceChildren(...[[t('drest'),watched?rest:'–'],[t('dlow'),low],[t('derr'),err],[t('dstart'),t('dst'+start)],[t('dup'),(min>59?Math.floor(min/60)+' h ':'')+min%60+' min']].concat(S.mem?[[t('pics'),S.mem[0]+', '+S.mem[1]+(S.mem[1]?' (#'+S.mem[3]+', '+S.mem[2]+')':'')],[t('memi'),S.mem[4]+' / '+S.mem[5]],[t('memp'),S.mem[6]+' / '+S.mem[7]]]:[]).map(r=>{
     const d=document.createElement('div');d.className='row';r.forEach(x=>{const e=document.createElement('span');e.textContent=x;d.append(e)});d.lastChild.style.textAlign='right';return d}))}
 $('dclear').onclick=()=>send('c','c 1');
 function values(){

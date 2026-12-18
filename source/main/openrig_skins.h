@@ -41,6 +41,9 @@ void openrig_skins_init(void);
 
 // Pictures in the skins partition, 0 when it is empty
 uint8_t openrig_skins_count(void);
+// For the diagnostics: how many pictures could not be loaded, and why the last one could not
+// (1: no index, 2: not a picture, 3: no memory)
+void openrig_skin_failures(uint16_t* count, uint8_t* reason, uint8_t* index);
 
 // Scales picture "index" into the box. Returns 0 when there is no such picture.
 uint8_t openrig_skin_load(OpenRigSkin* skin, uint8_t index, uint16_t max_width, uint16_t max_height);

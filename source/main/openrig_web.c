@@ -125,6 +125,20 @@ static void build_state(Json* json, const OpenRigStatus* status)
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
     // the page shows the settings of the IK firmware
     json_add(json, "],\"ik\":1");
+    {
+        uint16_t fails;
+        uint8_t reason;
+        uint8_t index;
+
+        // pictures and memory, for the diagnostics: pictures in the partition, failed loads, the last reason,
+        // the index, free internal memory and its lowest, free picture memory and its lowest, all in KB
+        openrig_skin_failures(&fails, &reason, &index);
+        json_add(json, ",\"mem\":[%u,%u,%u,%u,%u,%u,%u,%u]", openrig_skins_count(), (unsigned)fails, reason, index,
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                 (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+                 (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024));
+    }
     json_add(json, ",\"lang\":%u,\"langs\":[", openrig_settings_language());
 #else
     json_add(json, "],\"lang\":%u,\"langs\":[", openrig_settings_language());

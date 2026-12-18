@@ -1663,7 +1663,15 @@ static void openrig_ui_style_tile(lv_obj_t* card, lv_obj_t* image, lv_obj_t* cab
 {
     // a switched off effect is dimmed, like an unlit pedal
     lv_obj_set_style_img_opa(image, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
-    lv_obj_set_style_opa(cab, on ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
+    // no opacity here: it makes LVGL draw the cab in a layer of its own
+    if (lv_obj_get_child_cnt(cab) > 0)
+    {
+        lv_obj_t* cloth = lv_obj_get_child(cab, 0);
+
+        lv_obj_set_style_bg_color(cab, lv_color_hex(on ? 0x1A1714 : 0x0E0C0B), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(cloth, lv_color_hex(on ? 0x4A2E24 : 0x1E1411), LV_PART_MAIN);
+        lv_obj_set_style_bg_grad_color(cloth, lv_color_hex(on ? 0x2E1C16 : 0x140C0A), LV_PART_MAIN);
+    }
     lv_obj_set_style_border_color(card, lv_color_hex(on ? OPENRIG_UI_COLOR_LINE : 0x1C1814), LV_PART_MAIN);
     if (label != NULL)
         openrig_ui_set_text_color(label, on ? OPENRIG_UI_COLOR_TEXT : OPENRIG_UI_COLOR_ICON_OFF);

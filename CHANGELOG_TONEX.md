@@ -3,6 +3,14 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-18
+
+### Added
+- Phone panel, Pedal page: the number of pictures, how many failed to load and why, and the free memory.
+
+### Changed
+- A switched off cab is dimmed with colours, not with opacity.
+
 ## [1.0.1] - 2026-12-18
 
 ### Added

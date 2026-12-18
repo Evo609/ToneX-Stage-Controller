@@ -1,11 +1,18 @@
-# ToneX Stage Controller 1.0.1
+# ToneX Stage Controller 1.0.2
 
 Released 18 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 The touch interface of the OpenRig Controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.1
+## What is new in 1.0.2
+
+- **Diagnostics for the pictures and the memory**: phone panel, Pedal page, Power and display now also shows how
+  many pictures could not be loaded and why, and how much memory is free. If the amp choice is empty or the
+  controller restarts, these lines and "Last start" say where to look.
+- A switched off cab is dimmed with colours instead of transparency, which is lighter for the display.
+
+## What was new in 1.0.1
 
 - **Start is faster**: the controller reads the current preset first and is ready after one answer. The names of
   the other presets follow in the background.
@@ -58,6 +65,13 @@ find.
 # Polski
 
 Wydanie z 18 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+
+## Co nowego w 1.0.2
+
+- **Diagnostyka obrazków i pamięci**: panel w telefonie, strona Pedał, Zasilanie i ekran pokazuje teraz także, ile
+  obrazków nie udało się wczytać i dlaczego, oraz ile pamięci jest wolnej. Gdy wybór wzmacniacza jest pusty albo
+  sterownik się restartuje, te wiersze i „Ostatni start” wskazują, gdzie szukać.
+- Wyłączona kolumna jest przyciemniana kolorami zamiast przezroczystością, co mniej obciąża ekran.
 
 ## Co nowego w 1.0.1
 

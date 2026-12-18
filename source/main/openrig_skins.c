@@ -212,6 +212,25 @@ static void scale_down(const uint8_t* source, uint32_t source_w, uint32_t source
     }
 }
 
+static uint16_t failure_count;
+static uint8_t failure_reason;
+static uint8_t failure_index;
+
+void openrig_skin_failures(uint16_t* count, uint8_t* reason, uint8_t* index)
+{
+    *count = failure_count;
+    *reason = failure_reason;
+    *index = failure_index;
+}
+
+static uint8_t failed(uint8_t index, uint8_t reason)
+{
+    failure_count++;
+    failure_reason = reason;
+    failure_index = index;
+    return 0;
+}
+
 uint8_t openrig_skin_load(OpenRigSkin* skin, uint8_t index, uint16_t max_width, uint16_t max_height)
 {
     lv_img_header_t header;
@@ -223,13 +242,13 @@ uint8_t openrig_skin_load(OpenRigSkin* skin, uint8_t index, uint16_t max_width, 
         return 1;
     skin->valid = 0;
     if (index >= skin_count)
-        return 0;
+        return failed(index, 1);
 
     memcpy(&header, &skin_data[toc[index].offset], sizeof(header));
     if ((header.cf != LV_IMG_CF_TRUE_COLOR_ALPHA) || (header.w == 0) || (header.h == 0) ||
         (header.w > IMAGE_MAX_SIZE) || (header.h > IMAGE_MAX_SIZE) ||
         ((sizeof(header) + (header.w * header.h * BYTES_PER_PIXEL)) > toc[index].size))
-        return 0;
+        return failed(index, 2);
 
     width = header.w;
     height = header.h;
@@ -253,7 +272,7 @@ uint8_t openrig_skin_load(OpenRigSkin* skin, uint8_t index, uint16_t max_width, 
         skin->capacity = 0;
         skin->data = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
         if (skin->data == NULL)
-            return 0;
+            return failed(index, 3);
         skin->capacity = size;
     }
 
