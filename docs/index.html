@@ -59,6 +59,10 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 .wifi{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
 .wifi>span{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
 .wifi i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.quick{margin-top:12px}.quick .btn{padding:9px 16px;font-size:14px}
+.rel .card .btn{display:block;text-align:center;margin-top:12px}.rel .card .btn.sec{font-weight:500}
+.rel details{margin-top:12px}.rel summary{cursor:pointer;color:var(--acc2);font-size:14px}
+.rel .what{color:var(--dim);font-size:14px;margin:4px 0 0}
 .rel{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .rel .card h3{display:flex;justify-content:space-between;gap:8px}
 .rel .ver{color:var(--text)}
@@ -92,6 +96,11 @@ html[lang=en] span[data-l=en],html[lang=pl] span[data-l=pl]{display:inline}
   <div class="btns">
     <a class="btn main" href="#download"><span data-l="en">Download</span><span data-l="pl">Pobierz</span></a>
     <a class="btn" href="#" id="repoLink">GitHub</a>
+  </div>
+  <div class="btns quick">
+    <a class="btn" href="#download" id="q-app"><span data-l="en">Android app (APK)</span><span data-l="pl">Aplikacja na Androida (APK)</span></a>
+    <a class="btn" href="#download" id="q-43"><span data-l="en">Controller 4.3B</span><span data-l="pl">Sterownik 4.3B</span></a>
+    <a class="btn" href="#download" id="q-169"><span data-l="en">Controller 1.69″</span><span data-l="pl">Sterownik 1,69″</span></a>
   </div>
   <img class="shot" src="tonex-stage/stage.png" alt="Stage page of the 4.3B edition">
   <div class="credit">
@@ -234,9 +243,15 @@ html[lang=en] span[data-l=en],html[lang=pl] span[data-l=pl]{display:inline}
   document.getElementById('allRel').href=base?base+'releases':'#';
 
   var groups=[
-    {key:'tonex-ws43b-',name:'Controller 4.3B',en:'Windows, macOS, raw .bin',pl:'Windows, macOS, pliki .bin'},
-    {key:'tonex-ws169l-',name:'Controller 1.69″',en:'Windows, macOS, raw .bin',pl:'Windows, macOS, pliki .bin'},
-    {key:'app-',name:'Android app',en:'APK',pl:'APK'}];
+    {key:'tonex-ws43b-',name:'Controller 4.3B',id:'dl-43',q:'q-43',
+      en:'Firmware for the touch edition. Download the uploader for your computer, plug the board in over USB and follow the steps in Install below.',
+      pl:'Firmware dla wersji dotykowej. Pobierz uploader dla swojego komputera, podłącz płytkę kablem USB i wykonaj kroki z sekcji Instalacja niżej.'},
+    {key:'tonex-ws169l-',name:'Controller 1.69″',id:'dl-169',q:'q-169',
+      en:'Firmware for the 1.69 inch edition (landscape, no touch). Download the uploader for your computer, plug the board in over USB and follow the steps in Install below.',
+      pl:'Firmware dla wersji 1,69″ (pozioma, bez dotyku). Pobierz uploader dla swojego komputera, podłącz płytkę kablem USB i wykonaj kroki z sekcji Instalacja niżej.'},
+    {key:'app-',name:'Android app',id:'dl-app',q:'q-app',
+      en:'ToneX Stage for Android 10 or newer. Download the APK and allow installation from this source.',
+      pl:'ToneX Stage na Androida 10 lub nowszego. Pobierz APK i zezwól na instalację z tego źródła.'}];
   var box=document.getElementById('rel');
   function size(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB'}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -251,10 +266,30 @@ html[lang=en] span[data-l=en],html[lang=pl] span[data-l=pl]{display:inline}
       var r=list.filter(function(x){return !x.draft&&x.tag_name.indexOf(g.key)===0})[0];
       if(!r)return;
       var ver=r.tag_name.slice(g.key.length).replace(/^v/,'');
-      out+='<div class="card"><h3><span>'+g.name+'</span><span class="ver">'+esc(ver)+'</span></h3>'+
-        '<p class="muted">'+new Date(r.published_at).toLocaleDateString(html.lang==='pl'?'pl-PL':'en-GB')+'</p><ul>'+
-        r.assets.map(function(a){return '<li><a href="'+a.browser_download_url+'">'+esc(a.name)+'</a><span>'+size(a.size)+'</span></li>'}).join('')+
-        '</ul><p style="margin-top:10px"><a href="'+r.html_url+'"><span data-l="en">Release notes</span><span data-l="pl">Opis wydania</span></a></p></div>';
+      var as=r.assets, pick=function(re){return as.filter(function(x){return re.test(x.name)})[0]};
+      var win=pick(/Windows.*\.rar$/i), macA=pick(/AppleSilicon.*\.zip$/i), macI=pick(/macOS-Intel.*\.zip$/i), apk=pick(/\.apk$/i);
+      var btn=function(a,cls,en,pl){return '<a class="btn '+cls+'" href="'+a.browser_download_url+'"><span data-l="en">'+en+'</span><span data-l="pl">'+pl+'</span> <small>('+size(a.size)+')</small></a>'};
+      var main='', mainAsset=null;
+      if(apk){mainAsset=apk;main=btn(apk,'main','Download APK','Pobierz APK')}
+      else{
+        if(win){mainAsset=win;main+=btn(win,'main','Download for Windows','Pobierz dla Windows')}
+        if(macA){main+=btn(macA,'sec','Download for macOS (Apple Silicon)','Pobierz dla macOS (Apple Silicon)')}
+        if(macI){main+=btn(macI,'sec','Download for macOS (Intel)','Pobierz dla macOS (Intel)')}
+        if(!macA&&!macI)main+='<p class="muted" style="margin-top:8px"><span data-l="en">macOS package: not published yet.</span><span data-l="pl">Paczka na macOS: jeszcze nie opublikowana.</span></p>';
+      }
+      var label=function(n){
+        if(/SHA256/i.test(n))return '<span data-l="en">Checksums</span><span data-l="pl">Sumy kontrolne</span>';
+        if(/full\.bin$/i.test(n))return '<span data-l="en">Full image (.bin, first flash)</span><span data-l="pl">Pełny obraz (.bin, pierwsze wgranie)</span>';
+        if(/update.*\.bin$/i.test(n))return '<span data-l="en">Update only (.bin)</span><span data-l="pl">Sama aktualizacja (.bin)</span>';
+        return esc(n)};
+      var others=as.filter(function(x){return x!==mainAsset&&x!==macA&&x!==macI});
+      out+='<div class="card" id="'+g.id+'"><h3><span>'+g.name+'</span><span class="ver">'+esc(ver)+'</span></h3>'+
+        '<p class="muted">'+new Date(r.published_at).toLocaleDateString(html.lang==='pl'?'pl-PL':'en-GB')+'</p>'+
+        '<p class="what"><span data-l="en">'+g.en+'</span><span data-l="pl">'+g.pl+'</span></p>'+main+
+        (others.length?'<details><summary><span data-l="en">Other files</span><span data-l="pl">Pozostałe pliki</span></summary><ul>'+
+        others.map(function(a){return '<li><a href="'+a.browser_download_url+'">'+label(a.name)+'</a><span>'+size(a.size)+'</span></li>'}).join('')+'</ul></details>':'')+
+        '<p style="margin-top:10px"><a href="'+r.html_url+'"><span data-l="en">Release notes</span><span data-l="pl">Opis wydania</span></a></p></div>';
+      var qb=document.getElementById(g.q); if(qb)qb.href='#'+g.id;
     });
     if(out)box.innerHTML=out;else empty('<span data-l="en">No release published yet.</span><span data-l="pl">Nie ma jeszcze opublikowanych wydań.</span>');
   }).catch(function(){
