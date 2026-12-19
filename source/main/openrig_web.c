@@ -19,6 +19,7 @@ limitations under the License.
 #include "midi_helper.h"
 
 #include <stdarg.h>
+#include <sys/param.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,6 +27,14 @@ limitations under the License.
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#endif
 
 #include "openrig_buttons.h"
 #include "openrig_catalog.h"
@@ -305,6 +314,343 @@ static esp_err_t page_handler(httpd_req_t* req)
     return httpd_resp_send(req, (const char*)page_start, page_end - page_start);
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// What the app may back up and restore: the settings of TonexOneController and of this edition
+static const char* const backup_namespaces[] = { "storage", "tonexstage" };
+#define BACKUP_HEADER       "TONEXSTAGE-BACKUP 1 "
+#define BACKUP_MAX          (64 * 1024)
+#define OTA_CHUNK           4096
+
+static uint8_t from_panel(httpd_req_t* req)
+{
+    // Only the panel and the app send this header; a page from another site cannot
+    return (httpd_req_get_hdr_value_len(req, "X-Panel") > 0) || (httpd_req_get_hdr_value_len(req, "X-OpenRig") > 0);
+}
+
+static void restart_task(void* arg)
+{
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(1500));
+    esp_restart();
+}
+
+static void restart_soon(void)
+{
+    xTaskCreate(restart_task, "restart", 2048, NULL, 5, NULL);
+}
+
+static const char* nvs_type_name(nvs_type_t type)
+{
+    switch (type)
+    {
+        case NVS_TYPE_U8: return "u8";
+        case NVS_TYPE_I8: return "i8";
+        case NVS_TYPE_U16: return "u16";
+        case NVS_TYPE_I16: return "i16";
+        case NVS_TYPE_U32: return "u32";
+        case NVS_TYPE_I32: return "i32";
+        case NVS_TYPE_U64: return "u64";
+        case NVS_TYPE_I64: return "i64";
+        case NVS_TYPE_STR: return "str";
+        case NVS_TYPE_BLOB: return "blob";
+        default: return NULL;
+    }
+}
+
+// One entry as a line: namespace, key, type and the value as hex
+static size_t backup_line(nvs_handle_t handle, const char* space, const nvs_entry_info_t* info, char* line, size_t size,
+                          uint8_t* data, size_t data_size)
+{
+    const char* type = nvs_type_name(info->type);
+    size_t length = 0;
+    size_t used;
+    uint64_t number = 0;
+    esp_err_t err = ESP_FAIL;
+
+    if (type == NULL)
+        return 0;
+    switch (info->type)
+    {
+        case NVS_TYPE_U8: err = nvs_get_u8(handle, info->key, (uint8_t*)&number); length = 1; break;
+        case NVS_TYPE_I8: err = nvs_get_i8(handle, info->key, (int8_t*)&number); length = 1; break;
+        case NVS_TYPE_U16: err = nvs_get_u16(handle, info->key, (uint16_t*)&number); length = 2; break;
+        case NVS_TYPE_I16: err = nvs_get_i16(handle, info->key, (int16_t*)&number); length = 2; break;
+        case NVS_TYPE_U32: err = nvs_get_u32(handle, info->key, (uint32_t*)&number); length = 4; break;
+        case NVS_TYPE_I32: err = nvs_get_i32(handle, info->key, (int32_t*)&number); length = 4; break;
+        case NVS_TYPE_U64: err = nvs_get_u64(handle, info->key, &number); length = 8; break;
+        case NVS_TYPE_I64: err = nvs_get_i64(handle, info->key, (int64_t*)&number); length = 8; break;
+        case NVS_TYPE_STR:
+            length = data_size;
+            err = nvs_get_str(handle, info->key, (char*)data, &length);
+            if ((err == ESP_OK) && (length > 0))
+                length--;
+            break;
+        case NVS_TYPE_BLOB:
+            length = data_size;
+            err = nvs_get_blob(handle, info->key, data, &length);
+            break;
+        default:
+            break;
+    }
+    if (err != ESP_OK)
+        return 0;
+    if ((info->type != NVS_TYPE_STR) && (info->type != NVS_TYPE_BLOB))
+        memcpy(data, &number, length);
+    used = (size_t)snprintf(line, size, "%s\t%s\t%s\t", space, info->key, type);
+    if (used + (length * 2) + 2 > size)
+        return 0;
+    for (size_t index = 0; index < length; index++)
+        used += (size_t)snprintf(line + used, size - used, "%02x", data[index]);
+    line[used++] = '\n';
+    line[used] = 0;
+    return used;
+}
+
+static esp_err_t backup_handler(httpd_req_t* req)
+{
+    const esp_app_desc_t* app = esp_app_get_description();
+    char* line;
+    uint8_t* data;
+    char header[96];
+
+    if (!from_panel(req))
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the app");
+    line = heap_caps_malloc(BACKUP_MAX / 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    data = heap_caps_malloc(BACKUP_MAX / 8, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if ((line == NULL) || (data == NULL))
+    {
+        heap_caps_free(line);
+        heap_caps_free(data);
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "No memory");
+    }
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"tonex-stage.backup\"");
+    snprintf(header, sizeof(header), BACKUP_HEADER "%s\n", app->version);
+    httpd_resp_send_chunk(req, header, HTTPD_RESP_USE_STRLEN);
+    for (size_t space = 0; space < (sizeof(backup_namespaces) / sizeof(backup_namespaces[0])); space++)
+    {
+        nvs_iterator_t it = NULL;
+        nvs_handle_t handle;
+
+        if (nvs_open(backup_namespaces[space], NVS_READONLY, &handle) != ESP_OK)
+            continue;
+        esp_err_t err = nvs_entry_find(NVS_DEFAULT_PART_NAME, backup_namespaces[space], NVS_TYPE_ANY, &it);
+        while ((err == ESP_OK) && (it != NULL))
+        {
+            nvs_entry_info_t info;
+            size_t length;
+
+            nvs_entry_info(it, &info);
+            length = backup_line(handle, backup_namespaces[space], &info, line, BACKUP_MAX / 4, data, BACKUP_MAX / 8);
+            if (length > 0)
+                httpd_resp_send_chunk(req, line, length);
+            err = nvs_entry_next(&it);
+        }
+        nvs_release_iterator(it);
+        nvs_close(handle);
+    }
+    heap_caps_free(line);
+    heap_caps_free(data);
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static uint8_t hex_value(char c)
+{
+    if ((c >= '0') && (c <= '9'))
+        return (uint8_t)(c - '0');
+    if ((c >= 'a') && (c <= 'f'))
+        return (uint8_t)(c - 'a' + 10);
+    if ((c >= 'A') && (c <= 'F'))
+        return (uint8_t)(c - 'A' + 10);
+    return 0xFF;
+}
+
+// One line back into the settings; 0 when it is not one of ours
+static uint8_t restore_line(char* line, uint8_t* data, size_t data_size)
+{
+    char* fields[4];
+    size_t length;
+    nvs_handle_t handle;
+    esp_err_t err = ESP_FAIL;
+    uint64_t number = 0;
+    uint8_t allowed = 0;
+
+    for (uint8_t index = 0; index < 4; index++)
+    {
+        fields[index] = line;
+        line = (index < 3) ? strchr(line, '\t') : NULL;
+        if ((index < 3) && (line == NULL))
+            return 0;
+        if (line != NULL)
+            *line++ = 0;
+    }
+    for (size_t space = 0; space < (sizeof(backup_namespaces) / sizeof(backup_namespaces[0])); space++)
+        allowed |= strcmp(fields[0], backup_namespaces[space]) == 0;
+    length = strlen(fields[3]) / 2;
+    if (!allowed || (strlen(fields[1]) >= NVS_KEY_NAME_MAX_SIZE) || (length + 1 > data_size))
+        return 0;
+    for (size_t index = 0; index < length; index++)
+    {
+        uint8_t high = hex_value(fields[3][index * 2]);
+        uint8_t low = hex_value(fields[3][(index * 2) + 1]);
+
+        if ((high > 15) || (low > 15))
+            return 0;
+        data[index] = (uint8_t)((high << 4) | low);
+    }
+    data[length] = 0;
+    if (length <= 8)
+        memcpy(&number, data, length);
+    if (nvs_open(fields[0], NVS_READWRITE, &handle) != ESP_OK)
+        return 0;
+    if (strcmp(fields[2], "u8") == 0) err = nvs_set_u8(handle, fields[1], (uint8_t)number);
+    else if (strcmp(fields[2], "i8") == 0) err = nvs_set_i8(handle, fields[1], (int8_t)number);
+    else if (strcmp(fields[2], "u16") == 0) err = nvs_set_u16(handle, fields[1], (uint16_t)number);
+    else if (strcmp(fields[2], "i16") == 0) err = nvs_set_i16(handle, fields[1], (int16_t)number);
+    else if (strcmp(fields[2], "u32") == 0) err = nvs_set_u32(handle, fields[1], (uint32_t)number);
+    else if (strcmp(fields[2], "i32") == 0) err = nvs_set_i32(handle, fields[1], (int32_t)number);
+    else if (strcmp(fields[2], "u64") == 0) err = nvs_set_u64(handle, fields[1], number);
+    else if (strcmp(fields[2], "i64") == 0) err = nvs_set_i64(handle, fields[1], (int64_t)number);
+    else if (strcmp(fields[2], "str") == 0) err = nvs_set_str(handle, fields[1], (const char*)data);
+    else if (strcmp(fields[2], "blob") == 0) err = nvs_set_blob(handle, fields[1], data, length);
+    if (err == ESP_OK)
+        err = nvs_commit(handle);
+    nvs_close(handle);
+    return err == ESP_OK;
+}
+
+static esp_err_t restore_handler(httpd_req_t* req)
+{
+    char* text;
+    uint8_t* data;
+    size_t received = 0;
+    unsigned restored = 0;
+    char reply[48];
+
+    if (!from_panel(req))
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the app");
+    if ((req->content_len == 0) || (req->content_len >= BACKUP_MAX))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad backup");
+    text = heap_caps_malloc(BACKUP_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    data = heap_caps_malloc(BACKUP_MAX / 8, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if ((text == NULL) || (data == NULL))
+    {
+        heap_caps_free(text);
+        heap_caps_free(data);
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "No memory");
+    }
+    while (received < req->content_len)
+    {
+        int part = httpd_req_recv(req, text + received, req->content_len - received);
+
+        if (part == HTTPD_SOCK_ERR_TIMEOUT)
+            continue;
+        if (part <= 0)
+            break;
+        received += (size_t)part;
+    }
+    text[received] = 0;
+    if ((received != req->content_len) || (strncmp(text, BACKUP_HEADER, strlen(BACKUP_HEADER)) != 0))
+    {
+        heap_caps_free(text);
+        heap_caps_free(data);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad backup");
+    }
+    for (char* line = strchr(text, '\n'); line != NULL; )
+    {
+        char* next;
+
+        line++;
+        next = strchr(line, '\n');
+        if (next != NULL)
+            *next = 0;
+        if (*line != 0)
+            restored += restore_line(line, data, BACKUP_MAX / 8);
+        line = next;
+    }
+    heap_caps_free(text);
+    heap_caps_free(data);
+    snprintf(reply, sizeof(reply), "ok %u", restored);
+    httpd_resp_send(req, reply, HTTPD_RESP_USE_STRLEN);
+    // the settings are read at start
+    restart_soon();
+    return ESP_OK;
+}
+
+// A new firmware from the app: written to the other app partition, started after a check
+static esp_err_t ota_handler(httpd_req_t* req)
+{
+    const esp_partition_t* target = esp_ota_get_next_update_partition(NULL);
+    const esp_app_desc_t* running = esp_app_get_description();
+    esp_ota_handle_t ota = 0;
+    char* chunk;
+    size_t received = 0;
+    uint8_t started = 0;
+    esp_err_t err = ESP_OK;
+    const char* problem = NULL;
+    char prefix[32];
+
+    if (!from_panel(req))
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Use the app");
+    if (target == NULL)
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "This layout has no room for an update");
+    if ((req->content_len < 1024) || (req->content_len > target->size))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Wrong size");
+    chunk = heap_caps_malloc(OTA_CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (chunk == NULL)
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "No memory");
+    // the version starts with the edition and the board, as "tonex-ws43b-": only the same board is taken
+    snprintf(prefix, sizeof(prefix), "%s", running->version);
+    if (strrchr(prefix, '-') != NULL)
+        strrchr(prefix, '-')[1] = 0;
+
+    while ((received < req->content_len) && (problem == NULL))
+    {
+        int part = httpd_req_recv(req, chunk, MIN(OTA_CHUNK, req->content_len - received));
+
+        if (part == HTTPD_SOCK_ERR_TIMEOUT)
+            continue;
+        if (part <= 0)
+        {
+            problem = "Connection lost";
+            break;
+        }
+        if (!started)
+        {
+            // image header 24, segment header 8, then the description: its version at 16
+            if ((part < 80) || (chunk[0] != 0xE9) || (strncmp(chunk + 48, prefix, strlen(prefix)) != 0))
+            {
+                problem = "Not a firmware for this controller";
+                break;
+            }
+            err = esp_ota_begin(target, OTA_WITH_SEQUENTIAL_WRITES, &ota);
+            if (err != ESP_OK)
+            {
+                problem = "Cannot start the update";
+                break;
+            }
+            started = 1;
+        }
+        err = esp_ota_write(ota, chunk, (size_t)part);
+        if (err != ESP_OK)
+            problem = "Write failed";
+        received += (size_t)part;
+    }
+    heap_caps_free(chunk);
+    if (started && (problem != NULL))
+        esp_ota_abort(ota);
+    if ((problem == NULL) && ((err = esp_ota_end(ota)) != ESP_OK))
+        problem = "The firmware did not pass the check";
+    if ((problem == NULL) && (esp_ota_set_boot_partition(target) != ESP_OK))
+        problem = "Cannot select the new firmware";
+    if (problem != NULL)
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, problem);
+    httpd_resp_send(req, "ok", 2);
+    restart_soon();
+    return ESP_OK;
+}
+#endif
+
 void openrig_web_register(httpd_handle_t server)
 {
     static const httpd_uri_t handlers[OPENRIG_WEB_HANDLERS] =
@@ -314,6 +660,9 @@ void openrig_web_register(httpd_handle_t server)
         { .uri = "/stage", .method = HTTP_GET, .handler = page_handler },
         { .uri = "/stage/state", .method = HTTP_GET, .handler = state_handler },
         { .uri = "/stage/set", .method = HTTP_POST, .handler = command_handler },
+        { .uri = "/stage/ota", .method = HTTP_POST, .handler = ota_handler },
+        { .uri = "/stage/backup", .method = HTTP_GET, .handler = backup_handler },
+        { .uri = "/stage/restore", .method = HTTP_POST, .handler = restore_handler },
 #else
         { .uri = "/openrig", .method = HTTP_GET, .handler = page_handler },
         { .uri = "/openrig/state", .method = HTTP_GET, .handler = state_handler },

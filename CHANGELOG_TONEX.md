@@ -3,6 +3,18 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-19
+
+### Added
+- Firmware update over Wi-Fi: POST /stage/ota, written to the other app slot, checked, then started.
+- Settings backup and restore: GET /stage/backup, POST /stage/restore (NVS namespaces "storage" and "tonexstage").
+- Phone panel: previous and next preset arrows, and a horizontal swipe changes the preset.
+
+### Changed
+- Flash layout: two app slots of 4 MB (ota_0, ota_1) and the pictures at 0x810000. Install once with the uploader;
+  its Update keeps the settings when the layout of an earlier version differs.
+- The access point stays on while a phone is connected and 90 s after the last one left (it stopped at once).
+
 ## [1.0.11] - 2026-12-19
 
 ### Fixed

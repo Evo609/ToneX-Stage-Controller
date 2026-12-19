@@ -10,6 +10,9 @@ main{max-width:640px;margin:auto;padding:12px 16px}
 header{max-width:640px;margin:auto;padding:16px 16px 0}
 h1{margin:0;font-size:26px;overflow-wrap:anywhere}h1 b{color:var(--accent);margin-right:8px}
 #info{color:var(--muted);min-height:22px}
+.top{display:flex;align-items:center;gap:10px}.top h1{flex:1;min-width:0}
+.arrow{min-width:52px;min-height:52px;padding:0;font-size:20px;color:var(--accent);flex:none}
+.arrow:disabled,.other .arrow{visibility:hidden}
 section{display:none}section.on{display:block}
 button,select{font:inherit;color:inherit;background:var(--off);border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 12px}
 button.on{border:2px solid var(--accent);background:#45291d}
@@ -28,7 +31,7 @@ nav{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid
 nav button{flex:1;max-width:150px;padding:8px 4px}
 a{color:var(--accent)}
 </style></head><body>
-<header><h1><b id="num"></b><span id="name"></span></h1><div id="info" role="status" data-t="connecting"></div></header>
+<header><div class="top"><button class="arrow" id="prevp" aria-label="prev">&#9664;</button><h1><b id="num"></b><span id="name"></span></h1><button class="arrow" id="nextp" aria-label="next">&#9654;</button></div><div id="info" role="status" data-t="connecting"></div></header>
 <main>
 <section id="presety" class="on"><div class="grid" id="presets"></div><div class="card" id="ampcard" hidden></div></section>
 <section id="brzmienie"><div class="card" id="tone"></div></section>
@@ -176,6 +179,15 @@ function texts(){
 let seen=null;
 let S=null,busy=0,shape='',pending={},timer=0;
 // One request per control at a time, always ending with the newest value
+// the previous or the next preset that holds a sound, round the end
+function step(d){
+  if(!S||!S.ready||!S.presets.length)return;const n=S.presets.length;
+  for(let k=1;k<=n;k++){const i=(S.slot+d*k+n*k)%n;if(S.presets[i].on){send('s','s '+i);if(navigator.vibrate)navigator.vibrate(15);return}}}
+// a swipe left or right anywhere but on a slider changes the preset, as on the controller
+(()=>{let x=null,y=0,ok=false;
+  addEventListener('touchstart',e=>{const t0=e.touches[0];ok=e.touches.length==1&&!document.body.classList.contains('other')&&!e.target.closest('input,select');x=t0.clientX;y=t0.clientY},{passive:true});
+  addEventListener('touchend',e=>{if(!ok||x===null)return;const t0=e.changedTouches[0],dx=t0.clientX-x,dy=t0.clientY-y;x=null;
+    if(Math.abs(dx)>70&&Math.abs(dy)<Math.abs(dx)*0.5)step(dx<0?1:-1)},{passive:true})})();
 async function send(key,cmd){
   if(key in pending){pending[key]=cmd;return}
   pending[key]=null;
@@ -287,7 +299,7 @@ async function load(){
   if(!busy&&!Object.keys(pending).length&&!document.hidden){
     try{const r=await fetch(BASE+'/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();
       if(!busy&&!Object.keys(pending).length){const was=S&&S.ik;S=n;if((S.lang!=null&&S.lang!=lang)||(!!S.ik!=!!was)){if(S.lang!=null)lang=S.lang;texts();shape=''}
-        $('num').textContent=S.ready?S.slot+1:'';$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):EDITION;
+        $('num').textContent=S.ready?S.slot+1:'';$('prevp').disabled=$('nextp').disabled=!S.ready;$('name').textContent=S.ready?(S.presets[S.slot]||{}).name||t('unnamed'):EDITION;
         $('info').textContent=S.ik?(S.ready?t('ikok'):S.connected?t('iksync'):t('waiting')):S.ready?t('connected')+' '+S.fw:S.connected?t('noreply'):t('waiting');
         // rebuild only when names or models change, so open details and focus survive
         const k=JSON.stringify([S.map,S.presets,S.blocks.map(b=>[b.id,b.model,b.category])]);
@@ -296,9 +308,12 @@ async function load(){
   clearTimeout(timer);timer=setTimeout(load,1500)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.v));
+  // the arrows and the swipe belong to the main view only
+  document.body.classList.toggle('other',b.dataset.v!='presety');
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 $('name').textContent=EDITION;texts();load();
 // a page brought back with the Back button has stopped timers: ask again at once
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+$('prevp').onclick=()=>step(-1);$('nextp').onclick=()=>step(1);
 </script></body></html>

@@ -23,7 +23,12 @@ limitations under the License.
 extern "C" {
 #endif
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// the panel, its state and commands, and for the app: firmware update, settings backup and restore
+#define OPENRIG_WEB_HANDLERS    6
+#else
 #define OPENRIG_WEB_HANDLERS    3
+#endif
 
 // Register before the wildcard file handler
 void openrig_web_register(httpd_handle_t server);

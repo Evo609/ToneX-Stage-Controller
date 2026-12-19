@@ -82,6 +82,19 @@ static int s_retry_num = 0;
 static int wifi_connect_status = 0;
 static const char *TAG = "wifi_config";
 static uint8_t client_connected = 0;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// set when the last phone left: the access point waits a while for it to come back
+static volatile uint8_t ap_rearm = 0;
+// how long the access point stays on after the last phone left
+#define AP_GRACE_MSEC   90000
+
+static uint8_t stations_connected(void)
+{
+    wifi_sta_list_t list;
+
+    return (esp_wifi_ap_get_sta_list(&list) == ESP_OK) ? (list.num > 0) : 0;
+}
+#endif
 static httpd_handle_t http_server = NULL;
 static httpd_config_t http_config = HTTPD_DEFAULT_CONFIG();
 static EventGroupHandle_t s_wifi_event_group;
@@ -2008,6 +2021,14 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base, int32_t e
     {
         wifi_event_ap_stadisconnected_t* event = (wifi_event_ap_stadisconnected_t*) event_data;
         ESP_LOGI(TAG, "station "MACSTR" leave, AID=%d", MAC2STR(event->mac), event->aid);
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        // a phone drops off for a moment when it scans: the access point stays on while any phone
+        // is connected, and a while after the last one left
+        client_connected = stations_connected();
+        control_set_wifi_status(client_connected);
+        if (!client_connected)
+            ap_rearm = 1;
+#else
         client_connected = 0;
         control_set_wifi_status(0);
 
@@ -2016,6 +2037,7 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base, int32_t e
             ESP_LOGI(TAG, "Wifi config stopping");
             wifi_kill_all();
         }
+#endif
     }
     else if ((event_base == WIFI_EVENT) && (event_id == WIFI_EVENT_STA_START))
     {
@@ -2469,6 +2491,15 @@ static void wifi_config_task(void *arg)
     {
         if (wifi_mode == WIFI_MODE_ACCESS_POINT_TIMED)
         {            
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+            if (ap_rearm)
+            {
+                // check again AP_GRACE_MSEC from now
+                ap_rearm = 0;
+                wifi_kill_checked = 0;
+                tick_timer = xTaskGetTickCount() - pdMS_TO_TICKS(180000 - AP_GRACE_MSEC);
+            }
+#endif
             if (wifi_kill_checked == 0)
             {
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE

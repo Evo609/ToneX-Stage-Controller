@@ -144,13 +144,15 @@ async function connect() {
 async function inspect() {
   const table = (await unpack("table")).slice(0, TABLE_SIZE);
   const image = new Uint8Array(TABLE_SIZE).fill(0xff); image.set(table);
-  found = { table: same(await loader.readFlash(TABLE_AT, TABLE_SIZE), image), version: null, whole: true };
+  found = { table: same(await loader.readFlash(TABLE_AT, TABLE_SIZE), image), version: null, whole: true, ours: false };
   setBar(0.7);
-  if (found.table) {
+  {
     const desc = await loader.readFlash(DESC_AT, 256);
     // builds before 1.0.0 have no version in the header, they are known by their hash
     const name = String.fromCharCode(...desc.slice(16, 48)).split("\0")[0];
-    found.version = name.startsWith(CFG.prefix) ? name.slice(CFG.prefix.length) : CFG.known[hex(desc.slice(144, 176))] || null;
+    // an earlier version of this edition with another flash layout can still be updated: the settings stay where they are
+    found.ours = name.startsWith(CFG.prefix);
+    found.version = found.ours ? name.slice(CFG.prefix.length) : found.table ? CFG.known[hex(desc.slice(144, 176))] || null : null;
     if (found.version === CFG.number) {
       const part = CFG.parts.find((p) => p.name === "app");
       found.whole = await onPedal(part, padded(await unpack("app")));
@@ -162,7 +164,7 @@ async function inspect() {
 
 function choose() {
   const v = found.version;
-  const clean = !found.table || !v || CFG.reset.includes(v);
+  const clean = (!found.table && !found.ours) || !v || CFG.reset.includes(v);
   const now = v === CFG.number && found.whole;
   const back = !!v && newer(v, CFG.number);
   const update = {
@@ -170,9 +172,9 @@ function choose() {
     run: (b) => (clean || back ? confirm(b, t("updateAsk")) && write(false) : write(false)),
   };
   const full = { name: t("full"), note: t("fullNote"), kind: clean ? "main" : "", run: (b) => confirm(b, t("fullAsk")) && write(true) };
-  const key = !found.table ? "tOther" : !v ? "tUnknown" : clean ? "tOld" : back ? "tNewer" : now ? "tCurrent" : !found.whole ? "tCut" : "tUpdate";
+  const key = !found.table && !found.ours ? "tOther" : !v ? "tUnknown" : clean ? "tOld" : back ? "tNewer" : now ? "tCurrent" : !found.whole ? "tCut" : "tUpdate";
   return { view: "sprawdz", number: v || "?", unit: t("onBoard"), title: t(now ? "already" : "ready"), text: t(key, { v, b: CFG.board }),
-    tiles: found.table ? [update, full] : [full] };
+    tiles: found.table || found.ours ? [update, full] : [full] };
 }
 
 const newer = (a, b) => {
@@ -204,7 +206,8 @@ async function write(full) {
     for (const part of CFG.parts) {
       const data = padded(await unpack(part.name));
       // an update writes only what differs and never touches the settings
-      if (!full && part.name !== "app" && (part.name === "ota" || (await onPedal(part, data)))) continue;
+      // the boot choice is always reset: the application goes to the first slot
+      if (!full && part.name !== "app" && part.name !== "ota" && (await onPedal(part, data))) continue;
       jobs.push({ address: part.at, data, name: part.name });
     }
     if (full) jobs.push({ address: NVS_AT, data: new Uint8Array(NVS_SIZE).fill(0xff), name: "settings" });

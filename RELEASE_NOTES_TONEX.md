@@ -1,11 +1,27 @@
-# ToneX Stage Controller 1.0.11
+# ToneX Stage Controller 1.1.0
 
 Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.0.11
+## What is new in 1.1.0
+
+This version prepares the controller for the **ToneX Stage app for Android**.
+
+- **The Wi-Fi of the controller stays on while a phone is connected**, and for 90 seconds after the last phone
+  left. Before, it went off as soon as the phone dropped off for a moment, which Android does when it scans.
+- **Firmware updates over Wi-Fi**: the flash now holds two places for the firmware. The app sends a new firmware,
+  the controller writes it next to the running one, checks it and starts it. Only a firmware for this board is
+  taken.
+- **Backup of the settings**: the app saves all settings (Wi-Fi, MIDI, buttons and M-Vave Chocolate, amp pictures
+  of the presets, language) to a file on the phone and writes them back.
+- **Phone panel: arrows next to the preset name, and a swipe left or right changes the preset**, as on the
+  display. Empty preset slots are skipped.
+- **Installing this version once from the computer**: because of the new flash layout, use the uploader once.
+  "Update" keeps the settings. After that, updates can come over Wi-Fi.
+
+## What was new in 1.0.11
 
 - Fixed: preset 04 showed only "0". The 4 is the widest digit and the number wrapped to a hidden second line.
 - A smoother preset change: the number, the name and the line under it come in one after another, land with a
@@ -120,7 +136,22 @@ find.
 
 Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.0.11
+## Co nowego w 1.1.0
+
+Ta wersja przygotowuje sterownik do **aplikacji ToneX Stage na Androida**.
+
+- **Wi-Fi sterownika działa, dopóki telefon jest połączony**, i jeszcze 90 sekund po odłączeniu ostatniego
+  telefonu. Wcześniej gasło, gdy telefon na chwilę się rozłączył, co Android robi przy skanowaniu sieci.
+- **Aktualizacja firmware przez Wi-Fi**: flash ma teraz dwa miejsca na firmware. Aplikacja wysyła nową wersję,
+  sterownik zapisuje ją obok działającej, sprawdza i uruchamia. Przyjmuje tylko firmware dla tej płytki.
+- **Kopia ustawień**: aplikacja zapisuje wszystkie ustawienia (Wi-Fi, MIDI, przyciski i M-Vave Chocolate, obrazki
+  wzmacniaczy presetów, język) do pliku w telefonie i potrafi je przywrócić.
+- **Panel w telefonie: strzałki przy nazwie presetu, a przesunięcie palcem w lewo lub w prawo zmienia preset**,
+  jak na ekranie. Puste miejsca są pomijane.
+- **Tę wersję trzeba raz wgrać z komputera**: przez nowy układ flasha użyj programu do wgrywania.
+  „Aktualizuj” zachowuje ustawienia. Kolejne wersje można już wgrywać przez Wi-Fi.
+
+## Co nowego w 1.0.11 (poprzednio)
 
 - Poprawione: przy presecie 04 było widać samo „0”. Czwórka jest najszerszą cyfrą i numer zawijał się do
   niewidocznej drugiej linii.
