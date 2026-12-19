@@ -61,7 +61,7 @@ Switch it off or on without a restart on the Pedal page (4.3B), or by holding **
 
 - **Phone panel:** join the network and open <http://tonex.local/stage>. It is the Stage page, with arrows and a
   swipe for the preset.
-- **ToneX Stage for Android** (from the [releases](../../releases)): joins the controller's network by itself and keeps mobile
+- **ToneX Stage for Android** (version 1.0.7, from the [releases](../../releases); source in [android/ToneXStage](android/ToneXStage)): joins the controller's network by itself and keeps mobile
   data on. It has the Stage page in portrait and landscape, a setlist, the effect and amp editors, the phone panel,
   backup and restore of the settings, firmware update over Wi-Fi (4.3B) and a quick-settings tile. Android 10 or
   newer. It is not on Google Play: allow installation from this source, and if Play Protect warns, choose

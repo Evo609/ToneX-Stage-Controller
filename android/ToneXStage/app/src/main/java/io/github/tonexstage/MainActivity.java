@@ -1,0 +1,1248 @@
+package io.github.tonexstage;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public final class MainActivity extends Activity implements Link.Listener, StageView.Actions, BlockEditor.Actions {
+    static final String EXTRA_CONNECT = "connect";
+    private static final int PICK_FIRMWARE = 11, SAVE_BACKUP = 12, OPEN_BACKUP = 13, PERMISSIONS = 14;
+    private static final String[] AMPS = { "JCM", "Silverface", "ToneX Amp Black", "5150", "Ampeg Chrome", "Fender Tweed Big",
+            "Fender Hot Rod", "Mesa Boogie Dual", "Elegant Blue", "Modern White Plexi", "Roland Jazz", "Orange OR120",
+            "Modern Black Plexi", "Fender Twin", "BA500", "Mesa Mark Wood", "Mesa Mark V", "JTM", "JB Dumble", "Jet City",
+            "AC30", "EVH", "ToneX Amp Red", "Friedman", "Supro", "Diezel", "White Modern", "Wood Amp" };
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Link link;
+    private SharedPreferences prefs;
+    private Rig rig;
+    private int failures;
+    private boolean resumed, busy, stageMode;
+    private int tab;
+    private String backupText;
+    // the preset chosen on the phone, until the controller reports it: a state asked for before shows the old one
+    private int pendingSlot = -1;
+    private long pendingUntil;
+    // the same for effects switched here: block id -> on, and until when it wins over the state
+    private final java.util.Map<Integer, Boolean> pendingOn = new java.util.HashMap<>();
+    private final java.util.Map<Integer, Long> pendingOnUntil = new java.util.HashMap<>();
+    // set when the user went to the Wi-Fi settings of the phone to join the controller there
+    private boolean fromWifiSettings;
+    // the Wi-Fi of the controller was switched off from here: its going is no error
+    private boolean wifiOff;
+
+    private FrameLayout root;
+    private LinearLayout connected;
+    private FrameLayout content;
+    private LinearLayout tabs;
+    private TextView statusLine;
+    private View connectScreen;
+    private TextView connectButton, connectInfo;
+    private final TextView[] steps = new TextView[3];
+    private StageView stage;
+    private WebView panel;
+    private LinearLayout setlistBox;
+    private LinearLayout toolsBox;
+    private TextView versionLine;
+    private BlockEditor editor;
+    // the models and parameters of the blocks, from /stage/catalog; null: the firmware has none
+    private Catalog catalog;
+    private boolean catalogLoading, catalogMissing;
+
+    // ---------------------------------------------------------------- start
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        Ui.init(this);
+        prefs = getSharedPreferences("stage", MODE_PRIVATE);
+        link = new Link(this);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        // Edge-to-edge is enforced (target 35+): the system bars are transparent, so the content keeps clear of them
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+        registerBack();
+        buildConnect();
+        buildConnected();
+        editor = new BlockEditor(this, this);
+        root.addView(editor);
+        showConnect(null);
+        applyOptions();
+        if (getIntent().getBooleanExtra(EXTRA_CONNECT, false) || prefs.getBoolean("auto", true))
+            main.postDelayed(this::startConnect, 300);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra(EXTRA_CONNECT, false) && !link.up())
+            startConnect();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (fromWifiSettings && !link.up()) {
+            fromWifiSettings = false;
+            connecting();
+            link.useCurrent(this, found -> {
+                if (!found) showConnect(Ui.t(
+                        "Telefon nie jest w sieci sterownika albo sterownik nie odpowiada. Połącz się z jego siecią Wi-Fi i wróć.",
+                        "The phone is not on the network of the controller, or it does not answer. Join its Wi-Fi and come back."));
+            });
+        }
+        poll();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        resumed = false;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        link.disconnect();
+        super.onDestroy();
+    }
+
+    /** Back: leaves Stage mode, goes back in the panel, otherwise sends the app to the background. */
+    private boolean handleBack() {
+        if (editor != null && editor.open()) {
+            editor.close();
+            return true;
+        }
+        if (stageMode) {
+            setStageMode(false);
+            return true;
+        }
+        if (tab == 2 && panel != null && panel.canGoBack()) {
+            panel.goBack();
+            return true;
+        }
+        return false;
+    }
+
+    // Apps targeting Android 16+ get predictive back: onBackPressed() is no longer called on Android 13+
+    private android.window.OnBackInvokedCallback backCallback;
+
+    private void registerBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        backCallback = () -> { if (!handleBack()) moveTaskToBack(true); };
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+    }
+
+    @Override
+    public void onBackPressed() {   // Android 10 to 12
+        if (!handleBack())
+            super.onBackPressed();
+    }
+
+    private void applyOptions() {
+        if (prefs.getBoolean("awake", true) || stageMode)
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        int o = prefs.getInt("orientation", 0);
+        setRequestedOrientation(o == 1 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : o == 2 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (stage != null)
+            stage.setVibrate(prefs.getBoolean("vibrate", true));
+    }
+
+    // ---------------------------------------------------------------- connecting
+
+    private void buildConnect() {
+        LinearLayout c = Ui.column(this);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(Ui.dp(this, 28), Ui.dp(this, 56), Ui.dp(this, 28), Ui.dp(this, 24));
+        TextView brand = Ui.label(this, "ToneX Stage");
+        brand.setLetterSpacing(0.25f);
+        c.addView(brand);
+        TextView title = Ui.text(this, Ui.t("Sterownik", "Controller"), 30, Ui.TEXT, true);
+        title.setPadding(0, Ui.dp(this, 8), 0, 0);
+        c.addView(title);
+
+        // one big button, as the ring of light on the mock-up
+        FrameLayout ring = new FrameLayout(this);
+        GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.OVAL);
+        halo.setColor(0xFF140B06);
+        halo.setStroke(Ui.dp(this, 2), 0xFF3A2A20);
+        ring.setBackground(halo);
+        connectButton = Ui.text(this, Ui.t("POŁĄCZ", "CONNECT"), 22, 0xFF111111, true);
+        connectButton.setLetterSpacing(0.1f);
+        connectButton.setGravity(Gravity.CENTER);
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(Ui.ACCENT);
+        Ui.pressable(connectButton, dot);
+        connectButton.setOnClickListener(v -> startConnect());
+        int big = Ui.dp(this, 170);
+        ring.addView(connectButton, new FrameLayout.LayoutParams(big, big, Gravity.CENTER));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(Ui.dp(this, 214), Ui.dp(this, 214));
+        rp.topMargin = Ui.dp(this, 44);
+        c.addView(ring, rp);
+
+        LinearLayout list = Ui.column(this);
+        list.setPadding(0, Ui.dp(this, 28), 0, 0);
+        String[] names = { Ui.t("Szukam sieci sterownika", "Looking for the controller"),
+                Ui.t("Łączę (dane komórkowe zostają włączone)", "Joining (mobile data stays on)"),
+                Ui.t("Otwieram Scenę", "Opening the Stage") };
+        for (int i = 0; i < 3; i++) {
+            steps[i] = Ui.text(this, names[i], 15, Ui.OFF, true);
+            steps[i].setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 9));
+            list.addView(steps[i]);
+        }
+        c.addView(list);
+        connectInfo = Ui.text(this, "", 14, Ui.MUTED, false);
+        connectInfo.setGravity(Gravity.CENTER);
+        connectInfo.setLineSpacing(0, 1.3f);
+        c.addView(connectInfo, Ui.wide(this, 18));
+
+        // manual: another network name, or the controller joined in the Wi-Fi settings
+        LinearLayout manual = Ui.row(this);
+        TextView pick = Ui.text(this, Ui.t("WYBIERZ SIEĆ", "CHOOSE NETWORK"), 12, Ui.ACCENT, true);
+        pick.setGravity(Gravity.CENTER);
+        pick.setPadding(Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14));
+        pick.setOnClickListener(v -> chooseNetwork());
+        manual.addView(pick, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView settings = Ui.text(this, Ui.t("WI-FI TELEFONU", "PHONE WI-FI"), 12, Ui.ACCENT, true);
+        settings.setGravity(Gravity.CENTER);
+        settings.setPadding(Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14));
+        settings.setOnClickListener(v -> openWifiSettings());
+        manual.addView(settings, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        c.addView(manual, Ui.wide(this, 18));
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.addView(c);
+        connectScreen = s;
+        root.addView(s);
+    }
+
+    private void setStep(int done) {
+        for (int i = 0; i < 3; i++) {
+            steps[i].setTextColor(i < done ? Ui.TEXT : i == done ? Ui.ACCENT : Ui.OFF);
+            steps[i].setText((i < done ? "✓  " : i == done ? "•  " : "    ") + steps[i].getText().toString().replaceFirst("^[✓•]?\\s*", ""));
+        }
+    }
+
+    private void showConnect(String why) {
+        showConnect(why, why != null);
+    }
+
+    private void showConnect(String why, boolean error) {
+        connectScreen.setVisibility(View.VISIBLE);
+        connected.setVisibility(View.GONE);
+        setStageMode(false);
+        connectButton.setText(Ui.t("POŁĄCZ", "CONNECT"));
+        connectButton.setEnabled(true);
+        for (TextView t : steps) { t.setTextColor(Ui.OFF); }
+        connectInfo.setTextColor(error ? Ui.BAD : Ui.MUTED);
+        connectInfo.setText(why != null ? why : Ui.t(
+                "Włącz sterownik i stuknij.\nWi-Fi sterownika działa 3 minuty od włączenia, a połączone zostaje dopóki trzeba.",
+                "Switch the controller on and tap.\nIts Wi-Fi runs for 3 minutes after start and stays on while connected."));
+    }
+
+    private void startConnect() {
+        if (busy) return;
+        wifiOff = false;
+        List<String> need = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission("android.permission.NEARBY_WIFI_DEVICES") != PackageManager.PERMISSION_GRANTED)
+                need.add("android.permission.NEARBY_WIFI_DEVICES");
+        } else if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        // Android 17+: traffic to the controller (a local network address) needs this runtime permission
+        if (Build.VERSION.SDK_INT >= 37
+                && checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") != PackageManager.PERMISSION_GRANTED)
+            need.add("android.permission.ACCESS_LOCAL_NETWORK");
+        if (!need.isEmpty() && !prefs.getBoolean("asked", false)) {
+            prefs.edit().putBoolean("asked", true).apply();
+            requestPermissions(need.toArray(new String[0]), PERMISSIONS);
+            return;
+        }
+        connecting();
+        // the phone may still be (or already be) on the network of the controller: then no request is needed
+        link.useCurrent(this, found -> {
+            if (!found)
+                link.connect(prefs.getString("ssid", "TonexConfig"), prefs.getString("password", "12345678"), this);
+        });
+    }
+
+    /** Manual: the list of networks of Android, for a controller with another name or after a failed search. */
+    private void chooseNetwork() {
+        if (busy) return;
+        LinearLayout box = Ui.column(this);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        TextView hint = Ui.text(this, Ui.t(
+                "Android pokaże listę sieci w pobliżu: wybierz sieć sterownika. Hasło sieci:",
+                "Android shows the networks nearby: pick the network of the controller. Its password:"), 14, Ui.MUTED, false);
+        box.addView(hint);
+        EditText pass = new EditText(this);
+        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        pass.setText(prefs.getString("password", "12345678"));
+        pass.setTextColor(Ui.TEXT);
+        box.addView(pass);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Wybierz sieć", "Choose a network"))
+                .setView(box)
+                .setPositiveButton(Ui.t("Pokaż sieci", "Show networks"), (d, w) -> {
+                    String pw = pass.getText().toString();
+                    prefs.edit().putString("password", pw).apply();
+                    connecting();
+                    link.choose(pw, this);
+                })
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null)
+                .show();
+    }
+
+    /** Manual: the user joins the network in the Wi-Fi settings of the phone and comes back. */
+    private void openWifiSettings() {
+        fromWifiSettings = true;
+        try {
+            startActivity(new Intent(android.provider.Settings.Panel.ACTION_WIFI));
+        } catch (Exception e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+        }
+    }
+
+    private void connecting() {
+        connectScreen.setVisibility(View.VISIBLE);
+        connected.setVisibility(View.GONE);
+        connectButton.setText("…");
+        connectButton.setEnabled(false);
+        connectInfo.setTextColor(Ui.MUTED);
+        connectInfo.setText(Ui.t("Android może zapytać o połączenie z urządzeniem: wybierz Połącz.",
+                "Android may ask to connect to the device: choose Connect."));
+        setStep(0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == PERMISSIONS)
+            startConnect();
+    }
+
+    @Override
+    public void onLinkUp() {
+        setStep(2);
+        failures = 0;
+        link.state((text, error) -> {
+            if (text != null) {
+                try {
+                    rig = Rig.parse(text);
+                } catch (Exception ignored) {
+                }
+                pendingSlot = -1;
+                loadCatalog();
+                setStep(3);
+                connectScreen.setVisibility(View.GONE);
+                connected.setVisibility(View.VISIBLE);
+                selectTab(tab);
+                refresh();
+                poll();
+            } else {
+                onLinkDown(Ui.t("Sieć jest, ale sterownik nie odpowiada: ", "The network is there, but the controller does not answer: ") + error);
+            }
+        });
+    }
+
+    @Override
+    public void onLinkDown(String why) {
+        if (busy) return;   // an update restarts the controller: expected
+        if (wifiOff) {
+            wifiIsOff();
+            return;
+        }
+        rig = null;
+        catalog = null;
+        if (editor != null) editor.close();
+        showConnect(why);
+    }
+
+    // ---------------------------------------------------------------- connected
+
+    private void buildConnected() {
+        connected = Ui.column(this);
+        LinearLayout top = Ui.row(this);
+        top.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        View dot = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(Ui.GOOD);
+        dot.setBackground(g);
+        top.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9)));
+        statusLine = Ui.text(this, "", 12, Ui.MUTED, false);
+        statusLine.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        top.addView(statusLine, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView full = Ui.text(this, Ui.t("TRYB SCENICZNY", "STAGE MODE"), 11, Ui.ACCENT, true);
+        full.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        full.setOnClickListener(v -> setStageMode(true));
+        top.addView(full);
+        connected.addView(top);
+
+        content = new FrameLayout(this);
+        connected.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        stage = new StageView(this, this);
+        content.addView(stage);
+
+        // the views in the order of the tabs: Stage, Setlist, Panel, Tools
+        ScrollView ss = new ScrollView(this);
+        setlistBox = Ui.column(this);
+        setlistBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 24));
+        ss.addView(setlistBox);
+        ss.setVisibility(View.GONE);
+        content.addView(ss);
+
+        panel = new WebView(this);
+        panel.setBackgroundColor(Ui.BG);
+        WebSettings ws = panel.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        panel.setWebViewClient(new WebViewClient());
+        panel.setVisibility(View.GONE);
+        content.addView(panel);
+
+        ScrollView ts = new ScrollView(this);
+        toolsBox = Ui.column(this);
+        toolsBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 24));
+        ts.addView(toolsBox);
+        ts.setVisibility(View.GONE);
+        content.addView(ts);
+        buildTools();
+
+        tabs = Ui.row(this);
+        tabs.setBackgroundColor(0xFF0D0D0D);
+        String[] names = { Ui.t("SCENA", "STAGE"), Ui.t("SETLISTA", "SETLIST"), "PANEL", Ui.t("NARZĘDZIA", "TOOLS") };
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            TextView t = Ui.text(this, names[i], 12, 0xFF8A8A8A, true);
+            t.setLetterSpacing(0.08f);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(v -> selectTab(index));
+            tabs.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(this, 54), 1));
+        }
+        connected.addView(tabs);
+        root.addView(connected);
+    }
+
+    private void selectTab(int index) {
+        tab = index;
+        if (editor != null && index != 0) editor.close();
+        for (int i = 0; i < content.getChildCount(); i++)
+            content.getChildAt(i).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < tabs.getChildCount(); i++) {
+            TextView t = (TextView) tabs.getChildAt(i);
+            t.setTextColor(i == index ? Ui.TEXT : 0xFF8A8A8A);
+            t.setBackground(i == index ? topLine() : null);
+        }
+        if (index == 2 && panel.getUrl() == null)
+            panel.loadUrl(Link.ADDRESS + "/stage");
+        if (index == 1) buildSetlist();
+        if (index == 3) refreshTools();
+    }
+
+    private android.graphics.drawable.Drawable topLine() {
+        GradientDrawable line = new GradientDrawable();
+        line.setColor(Ui.ACCENT);
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] { line });
+        l.setLayerHeight(0, Ui.dp(this, 3));
+        l.setLayerGravity(0, Gravity.TOP);
+        return l;
+    }
+
+    private void setStageMode(boolean on) {
+        if (stageMode == on || connected == null) return;
+        stageMode = on;
+        tabs.setVisibility(on ? View.GONE : View.VISIBLE);
+        ((View) statusLine.getParent()).setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) selectTab(0);
+        WindowInsetsController w = getWindow().getInsetsController();
+        if (w != null) {
+            if (on) {
+                w.hide(WindowInsets.Type.systemBars());
+                w.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            } else {
+                w.show(WindowInsets.Type.systemBars());
+            }
+        }
+        applyOptions();
+    }
+
+    private final Runnable poller = this::poll;
+
+    private void poll() {
+        main.removeCallbacks(poller);
+        if (!resumed || !link.up() || busy || wifiOff) return;
+        link.state((text, error) -> {
+            if (text != null) {
+                failures = 0;
+                try {
+                    rig = accept(Rig.parse(text));
+                    refresh();
+                } catch (Exception ignored) {
+                }
+            } else if (++failures >= 6) {
+                onLinkDown(Ui.t("Sterownik przestał odpowiadać", "The controller stopped answering"));
+                link.disconnect();
+                return;
+            }
+            main.postDelayed(poller, 350);
+        });
+    }
+
+    /**
+     * A new state, made steady: while a preset chosen here is not reported yet, the state (asked for before the
+     * choice reached the controller) keeps that preset and no tone values; a moment of zeros in the tone of the
+     * same preset (the controller reloading it) keeps the values before.
+     */
+    private Rig accept(Rig r) {
+        Rig old = rig;
+        if (pendingSlot >= 0) {
+            if (r.slot == pendingSlot || android.os.SystemClock.uptimeMillis() > pendingUntil) {
+                pendingSlot = -1;
+            } else {
+                r.slot = pendingSlot;
+                for (int id = Rig.GAIN; id <= Rig.VOLUME; id++) r.known[id] = false;
+                if (old != null) { r.blocks.clear(); r.blocks.addAll(old.blocks); }
+                return r;
+            }
+        }
+        // effects switched here: the state keeps the switch until the controller reports it
+        if (!pendingOn.isEmpty()) {
+            long now = android.os.SystemClock.uptimeMillis();
+            for (Rig.Block b : r.blocks) {
+                Boolean want = pendingOn.get(b.id);
+                if (want == null) continue;
+                Long until = pendingOnUntil.get(b.id);
+                if (b.on == want || until == null || now > until) {
+                    // reported (or waited long enough): the state is right from now on
+                    pendingOn.remove(b.id);
+                    pendingOnUntil.remove(b.id);
+                } else {
+                    b.on = want;
+                }
+            }
+        }
+        if (old != null && old.slot == r.slot) {
+            boolean zero = true, before = false;
+            for (int id = Rig.GAIN; id <= Rig.TREBLE; id++) {
+                if (r.params[id] != 0) zero = false;
+                if (old.known[id] && old.params[id] != 0) before = true;
+            }
+            if (zero && before)
+                for (int id = Rig.GAIN; id <= Rig.TREBLE; id++) {
+                    r.params[id] = old.params[id];
+                    r.known[id] = old.known[id];
+                }
+        }
+        return r;
+    }
+
+    private void loadCatalog() {
+        loadCatalog(null);
+    }
+
+    /** Reads /stage/catalog; then runs after, when given. A 404 (a firmware without it) is remembered. */
+    private void loadCatalog(Runnable after) {
+        if (catalogLoading) return;
+        catalogLoading = true;
+        link.get("/stage/catalog", 8000, (text, error) -> {
+            catalogLoading = false;
+            catalog = null;
+            catalogMissing = false;
+            if (text != null) {
+                try {
+                    catalog = Catalog.parse(text);
+                } catch (Exception e) {
+                    catalog = null;
+                }
+            } else if (error != null && (error.contains("404") || error.toLowerCase(Locale.ROOT).contains("not found"))) {
+                catalogMissing = true;
+            }
+            if (after != null) after.run();
+        });
+    }
+
+    private void refresh() {
+        stage.show(rig);
+        if (editor != null) editor.update(rig);
+        statusLine.setText(Ui.t("Połączono ze sterownikiem · internet z danych komórkowych",
+                "Connected to the controller · internet over mobile data"));
+        if (tab == 1) updateSetlistHeader();
+        if (versionLine != null && rig != null)
+            versionLine.setText(Ui.t("Firmware sterownika: ", "Controller firmware: ") + rig.version);
+    }
+
+    // ---------------------------------------------------------------- the Stage
+
+    @Override
+    public void step(int direction) {
+        if (rig == null || !rig.ready) return;
+        select(rig.step(direction));
+    }
+
+    private void select(int preset) {
+        link.command("s " + preset);
+        pendingOn.clear();
+        pendingOnUntil.clear();
+        pendingSlot = preset;
+        pendingUntil = android.os.SystemClock.uptimeMillis() + 2500;
+        if (rig != null) {
+            rig.slot = preset;
+            for (int id = Rig.GAIN; id <= Rig.VOLUME; id++) rig.known[id] = false;
+            stage.show(rig);
+        }
+    }
+
+    @Override
+    public void toggle(Rig.Block block) {
+        pendingOn.put(block.id, block.on);
+        pendingOnUntil.put(block.id, android.os.SystemClock.uptimeMillis() + 2500);
+        link.command("b " + block.id + " " + (block.on ? 1 : 0));
+    }
+
+    @Override
+    public void param(int id, int value) {
+        link.command("p " + id + " " + value);
+    }
+
+    @Override
+    public void edit(Rig.Block block) {
+        if (rig == null || !rig.ready) return;
+        boolean isAmp = block == null || block.category == 32;
+        if (isAmp && block == null)
+            for (Rig.Block b : rig.blocks) if (b.category == 32) block = b;
+        Catalog.Kind kind = null;
+        if (catalog != null)
+            kind = block != null ? catalog.kind(block) : catalog.kind("Amp");
+        String why;
+        if (catalog != null)
+            why = Ui.t("Katalog sterownika nie ma ustawień tego efektu.", "The catalog of the controller has no settings for this effect.");
+        else if (catalogMissing)
+            why = Ui.t("To firmware sterownika nie podaje ustawień efektów. Potrzebna jest wersja 1.1.1 lub nowsza.",
+                    "The firmware of the controller does not give the settings of effects. Version 1.1.1 or newer is needed.");
+        else
+            why = Ui.t("Wczytuję ustawienia efektów ze sterownika…", "Reading the settings of effects from the controller…");
+        if (kind == null && isAmp)
+            kind = Catalog.defaultAmp();
+        editor.show(rig, block, kind, isAmp, why);
+        // not read yet (or it failed): ask again, and show the block once it is there
+        if (catalog == null && !catalogMissing) {
+            final Rig.Block asked = block;
+            loadCatalog(() -> {
+                if (!editor.open() || editor.block() != asked) return;
+                if (catalog != null || catalogMissing) edit(asked);
+                else editor.note(Ui.t("Nie udało się wczytać ustawień ze sterownika. Zamknij i przytrzymaj kafelek ponownie.",
+                        "The settings could not be read from the controller. Close and hold the tile again."));
+            });
+        }
+    }
+
+    @Override
+    public void closed() {
+    }
+
+    @Override
+    public void ampPicture() {
+        if (rig == null) return;
+        String[] items = new String[AMPS.length + 1];
+        System.arraycopy(AMPS, 0, items, 0, AMPS.length);
+        items[AMPS.length] = Ui.t("Bez obrazka", "No picture");
+        final int slot = rig.slot;
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Wzmacniacz presetu ", "Amp of preset ") + (slot + 1))
+                .setItems(items, (dlg, which) -> link.command("g " + slot + " " + (which < AMPS.length ? which : 255)))
+                .show();
+    }
+
+    // ---------------------------------------------------------------- the setlist
+
+    private List<Integer> setlist() {
+        List<Integer> l = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString("setlist", "[]"));
+            for (int i = 0; i < a.length(); i++) l.add(a.getInt(i));
+        } catch (Exception ignored) {
+        }
+        return l;
+    }
+
+    private void saveSetlist(List<Integer> l) {
+        prefs.edit().putString("setlist", new JSONArray(l).toString()).apply();
+    }
+
+    private TextView setNow, setNext;
+
+    private void buildSetlist() {
+        setlistBox.removeAllViews();
+        List<Integer> l = setlist();
+        int at = Math.min(prefs.getInt("setpos", 0), Math.max(0, l.size() - 1));
+        setlistBox.addView(Ui.label(this, Ui.t("Setlista", "Setlist")), Ui.wide(this, 8));
+
+        LinearLayout now = Ui.card(this);
+        setNow = Ui.text(this, "", 24, Ui.TEXT, true);
+        setNext = Ui.text(this, "", 13, Ui.MUTED, false);
+        setNext.setPadding(0, Ui.dp(this, 6), 0, 0);
+        now.addView(setNow);
+        now.addView(setNext);
+        LinearLayout buttons = Ui.row(this);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, Ui.dp(this, 64), 1);
+        half.setMargins(0, Ui.dp(this, 14), Ui.dp(this, 5), 0);
+        buttons.addView(Ui.button(this, "◀  " + Ui.t("Poprzedni", "Previous"), false, v -> song(-1)), half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 64), 1);
+        half2.setMargins(Ui.dp(this, 5), Ui.dp(this, 14), 0, 0);
+        buttons.addView(Ui.button(this, Ui.t("Następny", "Next") + "  ▶", true, v -> song(1)), half2);
+        now.addView(buttons);
+        setlistBox.addView(now, Ui.wide(this, 10));
+        updateSetlistHeader();
+
+        for (int i = 0; i < l.size(); i++) {
+            final int index = i;
+            LinearLayout r = Ui.row(this);
+            r.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 4), 0);
+            Ui.pressable(r, Ui.round(i == at ? 0xFF2A1A12 : Ui.PANEL, i == at ? Ui.ACCENT : Ui.LINE, 10, this));
+            r.setOnClickListener(v -> { prefs.edit().putInt("setpos", index).apply(); select(l.get(index)); buildSetlist(); });
+            TextView n = Ui.text(this, (i + 1) + ".", 14, Ui.MUTED, true);
+            r.addView(n, new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView p = Ui.text(this, String.format(Locale.ROOT, "%02d  ", l.get(i) + 1), 15, Ui.ACCENT, true);
+            r.addView(p);
+            TextView name = Ui.text(this, rig != null ? rig.presetName(l.get(i)) : "", 15, Ui.TEXT, true);
+            r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView up = Ui.text(this, "↑", 20, Ui.MUTED, true);
+            up.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+            up.setOnClickListener(v -> { if (index > 0) { l.add(index - 1, l.remove(index)); saveSetlist(l); buildSetlist(); } });
+            r.addView(up);
+            TextView x = Ui.text(this, "×", 22, Ui.MUTED, true);
+            x.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            x.setOnClickListener(v -> { l.remove(index); saveSetlist(l); buildSetlist(); });
+            r.addView(x);
+            LinearLayout.LayoutParams lp = Ui.wide(this, 8);
+            lp.height = Ui.dp(this, 54);
+            setlistBox.addView(r, lp);
+        }
+        LinearLayout actions = Ui.row(this);
+        LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1);
+        a1.setMargins(0, 0, Ui.dp(this, 5), 0);
+        actions.addView(Ui.button(this, "+ " + Ui.t("Dodaj preset", "Add preset"), true, v -> addToSetlist()), a1);
+        LinearLayout.LayoutParams a2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1);
+        a2.setMargins(Ui.dp(this, 5), 0, 0, 0);
+        actions.addView(Ui.button(this, Ui.t("Wyczyść", "Clear"), false, v -> new AlertDialog.Builder(this,
+                android.R.style.Theme_DeviceDefault_Dialog_Alert).setMessage(Ui.t("Wyczyścić setlistę?", "Clear the setlist?"))
+                .setPositiveButton(Ui.t("Wyczyść", "Clear"), (d, w) -> { saveSetlist(new ArrayList<>()); buildSetlist(); })
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show()), a2);
+        setlistBox.addView(actions, Ui.wide(this, 16));
+        TextView hint = Ui.text(this, Ui.t("Ułóż kolejność presetów na koncert. Stuknięcie w utwór od razu go wybiera, a przyciski przechodzą do poprzedniego i następnego.",
+                "Put the presets in the order of the gig. A tap on a song selects it, the buttons go to the previous and the next one."), 13, Ui.MUTED, false);
+        hint.setLineSpacing(0, 1.3f);
+        setlistBox.addView(hint, Ui.wide(this, 14));
+    }
+
+    private void updateSetlistHeader() {
+        if (setNow == null) return;
+        List<Integer> l = setlist();
+        if (l.isEmpty()) {
+            setNow.setText(Ui.t("Pusta setlista", "Empty setlist"));
+            setNext.setText(Ui.t("Dodaj presety poniżej", "Add presets below"));
+            return;
+        }
+        int at = Math.min(prefs.getInt("setpos", 0), l.size() - 1);
+        String name = rig != null ? rig.presetName(l.get(at)) : "";
+        setNow.setText(String.format(Locale.ROOT, "%d / %d   %s", at + 1, l.size(), name));
+        setNext.setText(at + 1 < l.size() ? Ui.t("Następny: ", "Next: ") + (rig != null ? rig.presetName(l.get(at + 1)) : "")
+                : Ui.t("To ostatni utwór", "This is the last song"));
+    }
+
+    private void song(int direction) {
+        List<Integer> l = setlist();
+        if (l.isEmpty()) return;
+        int at = Math.max(0, Math.min(l.size() - 1, Math.min(prefs.getInt("setpos", 0), l.size() - 1) + direction));
+        prefs.edit().putInt("setpos", at).apply();
+        select(l.get(at));
+        buildSetlist();
+    }
+
+    private void addToSetlist() {
+        if (rig == null) return;
+        List<String> names = new ArrayList<>();
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < rig.presets.size(); i++) {
+            if (!rig.presets.get(i).on) continue;
+            names.add(String.format(Locale.ROOT, "%02d  %s", i + 1, rig.presetName(i)));
+            slots.add(i);
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Dodaj do setlisty", "Add to the setlist"))
+                .setItems(names.toArray(new String[0]), (d, which) -> {
+                    List<Integer> l = setlist();
+                    l.add(slots.get(which));
+                    saveSetlist(l);
+                    buildSetlist();
+                }).show();
+    }
+
+    // ---------------------------------------------------------------- the tools
+
+    private ProgressBar updateBar;
+    private TextView updateText;
+
+    private void buildTools() {
+        toolsBox.addView(Ui.label(this, Ui.t("Kopia ustawień", "Settings backup")), Ui.wide(this, 8));
+        LinearLayout b = Ui.card(this);
+        TextView bt = Ui.text(this, Ui.t("Wi-Fi, MIDI, przyciski i Chocolate, obrazki wzmacniaczy, język. Plik zostaje w telefonie.",
+                "Wi-Fi, MIDI, buttons and Chocolate, amp pictures, language. The file stays on the phone."), 13, Ui.MUTED, false);
+        bt.setLineSpacing(0, 1.3f);
+        b.addView(bt);
+        b.addView(Ui.button(this, Ui.t("Zapisz kopię", "Save a backup"), true, v -> saveBackup()), Ui.wide(this, 12));
+        b.addView(Ui.button(this, Ui.t("Przywróć z pliku", "Restore from a file"), false, v -> pick(OPEN_BACKUP, "*/*")), Ui.wide(this, 8));
+        toolsBox.addView(b, Ui.wide(this, 10));
+
+        toolsBox.addView(Ui.label(this, Ui.t("Aktualizacja firmware", "Firmware update")), Ui.wide(this, 22));
+        LinearLayout u = Ui.card(this);
+        versionLine = Ui.text(this, "", 14, Ui.TEXT, true);
+        u.addView(versionLine);
+        updateText = Ui.text(this, Ui.t("Wybierz plik „…-update-0x10000.bin” z wydania. Sterownik zapisze go obok obecnego firmware, sprawdzi i uruchomi ponownie.",
+                "Choose the \"…-update-0x10000.bin\" file of a release. The controller writes it next to the current firmware, checks it and restarts."), 13, Ui.MUTED, false);
+        updateText.setLineSpacing(0, 1.3f);
+        u.addView(updateText, Ui.wide(this, 8));
+        updateBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        updateBar.setMax(1000);
+        updateBar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+        updateBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF2A2622));
+        updateBar.setVisibility(View.GONE);
+        u.addView(updateBar, Ui.wide(this, 10));
+        u.addView(Ui.button(this, Ui.t("Wybierz plik firmware", "Choose a firmware file"), true, v -> pick(PICK_FIRMWARE, "*/*")),
+                Ui.wide(this, 12));
+        toolsBox.addView(u, Ui.wide(this, 10));
+
+        toolsBox.addView(Ui.label(this, Ui.t("Wi-Fi sterownika", "Controller Wi-Fi")), Ui.wide(this, 22));
+        LinearLayout w = Ui.card(this);
+        TextView wt = Ui.text(this, Ui.t(
+                "Wyłącza sieć sterownika, np. przed graniem, żeby nie przeszkadzała Bluetooth. Włączysz ją przełącznikiem Wi-Fi na stronie Pedał (4.3B) albo przytrzymując oba przyciski nożne przez 3 s.",
+                "Switches the network of the controller off, e.g. before playing, so it does not disturb Bluetooth. Switch it on with the Wi-Fi switch on the Pedal page (4.3B) or by holding both footswitches for 3 s."),
+                13, Ui.MUTED, false);
+        wt.setLineSpacing(0, 1.3f);
+        w.addView(wt);
+        w.addView(Ui.button(this, Ui.t("Wyłącz Wi-Fi sterownika", "Switch the controller Wi-Fi off"), false, v -> confirmWifiOff()),
+                Ui.wide(this, 12));
+        toolsBox.addView(w, Ui.wide(this, 10));
+
+        toolsBox.addView(Ui.label(this, Ui.t("Ustawienia aplikacji", "App settings")), Ui.wide(this, 22));
+        LinearLayout s = Ui.card(this);
+        s.addView(option(Ui.t("Łącz automatycznie po otwarciu", "Connect when opened"), "auto", true));
+        s.addView(option(Ui.t("Ekran nie gaśnie", "Keep the screen on"), "awake", true));
+        s.addView(option(Ui.t("Wibracja przy zmianie", "Vibrate on a change"), "vibrate", true));
+        String[] orient = { Ui.t("Automatycznie", "Automatic"), Ui.t("Pion", "Portrait"), Ui.t("Poziom", "Landscape") };
+        TextView o = settingRow(Ui.t("Orientacja", "Orientation"), orient[prefs.getInt("orientation", 0)]);
+        ((View) o.getParent()).setOnClickListener(v -> {
+            int n = (prefs.getInt("orientation", 0) + 1) % 3;
+            prefs.edit().putInt("orientation", n).apply();
+            o.setText(orient[n]);
+            applyOptions();
+        });
+        s.addView((View) o.getParent());
+        String[] langs = { Ui.t("Jak w telefonie", "As the phone"), "Polski", "English" };
+        TextView lang = settingRow(Ui.t("Język", "Language"), langs[Ui.language(this)]);
+        ((View) lang.getParent()).setOnClickListener(v -> chooseLanguage(langs));
+        s.addView((View) lang.getParent());
+        TextView net = settingRow(Ui.t("Sieć sterownika", "Controller network"), prefs.getString("ssid", "TonexConfig"));
+        ((View) net.getParent()).setOnClickListener(v -> editNetwork(net));
+        s.addView((View) net.getParent());
+        toolsBox.addView(s, Ui.wide(this, 10));
+
+        toolsBox.addView(Ui.button(this, Ui.t("Rozłącz", "Disconnect"), false, v -> {
+            link.disconnect();
+            showConnect(null);
+        }), Ui.wide(this, 22));
+        String app = "";
+        try {
+            app = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        TextView about = Ui.text(this, "ToneX Stage " + app + Ui.t(" · szybki kafelek „ToneX” w menu Androida łączy jednym stuknięciem",
+                " · the \"ToneX\" quick settings tile connects with one tap"), 12, Ui.OFF, false);
+        about.setLineSpacing(0, 1.3f);
+        toolsBox.addView(about, Ui.wide(this, 16));
+    }
+
+    private View option(String name, String key, boolean initial) {
+        LinearLayout r = Ui.row(this);
+        r.setMinimumHeight(Ui.dp(this, 54));
+        TextView t = Ui.text(this, name, 15, Ui.TEXT, true);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Switch sw = new Switch(this);
+        sw.setChecked(prefs.getBoolean(key, initial));
+        int[][] states = { { android.R.attr.state_checked }, {} };
+        sw.setThumbTintList(new ColorStateList(states, new int[] { Color.WHITE, 0xFF999999 }));
+        sw.setTrackTintList(new ColorStateList(states, new int[] { Ui.ACCENT, 0xFF3A3530 }));
+        sw.setOnCheckedChangeListener((b, on) -> { prefs.edit().putBoolean(key, on).apply(); applyOptions(); });
+        r.addView(sw);
+        r.setOnClickListener(v -> sw.toggle());
+        return r;
+    }
+
+    private TextView settingRow(String name, String value) {
+        LinearLayout r = Ui.row(this);
+        r.setMinimumHeight(Ui.dp(this, 54));
+        r.addView(Ui.text(this, name, 15, Ui.TEXT, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView v = Ui.text(this, value, 14, Ui.ACCENT, true);
+        r.addView(v);
+        return v;
+    }
+
+    private void editNetwork(TextView shown) {
+        LinearLayout f = Ui.column(this);
+        f.setPadding(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), 0);
+        EditText ssid = new EditText(this);
+        ssid.setText(prefs.getString("ssid", "TonexConfig"));
+        ssid.setHint("SSID");
+        EditText pass = new EditText(this);
+        pass.setText(prefs.getString("password", "12345678"));
+        pass.setHint(Ui.t("Hasło", "Password"));
+        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        f.addView(ssid);
+        f.addView(pass);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Sieć sterownika", "Controller network"))
+                .setMessage(Ui.t("Tak jak na stronie ustawień TonexOneController. Domyślnie TonexConfig / 12345678.",
+                        "As on the settings page of TonexOneController. By default TonexConfig / 12345678."))
+                .setView(f)
+                .setPositiveButton("OK", (d, w) -> {
+                    prefs.edit().putString("ssid", ssid.getText().toString().trim())
+                            .putString("password", pass.getText().toString()).apply();
+                    shown.setText(prefs.getString("ssid", "TonexConfig"));
+                })
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show();
+    }
+
+    private void refreshTools() {
+        if (rig != null) versionLine.setText(Ui.t("Firmware sterownika: ", "Controller firmware: ") + rig.version);
+    }
+
+    private void pick(int code, String type) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(type);
+        startActivityForResult(i, code);
+    }
+
+    private void saveBackup() {
+        toast(Ui.t("Czytam ustawienia…", "Reading the settings…"));
+        link.get("/stage/backup", 8000, (text, error) -> {
+            if (text == null || !text.startsWith("TONEXSTAGE-BACKUP")) {
+                alert(Ui.t("Nie udało się odczytać ustawień", "Could not read the settings"),
+                        error != null ? error : Ui.t("To firmware nie obsługuje kopii (potrzebne 1.1.0 lub nowsze).",
+                                "This firmware has no backup (1.1.0 or newer is needed)."));
+                return;
+            }
+            backupText = text;
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TITLE, "ToneX-Stage-" + new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+                    .format(new java.util.Date()) + ".backup");
+            startActivityForResult(i, SAVE_BACKUP);
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            if (code == SAVE_BACKUP && backupText != null) {
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                    o.write(backupText.getBytes(StandardCharsets.UTF_8));
+                }
+                toast(Ui.t("Kopia zapisana", "Backup saved"));
+            } else if (code == OPEN_BACKUP) {
+                byte[] body = readAll(uri, 64 * 1024);
+                if (!new String(body, 0, Math.min(body.length, 17), StandardCharsets.UTF_8).equals("TONEXSTAGE-BACKUP")) {
+                    alert(Ui.t("To nie jest kopia ustawień", "This is not a settings backup"), null);
+                    return;
+                }
+                new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle(Ui.t("Przywrócić ustawienia?", "Restore the settings?"))
+                        .setMessage(Ui.t("Obecne ustawienia sterownika zostaną zastąpione, a sterownik uruchomi się ponownie.",
+                                "The current settings are replaced and the controller restarts."))
+                        .setPositiveButton(Ui.t("Przywróć", "Restore"), (d, w) -> restore(body))
+                        .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show();
+            } else if (code == PICK_FIRMWARE) {
+                byte[] fw = readAll(uri, 4 * 1024 * 1024);
+                checkFirmware(fw);
+            }
+        } catch (Exception e) {
+            alert(Ui.t("Błąd pliku", "File error"), e.getMessage());
+        }
+    }
+
+    private byte[] readAll(Uri uri, int max) throws Exception {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) > 0; ) {
+                out.write(b, 0, n);
+                if (out.size() > max) throw new Exception(Ui.t("Plik jest za duży", "The file is too large"));
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private void restore(byte[] body) {
+        busy = true;
+        link.post("/stage/restore", body, 15000, null, (text, error) -> {
+            busy = false;
+            if (text != null && text.startsWith("ok")) {
+                alert(Ui.t("Ustawienia przywrócone", "Settings restored"),
+                        Ui.t("Sterownik uruchamia się ponownie. Połącz się za chwilę.", "The controller restarts. Connect again in a moment."));
+                reconnectLater();
+            } else {
+                alert(Ui.t("Nie udało się przywrócić", "Restore failed"), error);
+            }
+        });
+    }
+
+    /** The version in the header of the image, and the board it is for */
+    private void checkFirmware(byte[] fw) {
+        String version = fw.length > 80 && (fw[0] & 0xFF) == 0xE9 ? new String(fw, 48, 32, StandardCharsets.US_ASCII).split("\0")[0] : "";
+        String running = rig != null ? rig.version : "";
+        String board = running.lastIndexOf('-') > 0 ? running.substring(0, running.lastIndexOf('-') + 1) : "";
+        if (version.isEmpty() || (!board.isEmpty() && !version.startsWith(board))) {
+            alert(Ui.t("To nie jest firmware dla tego sterownika", "This is not a firmware for this controller"),
+                    Ui.t("Wybierz plik „…-update-0x10000.bin” z wydania dla tej płytki. Pełny plik „…-full.bin” wgrywa się tylko przez USB.",
+                            "Choose the \"…-update-0x10000.bin\" file of the release for this board. The \"…-full.bin\" file goes over USB only."));
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Wgrać ", "Install ") + version.substring(board.length()) + "?")
+                .setMessage(Ui.t("Teraz: ", "Now: ") + running + "\n" + Ui.t("Nowy: ", "New: ") + version + "\n\n"
+                        + Ui.t("Nie wyłączaj sterownika w trakcie. Ustawienia zostają.", "Do not switch the controller off meanwhile. The settings stay."))
+                .setPositiveButton(Ui.t("Wgraj", "Install"), (d, w) -> upload(fw))
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show();
+    }
+
+    private void upload(byte[] fw) {
+        busy = true;
+        updateBar.setVisibility(View.VISIBLE);
+        updateBar.setProgress(0);
+        updateText.setText(Ui.t("Wysyłam firmware…", "Sending the firmware…"));
+        link.post("/stage/ota", fw, 60000, (done, total) -> updateBar.setProgress((int) (done * 1000 / total)), (text, error) -> {
+            busy = false;
+            updateBar.setVisibility(View.GONE);
+            if ("ok".equals(text)) {
+                updateText.setText(Ui.t("Gotowe. Sterownik uruchamia się z nowym firmware.", "Done. The controller starts the new firmware."));
+                reconnectLater();
+            } else {
+                updateText.setText(Ui.t("Nie udało się: ", "Failed: ") + error);
+            }
+        });
+    }
+
+    private void reconnectLater() {
+        link.disconnect();
+        showConnect(Ui.t("Sterownik uruchamia się ponownie… łączę za chwilę.", "The controller restarts… connecting in a moment."));
+        main.postDelayed(this::startConnect, 9000);
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void chooseLanguage(String[] langs) {
+        if (busy) return;   // an update is running: its screen stays as it is
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Język", "Language"))
+                .setSingleChoiceItems(langs, Ui.language(this), (d, which) -> {
+                    d.dismiss();
+                    if (which == Ui.language(this)) return;
+                    Ui.setLanguage(this, which);
+                    rebuildUi();
+                })
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null)
+                .show();
+    }
+
+    /** A language changed in the settings of the system while the app runs */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        boolean pl = Ui.resolve(this);
+        if (pl != Ui.polish) {
+            Ui.polish = pl;
+            rebuildUi();
+        }
+    }
+
+    /**
+     * The screens again in the new language, in place: the activity is not restarted, so the connection to the
+     * controller stays, and so do the tab, the Stage mode and the state.
+     */
+    private void rebuildUi() {
+        if (busy) return;
+        boolean wasConnected = connected != null && connected.getVisibility() == View.VISIBLE && rig != null;
+        boolean wasStage = stageMode;
+        int wasTab = tab;
+        if (editor != null) editor.close();
+        if (stageMode) setStageMode(false);
+        main.removeCallbacks(poller);
+        if (panel != null) panel.destroy();
+        root.removeAllViews();
+        buildConnect();
+        buildConnected();
+        editor = new BlockEditor(this, this);
+        root.addView(editor);
+        applyOptions();
+        if (wasConnected && link.up()) {
+            connectScreen.setVisibility(View.GONE);
+            connected.setVisibility(View.VISIBLE);
+            selectTab(wasTab);
+            refresh();
+            if (wasStage) setStageMode(true);
+            poll();
+            // the names of the switches (On / Off) of the editor come from the catalog: read again
+            loadCatalog();
+        } else {
+            showConnect(null);
+        }
+        root.requestApplyInsets();
+    }
+
+    private void confirmWifiOff() {
+        if (busy || !link.up()) return;
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Wyłączyć Wi-Fi sterownika?", "Switch the controller Wi-Fi off?"))
+                .setMessage(Ui.t(
+                        "Aplikacja straci połączenie. Wi-Fi włączysz przełącznikiem Wi-Fi na stronie Pedał (4.3B) albo przytrzymując oba przyciski nożne przez 3 s.",
+                        "The app loses the connection. Switch the Wi-Fi on with the Wi-Fi switch on the Pedal page (4.3B) or by holding both footswitches for 3 s."))
+                .setPositiveButton(Ui.t("Wyłącz", "Switch off"), (d, x) -> wifiOffNow())
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null)
+                .show();
+    }
+
+    /** "1.1.3" from "tonex-ws43b-1.1.3": {1, 1, 3}; null when there is no version in it */
+    static int[] versionOf(String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)").matcher(text == null ? "" : text);
+        int[] v = null;
+        while (m.find())
+            v = new int[] { Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)) };
+        return v;
+    }
+
+    static boolean atLeast(int[] v, int a, int b, int c) {
+        if (v[0] != a) return v[0] > a;
+        if (v[1] != b) return v[1] > b;
+        return v[2] >= c;
+    }
+
+    private void wifiNotOff(String extra) {
+        wifiOff = false;
+        poll();
+        alert(Ui.t("Nie wyłączono Wi-Fi", "The Wi-Fi was not switched off"),
+                Ui.t("To firmware sterownika nie zna tej komendy. Potrzebna jest wersja 1.1.3 lub nowsza.",
+                        "The firmware of the controller does not know this command. Version 1.1.3 or newer is needed.")
+                        + (extra == null || extra.isEmpty() ? "" : "\n\n" + extra));
+    }
+
+    /** "n 0" (firmware 1.1.3): the controller answers, then drops its network about half a second later */
+    private void wifiOffNow() {
+        int[] v = rig != null ? versionOf(rig.version) : null;
+        if (v != null && !atLeast(v, 1, 1, 3)) {
+            alert(Ui.t("Nie wyłączono Wi-Fi", "The Wi-Fi was not switched off"),
+                    Ui.t("Sterownik ma firmware " + v[0] + "." + v[1] + "." + v[2] + ". Wyłączanie Wi-Fi z aplikacji działa od wersji 1.1.3.",
+                            "The controller has firmware " + v[0] + "." + v[1] + "." + v[2] + ". Switching the Wi-Fi off from the app works from 1.1.3."));
+            return;
+        }
+        wifiOff = true;
+        main.removeCallbacks(poller);
+        link.send("n 0", (text, error) -> {
+            if (error != null && error.startsWith("refused")) {
+                wifiNotOff(error.substring("refused: ".length()));
+                return;
+            }
+            // taken, or the network went before the answer: it should be gone in a moment. If the controller
+            // still answers after that, it did not know the command.
+            main.postDelayed(() -> {
+                if (!wifiOff) return;
+                if (!link.up()) { wifiIsOff(); return; }
+                link.state((state, gone) -> {
+                    if (!wifiOff) return;
+                    if (state != null) wifiNotOff(null);
+                    else wifiIsOff();
+                });
+            }, 1500);
+        });
+    }
+
+    private void wifiIsOff() {
+        if (!wifiOff) return;
+        link.disconnect();
+        rig = null;
+        catalog = null;
+        if (editor != null) editor.close();
+        showConnect(Ui.t(
+                "Wi-Fi sterownika jest wyłączone.\nWłączysz je przełącznikiem Wi-Fi na stronie Pedał (4.3B) albo przytrzymując oba przyciski nożne przez 3 s. Potem stuknij POŁĄCZ.",
+                "The Wi-Fi of the controller is off.\nSwitch it on with the Wi-Fi switch on the Pedal page (4.3B) or by holding both footswitches for 3 s. Then tap CONNECT."),
+                false);
+    }
+
+    private void alert(String title, String message) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title).setMessage(message)
+                .setPositiveButton("OK", null).show();
+    }
+}
