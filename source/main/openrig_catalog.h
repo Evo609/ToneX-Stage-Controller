@@ -38,19 +38,23 @@ typedef struct
 const OpenRigCatalogModel* openrig_catalog_find_model(uint8_t category, uint8_t model);
 
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
-// The editor of the app: every model of a block and all of its parameters.
+// The editor of the app (CATALOG.md of the app): every model of a block and all of its parameters.
 // id is the number of /stage/state and of "p id value"; source the parameter in the table of the pedal.
+#define TONEX_EDITOR_FIRST  28
+
 typedef struct
 {
     uint8_t id;
     uint8_t source;
     const char* name;
     const char* unit;
+    uint8_t decimals;
+    const char* options;        // "Pre|Post": buttons in place of a slider; NULL for none
 } TonexEditorParam;
 
 typedef struct
 {
-    uint8_t index;
+    uint8_t value;              // of the parameter that chooses the model
     const char* name;
     uint8_t count;
     const TonexEditorParam* params;
@@ -58,16 +62,16 @@ typedef struct
 
 typedef struct
 {
-    const char* key;            // gate, comp, eq, mod, delay, reverb, amp, cab
-    uint8_t category;           // as in the blocks of /stage/state
-    uint8_t enable_id;          // 0: always on
-    uint8_t position_id;        // pre or post the amp; 0: fixed
+    uint8_t category;           // as in the blocks of /stage/state; its name is the "category" of the catalog
     uint8_t model_id;           // the parameter that chooses the model; 0: one model
     uint8_t model_count;
     const TonexEditorModel* models;
 } TonexEditorCategory;
 
 const TonexEditorCategory* tonex_editor_categories(uint8_t* count);
+// The ids from TONEX_EDITOR_FIRST: how many, and the parameter of the pedal of one (-1 for none)
+uint8_t tonex_editor_count(void);
+int tonex_editor_source(uint8_t id);
 #endif
 const char* openrig_catalog_category_name(uint8_t category);
 const char* openrig_catalog_block_slot(uint8_t id);

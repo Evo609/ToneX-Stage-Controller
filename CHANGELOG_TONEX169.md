@@ -3,6 +3,13 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 LCD 1.69 in landscape, for a ToneX One with the original IK
 Multimedia firmware. Versions follow the ToneX Stage Controller for the 4.3B, built from the same source.
 
+## [1.1.2] - 2026-12-19
+
+### Fixed
+- /stage/catalog follows CATALOG.md of the app (version 1): "category" by name as in /stage/state, "model" the id
+  of the model parameter or -1, "value" per model, ids 0 to 127, lo/hi/decimals, options. The editor parameters
+  have the ids 28 to 121 (TONEX_EDITOR_FIRST) in place of 100 and on.
+
 ## [1.1.1] - 2026-12-19
 
 ### Added

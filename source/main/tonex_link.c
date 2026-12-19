@@ -30,6 +30,7 @@ limitations under the License.
 #include "freertos/FreeRTOS.h"
 
 #include "tonex_link.h"
+#include "openrig_catalog.h"
 
 #include "control.h"
 #include "tonex_params.h"
@@ -435,9 +436,12 @@ void tonex_link_set_parameter(uint8_t parameter, uint8_t value)
 {
     tModellerParameter* params;
 
-    if (parameter >= TONEX_LINK_RAW_FIRST)
+    if (parameter >= TONEX_EDITOR_FIRST)
     {
-        set_raw((uint16_t)(parameter - TONEX_LINK_RAW_FIRST), value);
+        int source = tonex_editor_source(parameter);
+
+        if (source >= 0)
+            set_raw((uint16_t)source, value);
         return;
     }
 

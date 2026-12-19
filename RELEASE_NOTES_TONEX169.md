@@ -1,4 +1,4 @@
-# ToneX Stage Controller 1.1.1
+# ToneX Stage Controller 1.1.2
 
 Released 19 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
 [Polska wersja niżej](#polski).
@@ -6,14 +6,20 @@ Released 19 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, wit
 A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
 The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
 
-## What is new in 1.1.1
+## What is new in 1.1.2
+
+- **Fixed: the effect editor of the app said the firmware has no /stage/catalog.** The catalog of 1.1.1 did not
+  follow the format the app reads (CATALOG.md of the app, version 1): categories by name, ids up to 127. It does
+  now. The parameters of the editor have the ids 28 to 121 in /stage/state and in "p id value"; Pre/Post, Sync
+  and Ping-pong come as buttons.
+
+## What was new in 1.1.1
 
 The version number follows the 4.3B edition, built from the same source.
 
 - **Effect editor for the ToneX Stage app**: GET /stage/catalog lists, for every block (gate, comp, eq, mod,
   delay, reverb, amp, cab), its models and all of their parameters: id, name, type, range and unit, and the id of
-  the parameter that chooses the model. /stage/state now also carries every parameter of the pedal (ids from
-  100), and "p id value" sets them: a range 0 to 127, a switch 0 or 1, a list (model, time signature) its number.
+  the parameter that chooses the model. /stage/state now also carries every parameter of the editor, and "p id value" sets them: a range 0 to 127, a switch 0 or 1, a list (model, time signature) its number.
   Holding an effect tile in the app opens its editor.
 - **The Wi-Fi of the controller stays on while a phone is connected**, and for 90 seconds after the last phone
   left. Before, it went off when the phone dropped off for a moment, which Android does when it scans.
@@ -95,13 +101,20 @@ Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku
 Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
 firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
 
-## Co nowego w 1.1.1
+## Co nowego w 1.1.2
+
+- **Poprawione: edytor efektów w aplikacji pisał, że firmware nie ma /stage/catalog.** Katalog z 1.1.1 nie miał
+  formatu, który czyta aplikacja (CATALOG.md aplikacji, wersja 1): kategorie po nazwie, numery do 127. Teraz ma.
+  Parametry edytora mają numery 28–121 w /stage/state i w „p numer wartość”; Pre/Post, Sync i Ping-pong są
+  przyciskami.
+
+## Co nowego w 1.1.1 (poprzednio)
 
 Numer wersji idzie za wydaniem dla 4.3B, zbudowanym z tego samego źródła.
 
 - **Edytor efektów dla aplikacji ToneX Stage**: GET /stage/catalog podaje dla każdego bloku (gate, comp, eq, mod,
   delay, reverb, amp, cab) jego modele i wszystkie ich parametry: numer, nazwę, typ, zakres i jednostkę, oraz numer
-  parametru, który wybiera model. /stage/state zwraca teraz wszystkie parametry pedału (numery od 100), a „p numer
+  parametru, który wybiera model. /stage/state zwraca teraz wszystkie parametry edytora, a „p numer
   wartość” je ustawia: suwak 0–127, przełącznik 0 lub 1, lista (model, metrum) jej numer. Przytrzymanie kafelka
   efektu w aplikacji otwiera jego edytor.
 - **Wi-Fi sterownika działa, dopóki telefon jest połączony**, i jeszcze 90 sekund po odłączeniu ostatniego

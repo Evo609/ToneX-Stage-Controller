@@ -110,15 +110,20 @@ static void build_state(Json* json, const OpenRigStatus* status)
         }
     }
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
-    // every parameter of the pedal, for the editor: ids from TONEX_LINK_RAW_FIRST, see /stage/catalog
+    // the parameters of the editor of the app, ids from TONEX_EDITOR_FIRST: see /stage/catalog
     if (ready && status->parameters_known)
     {
         uint16_t count = tonex_link_raw_count();
         TonexLinkRaw* raw = heap_caps_malloc(sizeof(TonexLinkRaw) * count, MALLOC_CAP_SPIRAM);
 
         count = (raw != NULL) ? tonex_link_read_raw(raw, count) : 0;
-        for (uint16_t index = 0; index < count; index++)
-            json_add(json, ",\"%u\":%u", (unsigned)(TONEX_LINK_RAW_FIRST + index), raw[index].value);
+        for (uint8_t id = TONEX_EDITOR_FIRST; (id < TONEX_EDITOR_FIRST + tonex_editor_count()) && (count > 0); id++)
+        {
+            int source = tonex_editor_source(id);
+
+            if ((source >= 0) && (source < count))
+                json_add(json, ",\"%u\":%u", id, raw[source].value);
+        }
         free(raw);
     }
 #endif
@@ -594,33 +599,44 @@ static esp_err_t restore_handler(httpd_req_t* req)
     return ESP_OK;
 }
 
-static void json_add_id(Json* json, uint8_t id)
+// The editor of the app, in the format of its CATALOG.md (version 1): for each kind of block, its models and their
+// parameters, with the ids of /stage/state and of "p id value"
+static void catalog_param(Json* json, const TonexEditorParam* param, const TonexLinkRaw* raw, uint16_t count)
 {
-    if (id)
-        json_add(json, "%u", id);
-    else
-        json_add(json, "null");
-}
-
-// The editor of the app: for each block, its models and their parameters, with the ids of /stage/state
-static void catalog_param(Json* json, uint8_t id, uint8_t source, const char* name, const char* unit,
-                          const TonexLinkRaw* raw, uint16_t count)
-{
-    static const char* const types[] = { "switch", "select", "range" };
-    const TonexLinkRaw* info = (source < count) ? &raw[source] : NULL;
+    const TonexLinkRaw* info = (param->source < count) ? &raw[param->source] : NULL;
     uint8_t type = (info != NULL) ? info->type : TONEX_LINK_RAW_TYPE_RANGE;
-    // the old ids of the panel take 0 to 127 also for a switch; those of the editor its number
-    unsigned max = (type == TONEX_LINK_RAW_TYPE_RANGE) ? 127 : (type == TONEX_LINK_RAW_TYPE_SWITCH) ? 1 :
-                   (unsigned)lroundf(info->max);
-    unsigned min = (type == TONEX_LINK_RAW_TYPE_SELECT) ? (unsigned)lroundf(info->min) : 0;
+    // the ids of the Stage take 0 to 127 also for a switch; those of the editor its number
+    uint8_t whole = (param->id >= TONEX_EDITOR_FIRST) && (type != TONEX_LINK_RAW_TYPE_RANGE);
+    long min = whole ? lroundf(info->min) : 0;
+    long max = whole ? lroundf(info->max) : 127;
 
-    json_add(json, "{\"id\":%u,\"name\":", id);
-    json_add_string(json, name);
-    json_add(json, ",\"type\":\"%s\",\"min\":%u,\"max\":%u", types[type], min, max);
-    if (info != NULL)
-        json_add(json, ",\"lo\":%g,\"hi\":%g", (double)info->min, (double)info->max);
-    json_add(json, ",\"unit\":");
-    json_add_string(json, unit);
+    json_add(json, "{\"id\":%u,\"name\":", param->id);
+    json_add_string(json, param->name);
+    json_add(json, ",\"min\":%ld,\"max\":%ld", min, max);
+    if (param->unit[0] != 0)
+    {
+        json_add(json, ",\"unit\":");
+        json_add_string(json, param->unit);
+    }
+    if (param->options != NULL)
+    {
+        const char* option = param->options;
+
+        json_add(json, ",\"options\":[\"");
+        for (; *option != 0; option++)
+        {
+            if (*option == '|')
+                json_add(json, "\",\"");
+            else
+                json_add(json, "%c", *option);
+        }
+        json_add(json, "\"]");
+    }
+    else if (!whole && (info != NULL))
+    {
+        // what the pedal shows at 0 and at 127
+        json_add(json, ",\"lo\":%g,\"hi\":%g,\"decimals\":%u", (double)info->min, (double)info->max, param->decimals);
+    }
     json_add(json, "}");
 }
 
@@ -636,33 +652,27 @@ static esp_err_t catalog_handler(httpd_req_t* req)
     if ((raw != NULL) && (json.text != NULL))
     {
         count = tonex_link_read_raw(raw, count);
-        json_add(&json, "{\"v\":1,\"first_raw\":%u,\"values\":\"range 0-127, switch 0-1, select its number\",\"categories\":[",
-                 TONEX_LINK_RAW_FIRST);
+        json_add(&json, "{\"version\":1,\"categories\":[");
         for (uint8_t c = 0; c < categories; c++, category++)
         {
-            json_add(&json, "%s{\"key\":\"%s\",\"category\":%u,\"name\":", c ? "," : "", category->key, category->category);
+            json_add(&json, "%s{\"category\":", c ? "," : "");
             json_add_string(&json, openrig_catalog_category_name(category->category));
-            json_add(&json, ",\"enable\":");
-            json_add_id(&json, category->enable_id);
-            json_add(&json, ",\"position\":");
-            json_add_id(&json, category->position_id);
-            json_add(&json, ",\"model_param\":");
-            json_add_id(&json, category->model_id);
-            json_add(&json, ",\"models\":[");
+            if (category->model_id)
+                json_add(&json, ",\"model\":%u,\"models\":[", category->model_id);
+            else
+                json_add(&json, ",\"model\":-1,\"models\":[");
             for (uint8_t m = 0; m < category->model_count; m++)
             {
                 const TonexEditorModel* model = &category->models[m];
 
-                json_add(&json, "%s{\"index\":%u,\"name\":", m ? "," : "", model->index);
+                json_add(&json, "%s{\"value\":%u,\"name\":", m ? "," : "", model->value);
                 json_add_string(&json, model->name);
                 json_add(&json, ",\"params\":[");
                 for (uint8_t i = 0; i < model->count; i++)
                 {
-                    const TonexEditorParam* param = &model->params[i];
-
                     if (i)
                         json_add(&json, ",");
-                    catalog_param(&json, param->id, param->source, param->name, param->unit, raw, count);
+                    catalog_param(&json, &model->params[i], raw, count);
                 }
                 json_add(&json, "]}");
             }
