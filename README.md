@@ -70,7 +70,10 @@ support, the display and touch, the footswitches, the Bluetooth footswitches, th
 the web configuration. What is new here:
 
 - **A new touch interface** for playing live: the Stage page, Presets with amp pictures, Blocks with an effect editor,
-  Tone and Pedal pages, screen lock, six languages.
+  Tone and Pedal pages, screen lock. Everything is set **on the controller itself**, without a phone: tap an effect
+  icon to switch it on or off, hold it to choose its model and set every parameter, and on the Pedal page **assign the
+  buttons** of the footswitches and of the **M-Vave Chocolate**, **switch the Wi-Fi on and off** and **change the
+  language** (six languages).
 - **A second edition**, the Waveshare 1.69″ landscape board with two footswitches and no touch.
 - **A phone panel** (`http://tonex.local/stage`) and **an Android app** (ToneX Stage): stage view, setlist, effect and
   amp editors for every parameter of the pedal, settings backup and restore.
@@ -240,7 +243,9 @@ telefonie sterują nim przez Wi-Fi.
 - **Czym różni się od oryginału:** projekt powstał na bazie [Tonex Controller Builty'ego](https://github.com/Builty/TonexOneController) (przez port OpenRig).
   Z oryginału zostały: obsługa płytek, ekranu i dotyku, przyciski nożne, przyciski Bluetooth, połączenie z pedałem
   przez USB i konfiguracja przez stronę. **Nowe tutaj:** nowy interfejs dotykowy do grania na żywo (Scena, Presety z
-  obrazami wzmacniaczy, Efekty z edytorem, Ton, Pedał, blokada ekranu, sześć języków); druga wersja, płytka 1,69″
+  obrazami wzmacniaczy, Efekty z edytorem, Ton, Pedał, blokada ekranu), w którym wszystko ustawiasz na samym sterowniku,
+  bez telefonu: dotknięcie ikony efektu włącza go lub wyłącza, przytrzymanie wybiera model i parametry, a na stronie
+  Pedał przypisujesz przyciski footswitchy i M-Vave Chocolate, włączasz i wyłączasz Wi-Fi i zmieniasz język (sześć języków); druga wersja, płytka 1,69″
   poziomo z dwoma przyciskami nożnymi; panel w telefonie i aplikacja na Androida (scena, setlista, edytory efektów i
   wzmacniacza, kopia i przywracanie ustawień); wygodniejsze Wi-Fi (ikona stanu, włączanie bez restartu, nie gaśnie przy
   połączonym telefonie); aktualizacja firmware przez Wi-Fi z aplikacji (4.3B) i uploader dla Windows i macOS, który przy
