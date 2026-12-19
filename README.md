@@ -4,7 +4,7 @@
 
 A touch and footswitch controller for the **IK Multimedia ToneX One** with its **original firmware**. Nothing is
 installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
-presets and effects. A free Android app and a phone panel control it over Wi-Fi.
+presets and effects. An Android app and a phone panel control it over Wi-Fi.
 
 ![Stage page](docs/tonex-stage/stage.png)
 
@@ -61,7 +61,7 @@ Switch it off or on without a restart on the Pedal page (4.3B), or by holding **
 
 - **Phone panel:** join the network and open <http://tonex.local/stage>. It is the Stage page, with arrows and a
   swipe for the preset.
-- **ToneX Stage for Android** (free, from the [releases](../../releases)): joins the controller's network by itself and keeps mobile
+- **ToneX Stage for Android** (from the [releases](../../releases)): joins the controller's network by itself and keeps mobile
   data on. It has the Stage page in portrait and landscape, a setlist, the effect and amp editors, the phone panel,
   backup and restore of the settings, firmware update over Wi-Fi (4.3B) and a quick-settings tile. Android 10 or
   newer. It is not on Google Play: allow installation from this source, and if Play Protect warns, choose
@@ -143,7 +143,7 @@ the amplifier skin images is owned by IK Multimedia; they are not covered by thi
 ## Polski
 
 Sterownik dotykowy i nożny do **IK Multimedia ToneX One** z **oryginalnym firmware**. Na pedale nic się nie instaluje:
-mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Darmowa aplikacja na Androida i panel w
+mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Aplikacja na Androida i panel w
 telefonie sterują nim przez Wi-Fi.
 
 > **Projekt oparty na [Tonex Controller Grega Smitha (Builty)](https://github.com/Builty/TonexOneController)**, licencja
