@@ -49,6 +49,10 @@ Project page: <https://evo609.github.io/ToneX-Stage-Controller/>. All downloads:
   bars (Gain, Bass, Mid, Treble, Volume) and a tile for every effect in the chain with its model name under it.
   A dot blinks on the tempo. The preset change is animated.
 - **Footswitches.** Left = previous preset, right = next. The two can be swapped in the settings.
+- **Everything is set on the controller itself** (4.3B touchscreen, no phone needed): tap an effect icon to switch the
+  effect on or off, hold it to choose its model and set every parameter, tap a tone value for a large slider, swipe for
+  the next or previous preset. On the Pedal page you **assign the buttons** of the footswitches and of the
+  **M-Vave Chocolate**, **switch the Wi-Fi on and off**, and **change the language**.
 - **Presets page** with the amp picture of each preset, **Blocks page** (tap to switch an effect, hold for its
   settings), **Tone page** with large bars, **Pedal page** (input trim, master volume, tempo, bypass, cabinet,
   direct monitoring, tempo source, Wi-Fi, buttons, language).
@@ -224,6 +228,10 @@ telefonie sterują nim przez Wi-Fi.
   każdego efektu z nazwą modelu. Lewy przycisk nożny to poprzedni preset, prawy następny (można je zamienić).
 - **Edytor efektów:** przytrzymaj efekt, wybierz model i ustaw wszystkie parametry. Presety, bloki, ton, strona Pedał,
   blokada ekranu, sześć języków.
+- **Wszystko ustawiasz na samym sterowniku** (ekran dotykowy 4.3B, bez telefonu): dotknij ikony efektu, żeby go
+  włączyć lub wyłączyć, przytrzymaj, żeby wybrać model i ustawić każdy parametr, dotknij wartości tonu dla dużego
+  suwaka, przesuń palcem na następny lub poprzedni preset. Na stronie Pedał **przypisujesz przyciski** footswitchy i
+  **M-Vave Chocolate**, **włączasz i wyłączasz Wi-Fi** i **zmieniasz język**.
 - **Wi-Fi:** sieć `TonexConfig` (hasło `12345678`) działa 3 minuty od startu i nie gaśnie, gdy telefon jest połączony.
   Ikona obok Bluetooth: szara – wyłączone, biała – czeka na telefon, **zielona – telefon połączony**. Wi-Fi włączysz
   lub wyłączysz bez restartu na stronie Pedał (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
