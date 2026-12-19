@@ -20,6 +20,7 @@ limitations under the License.
 
 #include <stdarg.h>
 #include <sys/param.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +44,9 @@ limitations under the License.
 #include "openrig_skins.h"
 #include "openrig_usb.h"
 #include "control.h"
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "tonex_link.h"
+#endif
 
 #define STATE_SIZE      12288
 #define COMMAND_SIZE    48
@@ -105,6 +109,19 @@ static void build_state(Json* json, const OpenRigStatus* status)
             first = 0;
         }
     }
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    // every parameter of the pedal, for the editor: ids from TONEX_LINK_RAW_FIRST, see /stage/catalog
+    if (ready && status->parameters_known)
+    {
+        uint16_t count = tonex_link_raw_count();
+        TonexLinkRaw* raw = heap_caps_malloc(sizeof(TonexLinkRaw) * count, MALLOC_CAP_SPIRAM);
+
+        count = (raw != NULL) ? tonex_link_read_raw(raw, count) : 0;
+        for (uint16_t index = 0; index < count; index++)
+            json_add(json, ",\"%u\":%u", (unsigned)(TONEX_LINK_RAW_FIRST + index), raw[index].value);
+        free(raw);
+    }
+#endif
 
     json_add(json, "},\"blocks\":[");
     for (uint8_t index = 0; (index < OPENRIG_BLOCK_COUNT) && status->blocks_known; index++)
@@ -577,6 +594,95 @@ static esp_err_t restore_handler(httpd_req_t* req)
     return ESP_OK;
 }
 
+static void json_add_id(Json* json, uint8_t id)
+{
+    if (id)
+        json_add(json, "%u", id);
+    else
+        json_add(json, "null");
+}
+
+// The editor of the app: for each block, its models and their parameters, with the ids of /stage/state
+static void catalog_param(Json* json, uint8_t id, uint8_t source, const char* name, const char* unit,
+                          const TonexLinkRaw* raw, uint16_t count)
+{
+    static const char* const types[] = { "switch", "select", "range" };
+    const TonexLinkRaw* info = (source < count) ? &raw[source] : NULL;
+    uint8_t type = (info != NULL) ? info->type : TONEX_LINK_RAW_TYPE_RANGE;
+    // the old ids of the panel take 0 to 127 also for a switch; those of the editor its number
+    unsigned max = (type == TONEX_LINK_RAW_TYPE_RANGE) ? 127 : (type == TONEX_LINK_RAW_TYPE_SWITCH) ? 1 :
+                   (unsigned)lroundf(info->max);
+    unsigned min = (type == TONEX_LINK_RAW_TYPE_SELECT) ? (unsigned)lroundf(info->min) : 0;
+
+    json_add(json, "{\"id\":%u,\"name\":", id);
+    json_add_string(json, name);
+    json_add(json, ",\"type\":\"%s\",\"min\":%u,\"max\":%u", types[type], min, max);
+    if (info != NULL)
+        json_add(json, ",\"lo\":%g,\"hi\":%g", (double)info->min, (double)info->max);
+    json_add(json, ",\"unit\":");
+    json_add_string(json, unit);
+    json_add(json, "}");
+}
+
+static esp_err_t catalog_handler(httpd_req_t* req)
+{
+    uint8_t categories;
+    const TonexEditorCategory* category = tonex_editor_categories(&categories);
+    uint16_t count = tonex_link_raw_count();
+    TonexLinkRaw* raw = heap_caps_malloc(sizeof(TonexLinkRaw) * count, MALLOC_CAP_SPIRAM);
+    Json json = { heap_caps_malloc(STATE_SIZE * 2, MALLOC_CAP_SPIRAM), STATE_SIZE * 2, 0 };
+    esp_err_t result = ESP_FAIL;
+
+    if ((raw != NULL) && (json.text != NULL))
+    {
+        count = tonex_link_read_raw(raw, count);
+        json_add(&json, "{\"v\":1,\"first_raw\":%u,\"values\":\"range 0-127, switch 0-1, select its number\",\"categories\":[",
+                 TONEX_LINK_RAW_FIRST);
+        for (uint8_t c = 0; c < categories; c++, category++)
+        {
+            json_add(&json, "%s{\"key\":\"%s\",\"category\":%u,\"name\":", c ? "," : "", category->key, category->category);
+            json_add_string(&json, openrig_catalog_category_name(category->category));
+            json_add(&json, ",\"enable\":");
+            json_add_id(&json, category->enable_id);
+            json_add(&json, ",\"position\":");
+            json_add_id(&json, category->position_id);
+            json_add(&json, ",\"model_param\":");
+            json_add_id(&json, category->model_id);
+            json_add(&json, ",\"models\":[");
+            for (uint8_t m = 0; m < category->model_count; m++)
+            {
+                const TonexEditorModel* model = &category->models[m];
+
+                json_add(&json, "%s{\"index\":%u,\"name\":", m ? "," : "", model->index);
+                json_add_string(&json, model->name);
+                json_add(&json, ",\"params\":[");
+                for (uint8_t i = 0; i < model->count; i++)
+                {
+                    const TonexEditorParam* param = &model->params[i];
+
+                    if (i)
+                        json_add(&json, ",");
+                    catalog_param(&json, param->id, param->source, param->name, param->unit, raw, count);
+                }
+                json_add(&json, "]}");
+            }
+            json_add(&json, "]}");
+        }
+        json_add(&json, "]}");
+        if (json.used < json.size)
+        {
+            httpd_resp_set_type(req, "application/json");
+            httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+            result = httpd_resp_send(req, json.text, (ssize_t)json.used);
+        }
+    }
+    free(raw);
+    free(json.text);
+    if (result != ESP_OK)
+        httpd_resp_send_500(req);
+    return result;
+}
+
 // A new firmware from the app: written to the other app partition, started after a check
 static esp_err_t ota_handler(httpd_req_t* req)
 {
@@ -661,6 +767,7 @@ void openrig_web_register(httpd_handle_t server)
         { .uri = "/stage/state", .method = HTTP_GET, .handler = state_handler },
         { .uri = "/stage/set", .method = HTTP_POST, .handler = command_handler },
         { .uri = "/stage/ota", .method = HTTP_POST, .handler = ota_handler },
+        { .uri = "/stage/catalog", .method = HTTP_GET, .handler = catalog_handler },
         { .uri = "/stage/backup", .method = HTTP_GET, .handler = backup_handler },
         { .uri = "/stage/restore", .method = HTTP_POST, .handler = restore_handler },
 #else

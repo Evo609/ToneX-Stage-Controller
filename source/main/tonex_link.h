@@ -63,6 +63,26 @@ uint8_t tonex_link_active(void);
 void tonex_link_get_status(OpenRigStatus* status);
 void tonex_link_step_preset(int delta, uint8_t wrap);
 void tonex_link_select_preset(uint8_t slot);
+// Every parameter of the pedal, for the editor of the app: id TONEX_LINK_RAW_FIRST + its number in the table of
+// tonex_params.h. A range is 0 to 127, a switch 0 or 1, a list (a model, a time signature) its number.
+#define TONEX_LINK_RAW_FIRST            100
+#define TONEX_LINK_RAW_TYPE_SWITCH      0
+#define TONEX_LINK_RAW_TYPE_SELECT      1
+#define TONEX_LINK_RAW_TYPE_RANGE       2
+
+typedef struct
+{
+    uint8_t value;
+    uint8_t type;
+    float min;      // in the units of the pedal
+    float max;
+} TonexLinkRaw;
+
+// Fills count entries (the number of parameters at most); 0 when the pedal has not sent them
+uint16_t tonex_link_read_raw(TonexLinkRaw* raw, uint16_t count);
+uint16_t tonex_link_raw_count(void);
+
+// Also takes the ids from TONEX_LINK_RAW_FIRST on
 void tonex_link_set_parameter(uint8_t parameter, uint8_t value);
 void tonex_link_set_block_enabled(uint8_t block, uint8_t enabled);
 void tonex_link_toggle_block_enabled(uint8_t block);

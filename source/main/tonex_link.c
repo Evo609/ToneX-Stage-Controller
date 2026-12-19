@@ -366,9 +366,80 @@ void tonex_link_select_preset(uint8_t slot)
     }
 }
 
+uint16_t tonex_link_raw_count(void)
+{
+    return TONEX_PARAM_LAST;
+}
+
+static uint8_t raw_type(const tModellerParameter* param)
+{
+    return (param->Type == MODELLER_PARAM_TYPE_SWITCH) ? TONEX_LINK_RAW_TYPE_SWITCH :
+           (param->Type == MODELLER_PARAM_TYPE_SELECT) ? TONEX_LINK_RAW_TYPE_SELECT : TONEX_LINK_RAW_TYPE_RANGE;
+}
+
+uint16_t tonex_link_read_raw(TonexLinkRaw* raw, uint16_t count)
+{
+    tModellerParameter* params;
+
+    if (count > TONEX_PARAM_LAST)
+        count = TONEX_PARAM_LAST;
+    // the ranges and types are known without a pedal; the values only mean something with one
+    if (tonex_params_get_locked_access(&params) != ESP_OK)
+        return 0;
+    for (uint16_t index = 0; index < count; index++)
+    {
+        const tModellerParameter* param = &params[index];
+        long whole = lroundf(param->Value);
+
+        raw[index].type = raw_type(param);
+        raw[index].min = param->Min;
+        raw[index].max = param->Max;
+        if (raw[index].type == TONEX_LINK_RAW_TYPE_SWITCH)
+            raw[index].value = param->Value >= 0.5f;
+        else if (raw[index].type == TONEX_LINK_RAW_TYPE_SELECT)
+            raw[index].value = (uint8_t)((whole < 0) ? 0 : ((whole > 255) ? 255 : whole));
+        else
+            raw[index].value = tonex_link_to_127(param->Value, param->Min, param->Max);
+    }
+    tonex_params_release_locked_access();
+    return count;
+}
+
+// A parameter of the editor: written as the pedal takes it
+static void set_raw(uint16_t index, uint8_t value)
+{
+    tModellerParameter* params;
+    float pedal;
+
+    if ((index >= TONEX_PARAM_LAST) || (tonex_params_get_locked_access(&params) != ESP_OK))
+        return;
+    switch (raw_type(&params[index]))
+    {
+        case TONEX_LINK_RAW_TYPE_SWITCH:
+            pedal = value ? 1.0f : 0.0f;
+            break;
+        case TONEX_LINK_RAW_TYPE_SELECT:
+            pedal = (float)value;
+            if (pedal < params[index].Min) pedal = params[index].Min;
+            if (pedal > params[index].Max) pedal = params[index].Max;
+            break;
+        default:
+            pedal = tonex_link_from_127((value > 127) ? 127 : value, params[index].Min, params[index].Max);
+            break;
+    }
+    tonex_params_release_locked_access();
+    change(index, pedal);
+}
+
 void tonex_link_set_parameter(uint8_t parameter, uint8_t value)
 {
     tModellerParameter* params;
+
+    if (parameter >= TONEX_LINK_RAW_FIRST)
+    {
+        set_raw((uint16_t)(parameter - TONEX_LINK_RAW_FIRST), value);
+        return;
+    }
 
     for (uint8_t index = 0; index < (sizeof(setting_def) / sizeof(setting_def[0])); index++)
     {

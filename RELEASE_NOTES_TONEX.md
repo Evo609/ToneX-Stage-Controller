@@ -1,11 +1,19 @@
-# ToneX Stage Controller 1.1.0
+# ToneX Stage Controller 1.1.1
 
 Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.1.0
+## What is new in 1.1.1
+
+- **Effect editor for the ToneX Stage app**: GET /stage/catalog lists, for every block (gate, comp, eq, mod,
+  delay, reverb, amp, cab), its models and all of their parameters: id, name, type, range and unit, and the id of
+  the parameter that chooses the model. /stage/state now also carries every parameter of the pedal (ids from
+  100), and "p id value" sets them: a range 0 to 127, a switch 0 or 1, a list (model, time signature) its number.
+  Holding an effect tile in the app opens its editor.
+
+## What was new in 1.1.0
 
 This version prepares the controller for the **ToneX Stage app for Android**.
 
@@ -136,7 +144,15 @@ find.
 
 Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.1.0
+## Co nowego w 1.1.1
+
+- **Edytor efektów dla aplikacji ToneX Stage**: GET /stage/catalog podaje dla każdego bloku (gate, comp, eq, mod,
+  delay, reverb, amp, cab) jego modele i wszystkie ich parametry: numer, nazwę, typ, zakres i jednostkę, oraz numer
+  parametru, który wybiera model. /stage/state zwraca teraz wszystkie parametry pedału (numery od 100), a „p numer
+  wartość” je ustawia: suwak 0–127, przełącznik 0 lub 1, lista (model, metrum) jej numer. Przytrzymanie kafelka
+  efektu w aplikacji otwiera jego edytor.
+
+## Co nowego w 1.1.0 (poprzednio)
 
 Ta wersja przygotowuje sterownik do **aplikacji ToneX Stage na Androida**.
 

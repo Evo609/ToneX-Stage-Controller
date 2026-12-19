@@ -3,6 +3,17 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 LCD 1.69 in landscape, for a ToneX One with the original IK
 Multimedia firmware. Versions follow the ToneX Stage Controller for the 4.3B, built from the same source.
 
+## [1.1.1] - 2026-12-19
+
+### Added
+- GET /stage/catalog: the models of every block and all of their parameters (id, name, type, min, max, real
+  range, unit), the ids of the enable, position and model parameters.
+- /stage/state carries every parameter of the pedal, ids 100 + the number in tonex_params.h; "p id value" sets them.
+
+### Changed (from the 4.3B 1.1.0)
+- The access point stays on while a phone is connected and 90 s after the last one left.
+- Settings backup and restore endpoints; panel arrows and swipe. No OTA: the 8 MB layout has one app slot.
+
 ## [1.0.8] - 2026-12-18
 
 ### Added

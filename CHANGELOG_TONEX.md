@@ -3,6 +3,13 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-19
+
+### Added
+- GET /stage/catalog: the models of every block and all of their parameters (id, name, type, min, max, real
+  range, unit), the ids of the enable, position and model parameters.
+- /stage/state carries every parameter of the pedal, ids 100 + the number in tonex_params.h; "p id value" sets them.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added
