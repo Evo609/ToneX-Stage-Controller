@@ -1,164 +1,168 @@
-# OpenRig Controller
+# ToneX Stage Controller
 
-A touchscreen controller for the IK Multimedia ToneX One running the
-[OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one) firmware. It runs on the
-Waveshare ESP32-S3 4.3B, takes two footswitches and can also be driven by an M-Vave Chocolate over Bluetooth.
+**English** · [Polski](#polski)
 
-![Stage page](docs/controller/stage.png)
+A touch and footswitch controller for the **IK Multimedia ToneX One** with its **original firmware**. Nothing is
+installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
+presets and effects. A free Android app and a phone panel control it over Wi-Fi.
 
-Current version: **1.1.1**. See the [release notes](RELEASE_NOTES.md) and the [changelog](CHANGELOG.md).
+![Stage page](docs/tonex-stage/stage.png)
 
-> This firmware talks only to a ToneX One with OpenRig on it. For a pedal with the original IK Multimedia
-> firmware use the **ToneX Stage Controller** edition below, or
-> [Builty's TonexOneController](https://github.com/Builty/TonexOneController).
+> **Based on [Tonex Controller by Greg Smith (Builty)](https://github.com/Builty/TonexOneController)**, Apache License 2.0.
+> The hardware support, the connection with the pedal and much of the base come from his project, through the
+> [OpenRig port by buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Thank you. See [Credits](#credits).
 
-## Features
+Current version: **1.1.3**. Release notes: [4.3B](RELEASE_NOTES_TONEX.md), [1.69″](RELEASE_NOTES_TONEX169.md).
+Project page: see the `docs` folder (GitHub Pages).
 
-- **Stage page** readable from standing height: preset number and name, amp picture, tone values, and a tile for
-  every effect in use. Tap a tile to switch the effect, hold it for its settings, swipe to change the preset.
-- **Presets, Blocks, Tone, Looper and Pedal pages**, and a full-screen **tuner**.
-- **Buttons you assign yourself**: press and hold for both footswitches, and 16 program changes from a MIDI pedal.
-  Actions: any preset, previous, next, tuner, bypass, freeze, looper, or one effect on and off.
-- **Amp pictures**, one per preset.
-- **Screen lock** for the stage: touch is off, footswitches still work.
-- **Clip warning** for the input and the output.
-- **Phone panel** over Wi-Fi with the same settings.
+## Two editions
+
+| | **4.3B** | **1.69″** |
+|---|---|---|
+| Board | Waveshare ESP32-S3-Touch-LCD-4.3B | Waveshare ESP32-S3 LCD 1.69, landscape |
+| Screen | 800 × 480, touch | 280 × 240, no touch |
+| Control | touch + 2 footswitches | 2 footswitches |
+| Stage page, presets, effects on/off | yes | yes (Stage page only) |
+| Blocks, tone, pedal pages, effect editor | yes | through the app or the phone panel |
+| Phone panel and app | yes | yes |
+| Settings backup and restore | yes | yes |
+| Firmware update over Wi-Fi | **yes** | no (8 MB flash has room for one firmware) |
+
+| 4.3B | 1.69″ |
+|---|---|
+| ![4.3B Stage](docs/tonex-stage/stage.png) | ![1.69 Stage](docs/tonex-stage/169-stage.png) |
+
+## What it does
+
+- **Stage page for playing live.** A big preset number, the preset name on two lines, the amp picture, five tone
+  bars (Gain, Bass, Mid, Treble, Volume) and a tile for every effect in the chain with its model name under it.
+  A dot blinks on the tempo. The preset change is animated.
+- **Footswitches.** Left = previous preset, right = next. The two can be swapped in the settings.
+- **Presets page** with the amp picture of each preset, **Blocks page** (tap to switch an effect, hold for its
+  settings), **Tone page** with large bars, **Pedal page** (input trim, master volume, tempo, bypass, cabinet,
+  direct monitoring, tempo source, Wi-Fi, buttons, language).
+- **Effect editor.** Hold an effect: choose its model (for example Spring 1–4, Room, Plate for the reverb) and set
+  every parameter.
+- **Screen lock** for the stage, with the footswitches still working.
 - **Six languages**: English, Polish, German, Spanish, French, Italian.
+- **Bluetooth footswitches** such as the M-Vave Chocolate and the other features of the original project.
 
 | | |
 |---|---|
-| ![Presets](docs/controller/presets.png) | ![Blocks](docs/controller/blocks.png) |
-| ![Tone](docs/controller/tone.png) | ![Looper](docs/controller/looper.png) |
-| ![Pedal](docs/controller/pedal.png) | ![Tuner](docs/controller/tuner.png) |
-| ![Effect settings](docs/controller/effect.png) | ![Buttons](docs/controller/buttons.png) |
-| ![Tone slider on the Stage page](docs/controller/stage-slider.png) | ![Language](docs/controller/language.png) |
+| ![Presets](docs/tonex-stage/presets.png) | ![Blocks](docs/tonex-stage/blocks.png) |
+| ![Effect editor](docs/tonex-stage/editor.png) | ![Tone](docs/tonex-stage/tone.png) |
 
-The pictures are drawn by the firmware's own interface code on a computer, with sample presets.
+## Wi-Fi, the phone panel and the Android app
 
-## Hardware
+The controller makes its own network **`TonexConfig`** (password `12345678`, change it if that matters where you
+play). It is on for 3 minutes after start, and **stays on while a phone is connected**. An icon beside the
+Bluetooth one shows it: grey when it is off, white when it waits for a phone, **green when a phone is connected**.
+Switch it off or on without a restart on the Pedal page (4.3B), or by holding **both footswitches for 3 seconds**.
 
-| Part | Notes |
-|---|---|
-| Waveshare ESP32-S3-Touch-LCD-4.3B | The **B** version, 16 MB flash, 8 MB PSRAM |
-| IK Multimedia ToneX One with OpenRig | Connected to the USB-C port of the board |
-| Two momentary footswitches | Optional, through an SX1509 expander board |
-| M-Vave Chocolate | Optional, connects over Bluetooth by itself |
+- **Phone panel:** join the network and open <http://tonex.local/stage>. It is the Stage page, with arrows and a
+  swipe for the preset.
+- **ToneX Stage for Android** (free, from the [releases](../../releases)): joins the controller's network by itself and keeps mobile
+  data on. It has the Stage page in portrait and landscape, a setlist, the effect and amp editors, the phone panel,
+  backup and restore of the settings, firmware update over Wi-Fi (4.3B) and a quick-settings tile. Android 10 or
+  newer. It is not on Google Play: allow installation from this source, and if Play Protect warns, choose
+  *More details*, *Install anyway*.
 
-Wiring, power supply and the SX1509 address: [HardwarePlatform_Waveshare4.3B.md](HardwarePlatform_Waveshare4.3B.md).
-The switches go to SX1509 inputs 0 (left) and 1 (right). Other inputs can be chosen in the phone panel.
+The app and the controller talk through a small HTTP interface (`/stage/state`, `/stage/set`, `/stage/catalog`,
+`/stage/backup`, `/stage/restore`, `/stage/ota`). It is open to anyone on the controller's network, so treat the
+network name and password like a key to the pedal.
 
 ## Install
 
-Download the package for your computer from the releases page and unpack it.
+Take the package for your computer from the [releases](../../releases) page: Windows (`.rar`) or macOS (`.zip`, Apple
+Silicon or Intel). The **uploader** inside works offline and has the firmware in it.
 
-1. Start **OpenRig Controller Uploader**. It works without the internet and has the firmware inside.
-2. Hold **BOOT** on the board, plug its USB cable into the computer, release **BOOT**. The screen stays dark.
-3. Click **Connect**. The uploader checks the board and highlights the right choice:
-   **Update** keeps your settings, **Full install** erases them.
-4. After "Done!" unplug the cable and start the controller as usual.
+1. Hold **BOOT** on the board, plug the USB cable into the computer, release **BOOT**.
+2. Start the uploader and click **Connect**. It recognizes the board.
+3. **Update** keeps your settings, **Full install** erases them. After "Done!" unplug the cable.
 
-![Uploader](docs/controller/uploader.png)
+The programs are not signed by a registered publisher: on Windows choose *More info*, *Run anyway*; on macOS open
+*System Settings*, *Privacy & Security*, *Open Anyway*. Each release has a `SHA256SUMS.txt`.
 
-The programs are not signed by a registered publisher. On Windows choose *More info*, *Run anyway*.
-On macOS open *System Settings*, *Privacy & Security* and choose *Open Anyway*.
+Without the uploader: the packages also hold the raw `.bin` files for esptool (`full` at `0x0`, `update` at
+`0x10000`). The first time you move to 1.1.x on the 4.3B use the uploader once (the flash layout changed);
+after that updates can come over Wi-Fi from the app.
 
-<details>
-<summary>Without the uploader</summary>
+## Hardware
 
-The `firmware` folder of the package holds two files for esptool or any other ESP32 flashing tool. Use one of them:
-
-| File | Address | Settings |
-|---|---|---|
-| `openrig-controller-ws43b-v1.1.1-full.bin` | `0x0` | erased |
-| `openrig-controller-ws43b-v1.1.1-update-0x10000.bin` | `0x10000` | kept; only over an earlier version of this firmware |
-
-```text
-python -m esptool --chip esp32s3 write-flash 0x0 openrig-controller-ws43b-v1.1.1-full.bin
-```
-</details>
-
-To go back to another firmware, install that firmware's full image in the same BOOT mode.
-
-## Use
-
-| Do this | To |
-|---|---|
-| Press the left or right footswitch | Previous or next preset |
-| Hold the right footswitch | Open the tuner |
-| Swipe the Stage page | Previous or next preset |
-| Tap a tone value (Gain, Bass, Mid, Treble, Volume) | Open its large slider. Tap it again to close |
-| Tap / hold an effect tile | Switch it / open its settings |
-| Hold the amp picture on the Stage page | Choose another picture |
-| Touch the padlock | Lock or unlock the screen |
-| Pedal page, Buttons | Change what the footswitches and the Chocolate do |
-| Pedal page, Language | Change the language |
-
-**Phone panel:** within a minute of starting the controller join the Wi-Fi network `TonexConfig` (password
-`12345678`) and open <http://tonex.local/openrig>. The password is the same on every controller, so change it or
-turn Wi-Fi off in the controller settings if that matters where you play.
+Wiring, power and footswitch connection: [4.3B](HardwarePlatform_Waveshare4.3B.md), [1.69″](HardwarePlatform_Waveshare_1.69.md).
+The board is connected to the ToneX One by USB, as in the original project.
 
 ## Build
 
-ESP-IDF 6.0.2:
+ESP-IDF 6.0.2.
 
 ```text
 cd source
-idf.py -B build -DSDKCONFIG=build/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ws43B_openrig" set-target esp32s3 build
+# 4.3B
+idf.py -B build -DSDKCONFIG=build/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ws43B_tonex" set-target esp32s3 build
 ```
-
-Uploader and release packages (Node.js 22 or newer, Python 3 with `esptool` and `pillow`):
 
 ```text
-cd uploader && npm ci && (cd desk && npm ci) && cd ..
-python3 uploader/build.py windows
-python3 uploader/build.py macos
+# 1.69 inch, landscape
+idf.py -B build -DSDKCONFIG=build/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ws169land_tonex" set-target esp32s3 build
 ```
 
-The macOS app needs at least an ad-hoc signature, otherwise macOS refuses to open it. On a Mac the script makes one with
-`codesign`. Elsewhere set `RCODESIGN` to the `rcodesign` program of
-[apple-codesign](https://github.com/indygreg/apple-platform-rs).
+Packages with the uploader: `EDITION=tonex BOARDID=ws43b BUILD=source/build python3 uploader/build.py windows macos`
+(`BOARDID=ws169l` for the 1.69″). Needs Node.js 22 or newer,
+Python 3 with `esptool` and `pillow`; on Linux set `RCODESIGN` to [rcodesign](https://github.com/indygreg/apple-platform-rs)
+to sign the macOS app.
 
-| Where | What |
-|---|---|
-| `source/main/openrig_ui.c` | Touchscreen pages |
-| `source/main/openrig_lang.c` | Texts in six languages |
-| `source/main/openrig_session.c`, `openrig_protocol.c`, `openrig_usb.c` | Connection with the pedal |
-| `source/main/openrig_buttons.c` | Button actions |
-| `source/main/openrig_skins.c` | Amp pictures and saved settings |
-| `source/main/openrig_web.c`, `web/openrig.html` | Phone panel |
-| `uploader/` | Uploader for Windows and macOS |
+## Status
+
+A hobby project, made for my own pedal. It is used with a ToneX One on the 4.3B and the 1.69″ board; the screens in
+this page are drawn by the firmware's own interface code on a computer. **No warranty**: flashing firmware can
+make a board unusable until you flash it again (the BOOT procedure above always works). Keep the original
+firmware image of your board at hand.
 
 ## Credits
 
-- [Greg Smith (Builty)](https://github.com/Builty/TonexOneController): the original TonexOneController, its board
-  support and the amp pictures. His README: [README-Builty.md](README-Builty.md).
-- [buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig): the OpenRig port this project started from.
-  Its README: [README-buzzyc.md](README-buzzyc.md).
-- [OpenRig](https://github.com/askitcommv-bit/openrig-tonex-one): the pedal firmware and its public protocol.
-  The catalog labels are used under the MIT licence.
-- [LVGL](https://lvgl.io), [esptool-js](https://github.com/espressif/esptool-js), [Electron](https://www.electronjs.org),
-  Montserrat font.
+- **[Greg Smith (Builty)](https://github.com/Builty/TonexOneController)**: the original Tonex Controller, Apache License 2.0.
+  Its README: [README-Builty.md](README-Builty.md). He asks that products based on his work say so and link to it; this one does.
+- **[buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig)**: the OpenRig port this repository was made from
+  ([README-buzzyc.md](README-buzzyc.md)). The OpenRig edition is still in this source tree: [README-OpenRig.md](README-OpenRig.md).
+- [LVGL](https://lvgl.io), [ESP-IDF](https://github.com/espressif/esp-idf), [esptool-js](https://github.com/espressif/esptool-js),
+  [Electron](https://www.electronjs.org), Montserrat font.
 
-## Licence
+See [NOTICE](NOTICE) for what was changed.
 
-[Apache License 2.0](LICENSE). Files from the original projects keep their notices.
+## Licence and trademarks
 
-Independent project, not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or OpenRig.
-TONEX is a trademark of IK Multimedia.
+[Apache License 2.0](LICENSE), like the original. Files taken from the original projects keep their notices.
 
-## ToneX Stage Controller: the edition for the original IK firmware
+This is an independent project. It is **not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or Valeton**.
+TONEX is a registered trademark of IK Multimedia Production Srl. As the original project states, the copyright of
+the amplifier skin images is owned by IK Multimedia; they are not covered by this licence.
 
-The same touch interface for a ToneX One with the original IK Multimedia firmware, built from the same source with
-`sdkconfig.ws43B_tonex`. Current version: **1.0.0**, see its [release notes](RELEASE_NOTES_TONEX.md) and
-[changelog](CHANGELOG_TONEX.md).
+---
 
-| | |
-|---|---|
-| ![Stage](docs/tonex-stage/stage.png) | ![Blocks](docs/tonex-stage/blocks.png) |
-| ![Tone](docs/tonex-stage/tone.png) | ![Pedal](docs/tonex-stage/pedal.png) |
+## Polski
 
-The IK firmware has no tuner, looper or freeze and does not report the names of the tone models.
+Sterownik dotykowy i nożny do **IK Multimedia ToneX One** z **oryginalnym firmware**. Na pedale nic się nie instaluje:
+mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Darmowa aplikacja na Androida i panel w
+telefonie sterują nim przez Wi-Fi.
 
-    idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ws43B_tonex" build
-    EDITION=tonex BUILD=source/build python3 uploader/build.py windows macos
+> **Projekt oparty na [Tonex Controller Grega Smitha (Builty)](https://github.com/Builty/TonexOneController)**, licencja
+> Apache 2.0. Obsługa sprzętu i połączenie z pedałem pochodzą z jego projektu, przez
+> [port OpenRig autorstwa buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Dziękuję.
 
+- **Dwie wersje:** 4.3B (dotyk, 800 × 480) i 1,69″ (poziomo, bez dotyku, dwa przyciski nożne). Aktualizacja przez Wi-Fi
+  jest tylko w 4.3B: 1,69″ ma 8 MB flasha, na jeden program.
+- **Scena do grania na żywo:** duży numer presetu, nazwa w dwóch liniach, obraz wzmacniacza, pięć gałek tonu i kafelek
+  każdego efektu z nazwą modelu. Lewy przycisk nożny to poprzedni preset, prawy następny (można je zamienić).
+- **Edytor efektów:** przytrzymaj efekt, wybierz model i ustaw wszystkie parametry. Presety, bloki, ton, strona Pedał,
+  blokada ekranu, sześć języków.
+- **Wi-Fi:** sieć `TonexConfig` (hasło `12345678`) działa 3 minuty od startu i nie gaśnie, gdy telefon jest połączony.
+  Ikona obok Bluetooth: szara – wyłączone, biała – czeka na telefon, **zielona – telefon połączony**. Wi-Fi włączysz
+  lub wyłączysz bez restartu na stronie Pedał (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
+- **Panel w telefonie:** <http://tonex.local/stage>. **Aplikacja ToneX Stage na Androida** (z [wydań](../../releases)):
+  Scena, setlista, edytory efektów i wzmacniacza, kopia i przywracanie ustawień, aktualizacja firmware przez Wi-Fi (4.3B).
+- **Instalacja:** pobierz paczkę z [wydań](../../releases), uruchom uploader, przytrzymaj **BOOT**, podłącz USB, kliknij
+  **Połącz**. *Aktualizuj* zachowuje ustawienia, *Pełna instalacja* je kasuje.
+- **Bez gwarancji.** Projekt hobbystyczny. Niezależny od IK Multimedia, Waveshare, M-Vave i Valeton. TONEX jest znakiem
+  towarowym IK Multimedia Production Srl; prawa do obrazów wzmacniaczy należą do IK Multimedia (jak zaznacza oryginalny
+  projekt) i nie są objęte licencją tego repozytorium.

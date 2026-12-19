@@ -1,0 +1,32 @@
+ToneX Stage Controller
+This product is a derivative work. It includes software developed by others:
+
+  Tonex Controller (TonexOneController)
+  Copyright Greg Smith (Builty)
+  https://github.com/Builty/TonexOneController
+  Licensed under the Apache License, Version 2.0.
+  Board support, display, touch, footswitch, Bluetooth, USB host, web configuration and
+  build infrastructure come from this project. The original asks that products based on it
+  state so and link to it; this one does.
+
+  TonexOneController-OpenRig
+  https://github.com/buzzyc/TonexOneController-OpenRig
+  The fork this repository was made from (Apache License 2.0).
+
+Changes: a new touch interface ("Stage" layout, presets, blocks with effect editor, tone, pedal pages),
+the 1.69" landscape edition, a phone panel and an app interface (/stage/...), Wi-Fi handling, settings
+backup, firmware update over Wi-Fi (4.3B) and the uploader for Windows and macOS. Files that were changed
+carry the notices of the original.
+
+Third-party components:
+  LVGL (MIT) https://lvgl.io
+  ESP-IDF (Apache-2.0) https://github.com/espressif/esp-idf
+  esptool-js (Apache-2.0) https://github.com/espressif/esptool-js
+  Electron (MIT) https://www.electronjs.org
+  Montserrat font (SIL Open Font License 1.1)
+
+Trademarks and images:
+  TONEX is a registered trademark of IK Multimedia Production Srl. This project is independent and is
+  not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or Valeton.
+  As stated by the original project, the copyright of the amplifier skin images is owned by
+  IK Multimedia. They are not covered by the Apache License of this repository.

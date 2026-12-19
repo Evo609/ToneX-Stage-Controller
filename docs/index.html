@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ToneX Stage Controller</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Touch and footswitch controller for the IK Multimedia ToneX One with its original firmware. Android app, phone panel, open source.">
+<!-- Set once after you publish: owner/repository, for example name/ToneX-Stage-Controller. On github.io it is found by itself. -->
+<meta name="repo" content="">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141414'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='%23ee7535' font-family='sans-serif'%3E13%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#121212;--card:#1d1d1d;--card2:#242424;--line:#333;--text:#d8d4cc;--dim:#9a958b;--acc:#ee7535;--acc2:#ffb36b;--green:#3ccf6e}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--acc2)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:5;background:rgba(18,18,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;height:54px;overflow-x:auto;white-space:nowrap}
+nav b{color:var(--acc);font-size:17px;margin-right:auto}
+nav a{color:var(--text);text-decoration:none;font-size:14px}
+nav a:hover{color:var(--acc2)}
+.lang button{background:none;border:1px solid var(--line);color:var(--dim);padding:3px 9px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
+.lang button.on{color:#111;background:var(--acc);border-color:var(--acc)}
+header.hero{padding:56px 0 34px;text-align:center}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:0 0 14px;letter-spacing:-.02em}
+h1 span{color:var(--acc)}
+.lead{max-width:680px;margin:0 auto 26px;color:var(--dim);font-size:18px}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:11px 20px;border-radius:9px;text-decoration:none;font-weight:600;border:1px solid var(--acc);color:var(--acc2)}
+.btn.main{background:var(--acc);color:#121212}
+.shot{display:block;max-width:100%;border-radius:12px;border:1px solid var(--line)}
+.hero .shot{margin:36px auto 0;width:760px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.credit{margin:26px auto 0;max-width:720px;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:var(--card);text-align:left;font-size:15px}
+section{padding:46px 0;border-top:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 6px}
+h2+p.sub{margin:0 0 24px;color:var(--dim)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 6px;font-size:17px;color:var(--acc2)}
+.card p{margin:0;color:var(--text);font-size:15px}
+.shots{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.shots figure{margin:0}
+.shots figcaption{font-size:13px;color:var(--dim);margin-top:6px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--acc2);font-weight:600}
+td.y{color:var(--green)} td.n{color:var(--dim)}
+.two{display:grid;gap:26px;grid-template-columns:1fr 1fr}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+ol.steps{padding-left:22px} ol.steps li{margin:6px 0}
+code{background:var(--card2);padding:1px 6px;border-radius:5px;font-size:.9em}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13.5px}
+.wifi{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
+.wifi>span{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.wifi i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.rel{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.rel .card h3{display:flex;justify-content:space-between;gap:8px}
+.rel .ver{color:var(--text)}
+.rel ul{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+.rel li{padding:5px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;word-break:break-all}
+.rel li span{color:var(--dim);white-space:nowrap}
+.muted{color:var(--dim);font-size:14px}
+footer{padding:34px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+[data-l]{display:none} html[lang=en] [data-l=en],html[lang=pl] [data-l=pl]{display:revert}
+html[lang=en] span[data-l=en],html[lang=pl] span[data-l=pl]{display:inline}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <b>ToneX Stage Controller</b>
+  <a href="#what"><span data-l="en">What it does</span><span data-l="pl">Funkcje</span></a>
+  <a href="#editions"><span data-l="en">Editions</span><span data-l="pl">Wersje</span></a>
+  <a href="#app"><span data-l="en">Android app</span><span data-l="pl">Aplikacja</span></a>
+  <a href="#download"><span data-l="en">Download</span><span data-l="pl">Pobierz</span></a>
+  <a href="#install"><span data-l="en">Install</span><span data-l="pl">Instalacja</span></a>
+  <a href="#legal"><span data-l="en">Credits &amp; legal</span><span data-l="pl">Autorzy i prawo</span></a>
+  <span class="lang"><button data-set="en">EN</button> <button data-set="pl">PL</button></span>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>ToneX <span>Stage</span> Controller</h1>
+  <p class="lead">
+    <span data-l="en">A touch and footswitch controller for the IK Multimedia ToneX One with its <b>original firmware</b>. Nothing is installed on the pedal. A free Android app and a phone panel control it over Wi-Fi.</span>
+    <span data-l="pl">Sterownik dotykowy i nożny do IK Multimedia ToneX One z <b>oryginalnym firmware</b>. Na pedale nic się nie instaluje. Darmowa aplikacja na Androida i panel w telefonie sterują nim przez Wi-Fi.</span>
+  </p>
+  <div class="btns">
+    <a class="btn main" href="#download"><span data-l="en">Download</span><span data-l="pl">Pobierz</span></a>
+    <a class="btn" href="#" id="repoLink">GitHub</a>
+  </div>
+  <img class="shot" src="tonex-stage/stage.png" alt="Stage page of the 4.3B edition">
+  <div class="credit">
+    <span data-l="en"><b>Based on <a href="https://github.com/Builty/TonexOneController">Tonex Controller by Greg Smith (Builty)</a></b>, Apache License 2.0. The hardware support, the connection with the pedal and much of the base come from his project, through the <a href="https://github.com/buzzyc/TonexOneController-OpenRig">OpenRig port by buzzyc</a>. Thank you.</span>
+    <span data-l="pl"><b>Projekt oparty na <a href="https://github.com/Builty/TonexOneController">Tonex Controller Grega Smitha (Builty)</a></b>, licencja Apache 2.0. Obsługa sprzętu, połączenie z pedałem i duża część podstaw pochodzą z jego projektu, przez <a href="https://github.com/buzzyc/TonexOneController-OpenRig">port OpenRig autorstwa buzzyc</a>. Dziękuję.</span>
+  </div>
+</div></header>
+
+<section id="what"><div class="wrap">
+  <h2><span data-l="en">What it does</span><span data-l="pl">Co potrafi</span></h2>
+  <p class="sub"><span data-l="en">Made for playing live: readable from standing height, quick with the foot.</span><span data-l="pl">Zrobiony do grania na żywo: czytelny z wysokości stania, szybki w obsłudze nogą.</span></p>
+  <div class="grid">
+    <div class="card"><h3><span data-l="en">Stage page</span><span data-l="pl">Scena</span></h3><p><span data-l="en">A big preset number, the name on two lines, the amp picture, five tone bars and a tile for every effect with its model name. A dot blinks on the tempo and the preset change is animated.</span><span data-l="pl">Duży numer presetu, nazwa w dwóch liniach, obraz wzmacniacza, pięć gałek tonu i kafelek każdego efektu z nazwą modelu. Kropka miga w tempie, a zmiana presetu jest animowana.</span></p></div>
+    <div class="card"><h3><span data-l="en">Footswitches</span><span data-l="pl">Przyciski nożne</span></h3><p><span data-l="en">Left is the previous preset, right is the next. They can be swapped in the settings. Bluetooth footswitches such as the M-Vave Chocolate work too.</span><span data-l="pl">Lewy to poprzedni preset, prawy następny. Można je zamienić w ustawieniach. Działają też przyciski Bluetooth, np. M-Vave Chocolate.</span></p></div>
+    <div class="card"><h3><span data-l="en">Effect editor</span><span data-l="pl">Edytor efektów</span></h3><p><span data-l="en">Hold an effect to choose its model (for the reverb: Spring 1–4, Room, Plate) and to set every parameter. The same for the amp and the cabinet.</span><span data-l="pl">Przytrzymaj efekt, aby wybrać model (dla pogłosu: Spring 1–4, Room, Plate) i ustawić każdy parametr. To samo dla wzmacniacza i kolumny.</span></p></div>
+    <div class="card"><h3><span data-l="en">All the pages</span><span data-l="pl">Wszystkie strony</span></h3><p><span data-l="en">Presets with an amp picture each, Blocks, Tone with large bars, and Pedal: input trim, master volume, tempo, bypass, cabinet, direct monitoring, Wi-Fi, buttons, language.</span><span data-l="pl">Presety z obrazem wzmacniacza, Bloki, Ton z dużymi słupkami oraz Pedał: wzmocnienie wejścia, głośność główna, tempo, bypass, kolumna, odsłuch bezpośredni, Wi-Fi, przyciski, język.</span></p></div>
+    <div class="card"><h3><span data-l="en">Wi-Fi that stays</span><span data-l="pl">Wi-Fi, które zostaje</span></h3><p><span data-l="en">The controller's network stays on while a phone is connected. An icon shows its state, and you can switch it without a restart.</span><span data-l="pl">Sieć sterownika nie gaśnie, gdy telefon jest połączony. Ikona pokazuje stan, a włączysz ją i wyłączysz bez restartu.</span></p></div>
+    <div class="card"><h3><span data-l="en">Stage extras</span><span data-l="pl">Na scenę</span></h3><p><span data-l="en">Screen lock with the footswitches still working, six languages (English, Polish, German, Spanish, French, Italian), settings backup and restore.</span><span data-l="pl">Blokada ekranu z działającymi przyciskami nożnymi, sześć języków (angielski, polski, niemiecki, hiszpański, francuski, włoski), kopia i przywracanie ustawień.</span></p></div>
+  </div>
+  <div class="shots" style="margin-top:26px">
+    <figure><img class="shot" src="tonex-stage/presets.png" alt="Presets"><figcaption>Presets</figcaption></figure>
+    <figure><img class="shot" src="tonex-stage/blocks.png" alt="Blocks"><figcaption>Blocks</figcaption></figure>
+    <figure><img class="shot" src="tonex-stage/editor.png" alt="Effect editor"><figcaption><span data-l="en">Effect editor</span><span data-l="pl">Edytor efektów</span></figcaption></figure>
+    <figure><img class="shot" src="tonex-stage/tone.png" alt="Tone"><figcaption><span data-l="en">Tone</span><span data-l="pl">Ton</span></figcaption></figure>
+    <figure><img class="shot" src="tonex-stage/pedal.png" alt="Pedal"><figcaption><span data-l="en">Pedal</span><span data-l="pl">Pedał</span></figcaption></figure>
+  </div>
+  <p class="muted"><span data-l="en">The pictures are drawn by the firmware's own interface code on a computer, with sample presets.</span><span data-l="pl">Obrazy rysuje kod interfejsu firmware na komputerze, na przykładowych presetach.</span></p>
+</div></section>
+
+<section id="editions"><div class="wrap">
+  <h2><span data-l="en">Two editions</span><span data-l="pl">Dwie wersje</span></h2>
+  <p class="sub"><span data-l="en">The same firmware code, two boards.</span><span data-l="pl">Ten sam kod firmware, dwie płytki.</span></p>
+  <div class="two">
+    <table>
+      <tr><th></th><th>4.3B</th><th>1.69″</th></tr>
+      <tr><td><span data-l="en">Board</span><span data-l="pl">Płytka</span></td><td>Waveshare ESP32-S3-Touch-LCD-4.3B</td><td>Waveshare ESP32-S3 LCD 1.69</td></tr>
+      <tr><td><span data-l="en">Screen</span><span data-l="pl">Ekran</span></td><td>800 × 480, <span data-l="en">touch</span><span data-l="pl">dotyk</span></td><td>280 × 240, <span data-l="en">no touch</span><span data-l="pl">bez dotyku</span></td></tr>
+      <tr><td><span data-l="en">Control</span><span data-l="pl">Sterowanie</span></td><td><span data-l="en">touch + 2 footswitches</span><span data-l="pl">dotyk + 2 przyciski nożne</span></td><td><span data-l="en">2 footswitches</span><span data-l="pl">2 przyciski nożne</span></td></tr>
+      <tr><td><span data-l="en">All pages and effect editor on the device</span><span data-l="pl">Wszystkie strony i edytor na urządzeniu</span></td><td class="y">✓</td><td class="n"><span data-l="en">app / phone panel</span><span data-l="pl">aplikacja / panel</span></td></tr>
+      <tr><td><span data-l="en">App, phone panel, backup</span><span data-l="pl">Aplikacja, panel, kopia ustawień</span></td><td class="y">✓</td><td class="y">✓</td></tr>
+      <tr><td><span data-l="en">Firmware update over Wi-Fi</span><span data-l="pl">Aktualizacja przez Wi-Fi</span></td><td class="y">✓</td><td class="n"><span data-l="en">no: 8 MB flash, one firmware</span><span data-l="pl">nie: 8 MB flasha, jeden program</span></td></tr>
+    </table>
+    <div>
+      <img class="shot" src="tonex-stage/169-stage.png" alt="Stage page of the 1.69 edition" style="width:100%;max-width:420px;margin:0 auto">
+      <p class="muted" style="text-align:center">1.69″</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="app"><div class="wrap">
+  <h2><span data-l="en">ToneX Stage for Android</span><span data-l="pl">ToneX Stage na Androida</span></h2>
+  <p class="sub"><span data-l="en">One button instead of switching Wi-Fi by hand.</span><span data-l="pl">Jeden przycisk zamiast ręcznego przełączania Wi-Fi.</span></p>
+  <div class="grid">
+    <div class="card"><h3><span data-l="en">Connect</span><span data-l="pl">Połączenie</span></h3><p><span data-l="en">It finds the controller's network and joins it as a local network, so mobile data stays on for everything else.</span><span data-l="pl">Sama znajduje sieć sterownika i łączy się z nią jako siecią lokalną, więc internet z danych mobilnych działa dalej.</span></p></div>
+    <div class="card"><h3><span data-l="en">Stage and setlist</span><span data-l="pl">Scena i setlista</span></h3><p><span data-l="en">The Stage page in portrait and landscape, arrows and a swipe for the preset, a stage mode that keeps the screen on, and a setlist in the order of the gig.</span><span data-l="pl">Scena w pionie i poziomie, strzałki i przesunięcie palcem zmieniają preset, tryb sceniczny trzyma ekran włączony, a setlista ma kolejność koncertu.</span></p></div>
+    <div class="card"><h3><span data-l="en">Editors</span><span data-l="pl">Edytory</span></h3><p><span data-l="en">Hold an effect tile for its editor, hold the amp for the amp editor and its picture.</span><span data-l="pl">Przytrzymaj kafelek efektu, aby otworzyć jego edytor, a wzmacniacz, aby edytować go i zmienić obraz.</span></p></div>
+    <div class="card"><h3><span data-l="en">Tools</span><span data-l="pl">Narzędzia</span></h3><p><span data-l="en">Backup and restore of the controller's settings, firmware update over Wi-Fi (4.3B), a quick-settings tile that connects with one tap.</span><span data-l="pl">Kopia i przywracanie ustawień sterownika, aktualizacja firmware przez Wi-Fi (4.3B), kafelek w szybkich ustawieniach łączący jednym dotknięciem.</span></p></div>
+  </div>
+  <p><span data-l="en">Android 10 or newer. The app is not on Google Play: download the APK from the releases and allow installation from this source. If Play Protect warns, open <i>More details</i> and choose <i>Install anyway</i>.</span><span data-l="pl">Android 10 lub nowszy. Aplikacji nie ma w Google Play: pobierz APK z wydań i zezwól na instalację z tego źródła. Jeśli Play Protect ostrzeże, wybierz <i>Więcej szczegółów</i>, a potem <i>Zainstaluj mimo to</i>.</span></p>
+  <h3 style="margin-top:30px"><span data-l="en">Wi-Fi of the controller</span><span data-l="pl">Wi-Fi sterownika</span></h3>
+  <p><span data-l="en">Network <code>TonexConfig</code>, password <code>12345678</code> (change it if that matters where you play). On for 3 minutes after start and while a phone is connected. Phone panel: <code>http://tonex.local/stage</code>. Switch it on or off on the Pedal page (4.3B) or hold <b>both footswitches for 3 seconds</b>.</span><span data-l="pl">Sieć <code>TonexConfig</code>, hasło <code>12345678</code> (zmień je, jeśli to ważne tam, gdzie grasz). Działa 3 minuty od startu i dopóki telefon jest połączony. Panel w telefonie: <code>http://tonex.local/stage</code>. Włączysz lub wyłączysz ją na stronie Pedał (4.3B) albo przytrzymując <b>oba przyciski nożne przez 3 s</b>.</span></p>
+  <div class="wifi">
+    <span><i style="background:#8a857b"></i><span data-l="en">grey: off</span><span data-l="pl">szara: wyłączone</span></span>
+    <span><i style="background:#fff"></i><span data-l="en">white: waiting for a phone</span><span data-l="pl">biała: czeka na telefon</span></span>
+    <span><i style="background:var(--green)"></i><span data-l="en">green: a phone is connected</span><span data-l="pl">zielona: telefon połączony</span></span>
+  </div>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <h2><span data-l="en">Download</span><span data-l="pl">Pobierz</span></h2>
+  <p class="sub" id="relSub"><span data-l="en">The newest version of each part, from the GitHub releases.</span><span data-l="pl">Najnowsza wersja każdej części, z wydań GitHub.</span></p>
+  <div class="rel" id="rel"></div>
+  <p class="muted"><span data-l="en">Every release has a SHA256SUMS.txt. The programs are not signed by a registered publisher.</span><span data-l="pl">Każde wydanie ma plik SHA256SUMS.txt. Programy nie są podpisane przez zarejestrowanego wydawcę.</span> <a href="#" id="allRel"><span data-l="en">All releases</span><span data-l="pl">Wszystkie wydania</span></a></p>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2><span data-l="en">Install</span><span data-l="pl">Instalacja</span></h2>
+  <p class="sub"><span data-l="en">The uploader works offline and has the firmware inside. Windows and macOS (Apple Silicon and Intel).</span><span data-l="pl">Uploader działa bez internetu i ma firmware w środku. Windows i macOS (Apple Silicon i Intel).</span></p>
+  <ol class="steps">
+    <li><span data-l="en">Download the package for your computer and unpack it.</span><span data-l="pl">Pobierz paczkę dla swojego komputera i rozpakuj ją.</span></li>
+    <li><span data-l="en">Hold <b>BOOT</b> on the board, plug the USB cable into the computer, release <b>BOOT</b>. The screen stays dark.</span><span data-l="pl">Przytrzymaj <b>BOOT</b> na płytce, podłącz kabel USB do komputera i puść <b>BOOT</b>. Ekran zostaje ciemny.</span></li>
+    <li><span data-l="en">Start the uploader and click <b>Connect</b>. <b>Update</b> keeps your settings, <b>Full install</b> erases them.</span><span data-l="pl">Uruchom uploader i kliknij <b>Połącz</b>. <b>Aktualizuj</b> zachowuje ustawienia, <b>Pełna instalacja</b> je kasuje.</span></li>
+    <li><span data-l="en">After "Done!" unplug the cable and start the controller as usual.</span><span data-l="pl">Po komunikacie „Gotowe!” odłącz kabel i uruchom sterownik jak zwykle.</span></li>
+  </ol>
+  <p><span data-l="en">On Windows choose <i>More info</i>, <i>Run anyway</i>. On macOS open <i>System Settings</i>, <i>Privacy &amp; Security</i>, <i>Open Anyway</i>. Moving to 1.1.x on the 4.3B needs the uploader once (the flash layout changed); after that, updates can come from the app.</span><span data-l="pl">W Windows wybierz <i>Więcej informacji</i>, <i>Uruchom mimo to</i>. W macOS otwórz <i>Ustawienia systemowe</i>, <i>Prywatność i ochrona</i>, <i>Otwórz mimo to</i>. Przejście na 1.1.x w 4.3B wymaga jednorazowo uploadera (zmienił się układ pamięci flash); potem aktualizacje mogą przychodzić z aplikacji.</span></p>
+  <p><span data-l="en">To go back to another firmware, install its full image the same way. Build from source, wiring and the technical details are in the <a class="repo" data-path="">repository</a>.</span><span data-l="pl">Aby wrócić do innego firmware, wgraj jego pełny obraz w ten sam sposób. Budowanie ze źródeł, schematy połączeń i szczegóły techniczne są w <a class="repo" data-path="">repozytorium</a>.</span></p>
+</div></section>
+
+<section id="legal"><div class="wrap">
+  <h2><span data-l="en">Credits and legal</span><span data-l="pl">Autorzy i prawo</span></h2>
+  <div class="two">
+    <div>
+      <h3><span data-l="en">Credits</span><span data-l="pl">Autorzy</span></h3>
+      <ul>
+        <li><a href="https://github.com/Builty/TonexOneController"><b>Greg Smith (Builty)</b>: Tonex Controller</a>. <span data-l="en">The original project, Apache License 2.0. He asks that products based on it say so and link to it.</span><span data-l="pl">Oryginalny projekt, licencja Apache 2.0. Prosi, by produkty na nim oparte o tym informowały i linkowały do niego.</span></li>
+        <li><a href="https://github.com/buzzyc/TonexOneController-OpenRig"><b>buzzyc</b>: TonexOneController-OpenRig</a>. <span data-l="en">The port this repository was made from.</span><span data-l="pl">Port, z którego powstało to repozytorium.</span></li>
+        <li><a href="https://lvgl.io">LVGL</a>, <a href="https://github.com/espressif/esp-idf">ESP-IDF</a>, <a href="https://github.com/espressif/esptool-js">esptool-js</a>, <a href="https://www.electronjs.org">Electron</a>, Montserrat.</li>
+      </ul>
+      <p class="muted"><span data-l="en">What was changed is listed in the NOTICE file of the repository.</span><span data-l="pl">Co zmieniono, opisuje plik NOTICE w repozytorium.</span></p>
+    </div>
+    <div>
+      <h3><span data-l="en">Licence</span><span data-l="pl">Licencja</span></h3>
+      <p><span data-l="en"><a class="repo" data-path="blob/HEAD/LICENSE">Apache License 2.0</a>, like the original. Files taken from the original projects keep their notices. No warranty: flashing firmware can make a board unusable until it is flashed again; the BOOT procedure above always works.</span><span data-l="pl"><a class="repo" data-path="blob/HEAD/LICENSE">Apache License 2.0</a>, tak jak oryginał. Pliki z oryginalnych projektów zachowują swoje noty. Bez gwarancji: wgranie firmware może unieruchomić płytkę do czasu ponownego wgrania; procedura z BOOT zawsze działa.</span></p>
+      <h3><span data-l="en">Trademarks and images</span><span data-l="pl">Znaki towarowe i obrazy</span></h3>
+      <p><span data-l="en">Independent project, <b>not affiliated with or endorsed by IK Multimedia, Waveshare, M-Vave or Valeton</b>. TONEX is a registered trademark of IK Multimedia Production Srl. As the original project states, the copyright of the amplifier skin images is owned by IK Multimedia; they are not covered by the Apache licence.</span><span data-l="pl">Projekt niezależny, <b>niepowiązany z IK Multimedia, Waveshare, M-Vave ani Valeton i przez nie niepopierany</b>. TONEX jest zastrzeżonym znakiem towarowym IK Multimedia Production Srl. Jak zaznacza oryginalny projekt, prawa autorskie do obrazów wzmacniaczy należą do IK Multimedia; nie obejmuje ich licencja Apache.</span></p>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">ToneX Stage Controller · <a class="repo" data-path="">GitHub</a> · <span data-l="en">Based on Tonex Controller by Greg Smith (Builty)</span><span data-l="pl">Oparty na Tonex Controller Grega Smitha (Builty)</span></div></footer>
+
+<script>
+(function(){
+  var html=document.documentElement;
+  function setLang(l){html.lang=l;try{localStorage.setItem('lang',l)}catch(e){}
+    document.querySelectorAll('.lang button').forEach(function(b){b.classList.toggle('on',b.dataset.set===l)});}
+  var saved=null;try{saved=localStorage.getItem('lang')}catch(e){}
+  setLang(saved||((navigator.language||'').toLowerCase().indexOf('pl')===0?'pl':'en'));
+  document.querySelectorAll('.lang button').forEach(function(b){b.onclick=function(){setLang(b.dataset.set)}});
+
+  // owner/repository: from <meta name="repo"> or, on github.io, from the address
+  var repo=document.querySelector('meta[name=repo]').content.trim();
+  if(!repo&&/\.github\.io$/.test(location.hostname)){
+    var seg=location.pathname.split('/').filter(Boolean)[0];
+    if(seg)repo=location.hostname.split('.')[0]+'/'+seg;
+  }
+  var base=repo?'https://github.com/'+repo+'/':'';
+  document.querySelectorAll('a.repo').forEach(function(a){a.href=base?base+a.dataset.path:'#'});
+  document.getElementById('repoLink').href=base||'#';
+  document.getElementById('allRel').href=base?base+'releases':'#';
+
+  var groups=[
+    {key:'tonex-ws43b-',name:'Controller 4.3B',en:'Windows, macOS, raw .bin',pl:'Windows, macOS, pliki .bin'},
+    {key:'tonex-ws169l-',name:'Controller 1.69″',en:'Windows, macOS, raw .bin',pl:'Windows, macOS, pliki .bin'},
+    {key:'app-',name:'Android app',en:'APK',pl:'APK'}];
+  var box=document.getElementById('rel');
+  function size(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB'}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function empty(msg){box.innerHTML='<div class="card"><p>'+msg+'</p></div>'}
+  if(!repo){
+    empty('<span data-l="en">Open the <b>Releases</b> tab of the repository.</span><span data-l="pl">Otwórz zakładkę <b>Releases</b> w repozytorium.</span>');
+    return;
+  }
+  fetch('https://api.github.com/repos/'+repo+'/releases?per_page=50').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(list){
+    var out='';
+    groups.forEach(function(g){
+      var r=list.filter(function(x){return !x.draft&&x.tag_name.indexOf(g.key)===0})[0];
+      if(!r)return;
+      var ver=r.tag_name.slice(g.key.length).replace(/^v/,'');
+      out+='<div class="card"><h3><span>'+g.name+'</span><span class="ver">'+esc(ver)+'</span></h3>'+
+        '<p class="muted">'+new Date(r.published_at).toLocaleDateString(html.lang==='pl'?'pl-PL':'en-GB')+'</p><ul>'+
+        r.assets.map(function(a){return '<li><a href="'+a.browser_download_url+'">'+esc(a.name)+'</a><span>'+size(a.size)+'</span></li>'}).join('')+
+        '</ul><p style="margin-top:10px"><a href="'+r.html_url+'"><span data-l="en">Release notes</span><span data-l="pl">Opis wydania</span></a></p></div>';
+    });
+    if(out)box.innerHTML=out;else empty('<span data-l="en">No release published yet.</span><span data-l="pl">Nie ma jeszcze opublikowanych wydań.</span>');
+  }).catch(function(){
+    empty('<span data-l="en">The list could not be loaded. Open the <a href="'+base+'releases">releases</a>.</span><span data-l="pl">Nie udało się wczytać listy. Otwórz <a href="'+base+'releases">wydania</a>.</span>');
+  });
+})();
+</script>
+</body>
+</html>
