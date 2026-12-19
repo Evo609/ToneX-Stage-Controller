@@ -58,6 +58,27 @@ Project page: <https://evo609.github.io/ToneX-Stage-Controller/>. All downloads:
 - **Six languages**: English, Polish, German, Spanish, French, Italian.
 - **Bluetooth footswitches** such as the M-Vave Chocolate and the other features of the original project.
 
+### What it adds to the original project
+
+This project is built on [Tonex Controller by Builty](https://github.com/Builty/TonexOneController) (through the
+[OpenRig port by buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig)). From the original it keeps the board
+support, the display and touch, the footswitches, the Bluetooth footswitches, the USB host connection to the pedal and
+the web configuration. What is new here:
+
+- **A new touch interface** for playing live: the Stage page, Presets with amp pictures, Blocks with an effect editor,
+  Tone and Pedal pages, screen lock, six languages.
+- **A second edition**, the Waveshare 1.69″ landscape board with two footswitches and no touch.
+- **A phone panel** (`http://tonex.local/stage`) and **an Android app** (ToneX Stage): stage view, setlist, effect and
+  amp editors for every parameter of the pedal, settings backup and restore.
+- **Wi-Fi that is easier to live with**: a state icon (grey, white, green with a phone connected), a switch without a
+  restart (Pedal page or both footswitches held for 3 s), and it stays on while a phone is connected.
+- **Firmware update over Wi-Fi from the app** (4.3B) and **an uploader for Windows and macOS** with the firmware
+  inside, which keeps your settings on an update.
+
+**Scope.** Only the ToneX One with its original firmware, on the two boards above, is what this project builds and
+documents. The other pedals and boards of the original (for example the ToneX Pedal, the Valeton GP5 and the other
+Waveshare screens) are not covered here: use the [original project](https://github.com/Builty/TonexOneController) for them.
+
 | | |
 |---|---|
 | ![Presets](docs/tonex-stage/presets.png) | ![Blocks](docs/tonex-stage/blocks.png) |
@@ -89,19 +110,48 @@ network name and password like a key to the pedal.
 
 ## Install
 
-Take the package for your computer from the [releases](../../releases) page: Windows (`.rar`) or macOS (`.zip`, Apple
-Silicon or Intel). The **uploader** inside works offline and has the firmware in it.
+You need: the board (4.3B or 1.69″), a **USB cable that carries data** (many cables only charge), and a Windows or
+macOS computer. The **uploader** that comes in the package works offline and has the firmware inside.
 
-1. Hold **BOOT** on the board, plug the USB cable into the computer, release **BOOT**.
-2. Start the uploader and click **Connect**. It recognizes the board.
-3. **Update** keeps your settings, **Full install** erases them. After "Done!" unplug the cable.
+1. **Download the right package.** On the [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases) page
+   open the release for **your board** (4.3B or 1.69″, they are not interchangeable) and take **Windows (`.rar`)** or
+   **macOS (`.zip`, Apple Silicon or Intel)**, where the release has one. Unpack it. Recent Windows 11 opens `.rar`
+   itself, otherwise use 7-Zip or WinRAR.
+2. **Start the uploader.** Windows: open the folder `ToneX Stage Controller Uploader` and run
+   `ToneX Stage Controller Uploader.exe`. macOS: open `ToneX Stage Controller Uploader.app`. The programs are not
+   signed by a registered publisher: on Windows choose *More info*, *Run anyway*; on macOS open *System Settings*,
+   *Privacy & Security*, *Open Anyway*.
+3. **Put the board in BOOT mode.** Hold the **BOOT** button on the board, plug the USB cable into the computer,
+   release **BOOT**. The screen stays dark, that is normal.
+4. **Click CONNECT.** A window asks which port the board is on; pick the new one (if unsure, unplug the board and see
+   which entry disappears). The uploader checks the chip and what is on it, and **highlights the right button**.
+5. **Click the highlighted button.**
 
-The programs are not signed by a registered publisher: on Windows choose *More info*, *Run anyway*; on macOS open
-*System Settings*, *Privacy & Security*, *Open Anyway*. Each release has a `SHA256SUMS.txt`.
+   | Button | What it does | When |
+   |---|---|---|
+   | **UPDATE** | writes the new firmware, **keeps your settings** | the board already runs ToneX Stage Controller |
+   | **FULL INSTALL** | also **erases the settings** (asks "Sure? Click again") | a new board, or other firmware on it |
+
+   Wait for the progress to reach 100 % and the check to finish. Do not unplug the cable while it writes.
+6. **"Done!"** Unplug the cable and start the controller as usual. If something interrupts it, start again from step 3:
+   BOOT mode always works.
+
+After the first start: connect the board to the ToneX One as described under [Hardware](#hardware). The phone panel
+and the app use the Wi-Fi `TonexConfig` (password `12345678`), which is on for 3 minutes after start.
+
+**If it does not work**
+- *"I cannot see the board"*: repeat step 3 with the cable plugged in while **BOOT** is held; try another USB port and
+  another cable (it must carry data).
+- *"The port is busy"*: close other programs that use the serial port (Arduino, PuTTY, another uploader).
+- *Wrong board*: the uploader refuses a different chip or too little flash. Use the package for your board.
+- *The uploader asks for a full install*: the board has other firmware, or a version too old for an update. Choose **FULL INSTALL**.
+
+Moving to 1.1.x on the 4.3B needs the uploader once (the flash layout changed); after that updates can come over Wi-Fi
+from the app. The 1.69″ is always updated with the uploader (8 MB flash, one program slot). Each release has a
+`SHA256SUMS` file.
 
 Without the uploader: the packages also hold the raw `.bin` files for esptool (`full` at `0x0`, `update` at
-`0x10000`). The first time you move to 1.1.x on the 4.3B use the uploader once (the flash layout changed);
-after that updates can come over Wi-Fi from the app.
+`0x10000`).
 
 ## Hardware
 
@@ -179,8 +229,58 @@ telefonie sterują nim przez Wi-Fi.
   lub wyłączysz bez restartu na stronie Pedał (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
 - **Panel w telefonie:** <http://tonex.local/stage>. **Aplikacja ToneX Stage na Androida** (z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases)):
   Scena, setlista, edytory efektów i wzmacniacza, kopia i przywracanie ustawień, aktualizacja firmware przez Wi-Fi (4.3B).
-- **Instalacja:** pobierz paczkę z [wydań](../../releases), uruchom uploader, przytrzymaj **BOOT**, podłącz USB, kliknij
-  **Połącz**. *Aktualizuj* zachowuje ustawienia, *Pełna instalacja* je kasuje.
+- **Czym różni się od oryginału:** projekt powstał na bazie [Tonex Controller Builty'ego](https://github.com/Builty/TonexOneController) (przez port OpenRig).
+  Z oryginału zostały: obsługa płytek, ekranu i dotyku, przyciski nożne, przyciski Bluetooth, połączenie z pedałem
+  przez USB i konfiguracja przez stronę. **Nowe tutaj:** nowy interfejs dotykowy do grania na żywo (Scena, Presety z
+  obrazami wzmacniaczy, Efekty z edytorem, Ton, Pedał, blokada ekranu, sześć języków); druga wersja, płytka 1,69″
+  poziomo z dwoma przyciskami nożnymi; panel w telefonie i aplikacja na Androida (scena, setlista, edytory efektów i
+  wzmacniacza, kopia i przywracanie ustawień); wygodniejsze Wi-Fi (ikona stanu, włączanie bez restartu, nie gaśnie przy
+  połączonym telefonie); aktualizacja firmware przez Wi-Fi z aplikacji (4.3B) i uploader dla Windows i macOS, który przy
+  aktualizacji zostawia ustawienia. **Zakres:** projekt buduje i opisuje tylko ToneX One z oryginalnym firmware na tych
+  dwóch płytkach. Inne pedały i płytki z oryginału (np. ToneX Pedal, Valeton GP5, inne ekrany Waveshare) nie są tu
+  objęte: dla nich użyj [oryginalnego projektu](https://github.com/Builty/TonexOneController).
+- **Instalacja:** opis krok po kroku jest niżej, w sekcji [Instalacja krok po kroku](#instalacja-krok-po-kroku).
 - **Bez gwarancji.** Projekt hobbystyczny. Niezależny od IK Multimedia, Waveshare, M-Vave i Valeton. TONEX jest znakiem
   towarowym IK Multimedia Production Srl; prawa do obrazów wzmacniaczy należą do IK Multimedia (jak zaznacza oryginalny
   projekt) i nie są objęte licencją tego repozytorium.
+
+### Instalacja krok po kroku
+
+Potrzebujesz: płytki (4.3B albo 1,69″), **kabla USB, który przesyła dane** (wiele kabli tylko ładuje) i komputera z
+Windows lub macOS. **Uploader** z paczki działa bez internetu i ma firmware w środku.
+
+1. **Pobierz właściwą paczkę.** Na stronie [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases) otwórz
+   wydanie **dla swojej płytki** (4.3B albo 1,69″, nie zamieniają się) i weź **Windows (`.rar`)** albo **macOS (`.zip`,
+   Apple Silicon lub Intel)**, jeśli wydanie je ma. Rozpakuj. Nowszy Windows 11 otwiera `.rar` sam, w innym razie użyj
+   7-Zip albo WinRAR.
+2. **Uruchom uploader.** Windows: wejdź do folderu `ToneX Stage Controller Uploader` i uruchom
+   `ToneX Stage Controller Uploader.exe`. macOS: otwórz `ToneX Stage Controller Uploader.app`. Programy nie są
+   podpisane przez zarejestrowanego wydawcę: w Windows wybierz *Więcej informacji*, *Uruchom mimo to*; w macOS otwórz
+   *Ustawienia systemowe*, *Prywatność i ochrona*, *Otwórz mimo to*.
+3. **Wprowadź płytkę w tryb BOOT.** Przytrzymaj przycisk **BOOT** na płytce, podłącz kabel USB do komputera i puść
+   **BOOT**. Ekran zostaje ciemny, to normalne.
+4. **Kliknij POŁĄCZ.** Okno zapyta, na którym porcie jest płytka; wybierz nowy (jeśli nie wiesz który, odłącz płytkę i
+   zobacz, który wpis znika). Uploader sprawdzi układ i to, co jest na płytce, i **podświetli właściwy przycisk**.
+5. **Kliknij podświetlony przycisk.**
+
+   | Przycisk | Co robi | Kiedy |
+   |---|---|---|
+   | **AKTUALIZUJ** | wgrywa nowy firmware, **zostawia ustawienia** | na płytce już jest ToneX Stage Controller |
+   | **PEŁNE WGRANIE** | dodatkowo **kasuje ustawienia** (pyta „Na pewno? Kliknij”) | nowa płytka albo inny firmware |
+
+   Poczekaj, aż postęp dojdzie do 100 % i skończy się kontrola. Nie odłączaj kabla podczas zapisu.
+6. **„Gotowe!”** Odłącz kabel i włącz sterownik jak zwykle. Jeśli coś to przerwie, zacznij od punktu 3: tryb BOOT
+   działa zawsze.
+
+Po pierwszym uruchomieniu połącz płytkę z ToneX One według opisu w sekcji [Hardware](#hardware). Panel w telefonie i
+aplikacja korzystają z Wi-Fi `TonexConfig` (hasło `12345678`), które działa przez 3 minuty od startu.
+
+**Gdy nie działa**
+- *„Nie widzę płytki”*: powtórz punkt 3, kabel podłącz, trzymając **BOOT**; spróbuj innego portu USB i innego kabla
+  (musi przesyłać dane).
+- *„Port jest zajęty”*: zamknij programy, które używają portu szeregowego (Arduino, PuTTY, inny uploader).
+- *Uploader chce pełnego wgrania*: na płytce jest inny firmware albo wersja za stara na aktualizację. Wybierz **PEŁNE WGRANIE**.
+- *Zła płytka*: uploader odmówi przy innym układzie albo za małej pamięci. Użyj paczki dla swojej płytki.
+
+Przejście na 1.1.x w 4.3B wymaga jednorazowo uploadera (zmienił się układ pamięci flash); potem aktualizacje mogą
+przychodzić przez Wi-Fi z aplikacji. 1,69″ aktualizujesz zawsze uploaderem (8 MB flasha, jeden slot na program).
