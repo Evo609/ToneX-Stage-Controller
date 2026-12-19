@@ -8,6 +8,8 @@ presets and effects. An Android app and a phone panel control it over Wi-Fi.
 
 ![Stage page](docs/tonex-stage/stage.png)
 
+![The 4.3B controller on a pedalboard](docs/tonex-stage/controller-photo.jpg)
+
 > **Based on [Tonex Controller by Greg Smith (Builty)](https://github.com/Builty/TonexOneController)**, Apache License 2.0.
 > The hardware support, the connection with the pedal and much of the base come from his project, through the
 > [OpenRig port by buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Thank you. See [Credits](#credits).
