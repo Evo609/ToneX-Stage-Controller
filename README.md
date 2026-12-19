@@ -67,6 +67,11 @@ Switch it off or on without a restart on the Pedal page (4.3B), or by holding **
   newer. It is not on Google Play: allow installation from this source, and if Play Protect warns, choose
   *More details*, *Install anyway*.
 
+| | | |
+|---|---|---|
+| <img src="docs/app/stage.png" width="200" alt="Stage"> | <img src="docs/app/setlist.png" width="200" alt="Setlist"> | <img src="docs/app/effect.png" width="200" alt="Effect editor"> |
+| <img src="docs/app/amp.png" width="200" alt="Amp editor"> | <img src="docs/app/presets.png" width="200" alt="Panel, presets"> | <img src="docs/app/effects.png" width="200" alt="Panel, effects"> |
+
 The app and the controller talk through a small HTTP interface (`/stage/state`, `/stage/set`, `/stage/catalog`,
 `/stage/backup`, `/stage/restore`, `/stage/ota`). It is open to anyone on the controller's network, so treat the
 network name and password like a key to the pedal.

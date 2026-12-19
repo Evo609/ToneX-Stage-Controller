@@ -42,6 +42,10 @@ h2+p.sub{margin:0 0 24px;color:var(--dim)}
 .shots{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .shots figure{margin:0}
 .shots figcaption{font-size:13px;color:var(--dim);margin-top:6px;text-align:center}
+.phones{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:26px 0 8px}
+.phones figure{margin:0;text-align:center}
+.phones img{width:100%;display:block;border-radius:16px;border:4px solid #2c2c2c;background:#000;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.phones figcaption{font-size:13px;color:var(--dim);margin-top:8px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
 th{color:var(--acc2);font-weight:600}
@@ -145,6 +149,15 @@ html[lang=en] span[data-l=en],html[lang=pl] span[data-l=pl]{display:inline}
     <div class="card"><h3><span data-l="en">Editors</span><span data-l="pl">Edytory</span></h3><p><span data-l="en">Hold an effect tile for its editor, hold the amp for the amp editor and its picture.</span><span data-l="pl">Przytrzymaj kafelek efektu, aby otworzyć jego edytor, a wzmacniacz, aby edytować go i zmienić obraz.</span></p></div>
     <div class="card"><h3><span data-l="en">Tools</span><span data-l="pl">Narzędzia</span></h3><p><span data-l="en">Backup and restore of the controller's settings, firmware update over Wi-Fi (4.3B), a quick-settings tile that connects with one tap.</span><span data-l="pl">Kopia i przywracanie ustawień sterownika, aktualizacja firmware przez Wi-Fi (4.3B), kafelek w szybkich ustawieniach łączący jednym dotknięciem.</span></p></div>
   </div>
+  <div class="phones">
+    <figure><img src="app/stage.png" alt="Stage" loading="lazy"><figcaption><span data-l="en">Stage</span><span data-l="pl">Scena</span></figcaption></figure>
+    <figure><img src="app/setlist.png" alt="Setlist" loading="lazy"><figcaption><span data-l="en">Setlist</span><span data-l="pl">Setlista</span></figcaption></figure>
+    <figure><img src="app/effect.png" alt="Effect editor" loading="lazy"><figcaption><span data-l="en">Effect editor</span><span data-l="pl">Edytor efektu</span></figcaption></figure>
+    <figure><img src="app/amp.png" alt="Amp editor" loading="lazy"><figcaption><span data-l="en">Amp editor</span><span data-l="pl">Edytor wzmacniacza</span></figcaption></figure>
+    <figure><img src="app/presets.png" alt="Panel: presets" loading="lazy"><figcaption><span data-l="en">Panel: presets</span><span data-l="pl">Panel: presety</span></figcaption></figure>
+    <figure><img src="app/effects.png" alt="Panel: effects" loading="lazy"><figcaption><span data-l="en">Panel: effects</span><span data-l="pl">Panel: efekty</span></figcaption></figure>
+  </div>
+  <p class="muted"><span data-l="en">Screenshots of the app on a phone, with the controller connected.</span><span data-l="pl">Zrzuty ekranu aplikacji na telefonie, ze sterownikiem połączonym.</span></p>
   <p><span data-l="en">Android 10 or newer. The app is not on Google Play: download the APK from the releases and allow installation from this source. If Play Protect warns, open <i>More details</i> and choose <i>Install anyway</i>.</span><span data-l="pl">Android 10 lub nowszy. Aplikacji nie ma w Google Play: pobierz APK z wydań i zezwól na instalację z tego źródła. Jeśli Play Protect ostrzeże, wybierz <i>Więcej szczegółów</i>, a potem <i>Zainstaluj mimo to</i>.</span></p>
   <h3 style="margin-top:30px"><span data-l="en">Wi-Fi of the controller</span><span data-l="pl">Wi-Fi sterownika</span></h3>
   <p><span data-l="en">Network <code>TonexConfig</code>, password <code>12345678</code> (change it if that matters where you play). On for 3 minutes after start and while a phone is connected. Phone panel: <code>http://tonex.local/stage</code>. Switch it on or off on the Pedal page (4.3B) or hold <b>both footswitches for 3 seconds</b>.</span><span data-l="pl">Sieć <code>TonexConfig</code>, hasło <code>12345678</code> (zmień je, jeśli to ważne tam, gdzie grasz). Działa 3 minuty od startu i dopóki telefon jest połączony. Panel w telefonie: <code>http://tonex.local/stage</code>. Włączysz lub wyłączysz ją na stronie Pedał (4.3B) albo przytrzymując <b>oba przyciski nożne przez 3 s</b>.</span></p>
