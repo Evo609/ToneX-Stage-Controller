@@ -3,6 +3,13 @@
 ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.3] - 2026-12-19
+
+### Added
+- Wi-Fi state icon beside the Bluetooth one: grey off, white on, green with a phone connected.
+- The Wi-Fi switched on or off without a restart (wifi_config_set_enabled): a switch on the Pedal page, both footswitches held 3 s,
+  and the command "n 0|1" of /stage/set.
+
 ## [1.1.2] - 2026-12-19
 
 ### Fixed

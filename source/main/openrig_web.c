@@ -46,6 +46,7 @@ limitations under the License.
 #include "control.h"
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
 #include "tonex_link.h"
+#include "wifi_config.h"
 #endif
 
 #define STATE_SIZE      12288
@@ -290,6 +291,9 @@ static uint8_t run_command(const char* text)
     // the amp picture of a preset: 0 to 27, 255 for none
     else if ((command == 'g') && (count == 3) && (a < OPENRIG_PRESET_COUNT) && ((b < 28) || (b == 255)))
         openrig_settings_set_skin((uint8_t)a, (uint8_t)b);
+    // "n 0": the Wi-Fi of the controller off, as by its switch (after the answer has gone); "n 1" on
+    else if ((command == 'n') && (count == 2) && (a <= 1))
+        wifi_config_set_enabled((uint8_t)a);
 #endif
     else if ((command == 'l') && (count == 2) && (a < OPENRIG_LANG_COUNT))
         openrig_settings_set_language((uint8_t)a);

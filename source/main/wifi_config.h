@@ -16,6 +16,8 @@ limitations under the License.
 */
 
 #pragma once
+#include <stdint.h>
+#include "sdkconfig.h"
 
 enum WiFiSyncTypes
 {
@@ -26,6 +28,15 @@ enum WiFiSyncTypes
 };
 
 void wifi_config_init(void);
+
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// The Wi-Fi of the controller, switched on or off without a restart: from the settings, the footswitches, the app
+#define WIFI_STATE_OFF          0
+#define WIFI_STATE_ON           1       // on, no phone yet
+#define WIFI_STATE_CONNECTED    2       // a phone (or the router in station mode) is connected
+void wifi_config_set_enabled(uint8_t on);
+uint8_t wifi_config_state(void);
+#endif
 
 // threadsafe API
 void wifi_request_sync(uint8_t type, void* arg1, void* arg2);

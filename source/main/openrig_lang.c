@@ -976,6 +976,15 @@ static const char* const text_table[TR_COUNT][OPENRIG_LANG_COUNT] =
         "COMMUN",
         "COMUNE"
     },
+    [TR_WIFI] =
+    {
+        "Wi-Fi",
+        "Wi-Fi",
+        "WLAN",
+        "Wi-Fi",
+        "Wi-Fi",
+        "Wi-Fi"
+    },
 };
 
 static const char* const language_name[OPENRIG_LANG_COUNT] =

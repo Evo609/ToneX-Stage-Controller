@@ -1,11 +1,20 @@
-# ToneX Stage Controller 1.1.2
+# ToneX Stage Controller 1.1.3
 
 Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
 A touch controller for a ToneX One with the **original IK Multimedia firmware**.
 Nothing has to be installed on the pedal.
 
-## What is new in 1.1.2
+## What is new in 1.1.3
+
+- **Wi-Fi icon on the Stage**, beside the Bluetooth one: grey when the Wi-Fi is off, white when it is on and waits
+  for a phone, **green when a phone is connected**.
+- **Wi-Fi switch on the Pedal page** (fifth switch, beside Tempo): switches the Wi-Fi of the controller on or off at
+  once, without a restart. Switched on again, it stays on for 3 minutes for a phone to connect, as after start.
+- **Both footswitches held for 3 seconds** also switch the Wi-Fi on or off.
+- For the app: the command "n 0" (POST /stage/set) switches the Wi-Fi off, "n 1" on.
+
+## What was new in 1.1.2
 
 - **Fixed: the effect editor of the app said the firmware has no /stage/catalog.** The catalog of 1.1.1 did not
   follow the format the app reads (CATALOG.md of the app, version 1): categories by name, ids up to 127. It does
@@ -150,7 +159,16 @@ find.
 
 Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.1.2
+## Co nowego w 1.1.3
+
+- **Ikonka Wi-Fi na Scenie** obok Bluetooth: szara, gdy Wi-Fi jest wyłączone, biała, gdy jest włączone i czeka
+  na telefon, **zielona, gdy telefon jest połączony**.
+- **Przełącznik Wi-Fi na stronie Pedał** (piąty, obok Tempo): od razu włącza lub wyłącza Wi-Fi sterownika, bez
+  restartu. Po ponownym włączeniu czeka 3 minuty na telefon, tak jak po starcie.
+- **Przytrzymanie obu przycisków nożnych przez 3 sekundy** też włącza lub wyłącza Wi-Fi.
+- Dla aplikacji: komenda „n 0” (POST /stage/set) wyłącza Wi-Fi, „n 1” włącza.
+
+## Co nowego w 1.1.2 (poprzednio)
 
 - **Poprawione: edytor efektów w aplikacji pisał, że firmware nie ma /stage/catalog.** Katalog z 1.1.1 nie miał
   formatu, który czyta aplikacja (CATALOG.md aplikacji, wersja 1): kategorie po nazwie, numery do 127. Teraz ma.

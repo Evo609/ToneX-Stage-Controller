@@ -29,6 +29,9 @@ limitations under the License.
 #include "lvgl.h"
 
 #include "control.h"
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "wifi_config.h"
+#endif
 #include "openrig_buttons.h"
 #include "openrig_catalog.h"
 #include "openrig_diag.h"
@@ -66,6 +69,8 @@ LV_FONT_DECLARE(openrig_medium_16);
 #define OPENRIG_UI_COLOR_ICON_OFF   0x5A554A
 #define OPENRIG_UI_COLOR_LINE       0x393029
 #define OPENRIG_UI_COLOR_BT         0x4DA3FF
+#define OPENRIG_UI_COLOR_WIFI_ON    0x3CCF6E     // a phone is connected
+#define OPENRIG_UI_COLOR_WIFI_WAIT  0xB8B2A8     // on, waiting for a phone
 #define OPENRIG_UI_VIEW_HEIGHT      424
 #define OPENRIG_UI_NAV_Y            428
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
@@ -486,6 +491,13 @@ static uint8_t beat_bpm;
 static uint8_t slide_slot = 0xFF;
 #endif
 static lv_obj_t* bt_label;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// the Wi-Fi of the controller: an icon beside the Bluetooth one, a switch on the Pedal page
+static lv_obj_t* wifi_label;
+static lv_obj_t* wifi_toggle;
+static lv_obj_t* wifi_toggle_state;
+static uint8_t wifi_shown = 0xFF;
+#endif
 static lv_obj_t* bypass_badge;
 static lv_obj_t* clip_badge;
 static lv_obj_t* meter_panel;
@@ -1184,6 +1196,30 @@ static void openrig_ui_create_bar(OpenRigBar* bar, lv_obj_t* parent, lv_coord_t 
     openrig_ui_show_bar(bar, 0, 0);
 }
 
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+// On or off at once, without a restart
+static void openrig_ui_wifi_event(lv_event_t* event)
+{
+    (void)event;
+    wifi_config_set_enabled(wifi_config_state() == WIFI_STATE_OFF);
+}
+
+// Grey: off. White: on, no phone yet. Green: a phone is connected.
+static void openrig_ui_refresh_wifi(void)
+{
+    uint8_t state = wifi_config_state();
+
+    if (state == wifi_shown)
+        return;
+    wifi_shown = state;
+    lv_obj_set_style_text_color(wifi_label, lv_color_hex((state == WIFI_STATE_CONNECTED) ? OPENRIG_UI_COLOR_WIFI_ON :
+                                                         (state == WIFI_STATE_ON) ? OPENRIG_UI_COLOR_WIFI_WAIT :
+                                                         OPENRIG_UI_COLOR_ICON_OFF), LV_PART_MAIN);
+    lv_label_set_text(wifi_toggle_state, openrig_tr((state == WIFI_STATE_OFF) ? TR_OFF : TR_ON));
+    openrig_ui_set_card_style(wifi_toggle, state != WIFI_STATE_OFF, 0);
+}
+#endif
+
 static void openrig_ui_toggle_event(lv_event_t* event)
 {
     uint8_t* index = lv_event_get_user_data(event);
@@ -1752,9 +1788,12 @@ static void openrig_ui_create_stage(lv_obj_t* screen)
     beat_dot = openrig_ui_box(stage_panel, 290, 137, 10, 10, OPENRIG_UI_COLOR_LINE, 0);
     lv_obj_set_style_radius(beat_dot, LV_RADIUS_CIRCLE, LV_PART_MAIN);
     lv_obj_add_flag(beat_dot, LV_OBJ_FLAG_HIDDEN);
-    bt_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_ICON_OFF, 376, 124, 32,
+    bt_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_ICON_OFF, 382, 132, 32,
                                 LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(bt_label, LV_SYMBOL_BLUETOOTH);
+    wifi_label = openrig_ui_label(stage_panel, &lv_font_montserrat_24, OPENRIG_UI_COLOR_ICON_OFF, 344, 132, 36,
+                                  LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(wifi_label, LV_SYMBOL_WIFI);
     bypass_badge = openrig_ui_badge(stage_panel, OPENRIG_UI_TEXT_X, 106, 130, "BYPASS");
 
     // the amp, without a frame: a hold chooses its picture
@@ -2423,6 +2462,9 @@ static void openrig_ui_refresh_language(void)
         openrig_ui_set_card_style(language_card[index], index == language, 0);
     editor_tile.id = OPENRIG_UI_NOTHING_SHOWN;
     tuner_shown_note = 0xFF;
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    wifi_shown = 0xFF;
+#endif
     openrig_ui_set_hidden(actions_panel, 1);
 }
 
@@ -2445,7 +2487,8 @@ static void openrig_ui_create_global(lv_obj_t* screen)
         lv_obj_t* name;
 
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE
-        global_toggle[index] = openrig_ui_box(global_page[0], 2 + (index * 200), 218, 196, 148,
+        // five in a row under the sliders: the four of the pedal and the Wi-Fi of the controller
+        global_toggle[index] = openrig_ui_box(global_page[0], 2 + (index * 160), 218, 156, 148,
                                               OPENRIG_UI_COLOR_PANEL, 0);
 #else
         global_toggle[index] = openrig_ui_box(global_page[0], 2 + (index * 133), 218, 130, 148,
@@ -2464,6 +2507,21 @@ static void openrig_ui_create_global(lv_obj_t* screen)
                                                       LV_TEXT_ALIGN_CENTER);
         lv_label_set_text(global_toggle_state[index], "-");
     }
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    {
+        lv_obj_t* name;
+
+        wifi_toggle = openrig_ui_box(global_page[0], 2 + (OPENRIG_UI_GLOBAL_TOGGLE_COUNT * 160), 218, 156, 148,
+                                     OPENRIG_UI_COLOR_PANEL, 0);
+        lv_obj_add_flag(wifi_toggle, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(wifi_toggle, openrig_ui_wifi_event, LV_EVENT_CLICKED, NULL);
+        name = openrig_ui_label(wifi_toggle, &openrig_bold_18, OPENRIG_UI_COLOR_TEXT, 4, 16, 148, LV_TEXT_ALIGN_CENTER);
+        openrig_ui_bind(name, TR_WIFI);
+        wifi_toggle_state = openrig_ui_label(wifi_toggle, &openrig_bold_22, OPENRIG_UI_COLOR_TEXT, 0, 100, 156,
+                                             LV_TEXT_ALIGN_CENTER);
+        lv_label_set_text(wifi_toggle_state, "-");
+    }
+#endif
 
 #if !CONFIG_TONEX_CONTROLLER_IK_STAGE
     // the IK firmware tells nothing about its tuner, and all its settings fit one page
@@ -4166,6 +4224,9 @@ void openrig_ui_refresh(void)
     openrig_ui_refresh_looper(&status, ready);
     openrig_ui_refresh_block_editor(&status);
     openrig_ui_refresh_buttons();
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    openrig_ui_refresh_wifi();
+#endif
     openrig_settings_save();
     openrig_diag_save(now);
     shown = status;

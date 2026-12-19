@@ -1,4 +1,4 @@
-# ToneX Stage Controller 1.1.2
+# ToneX Stage Controller 1.1.3
 
 Released 19 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, without touch.
 [Polska wersja niżej](#polski).
@@ -6,7 +6,15 @@ Released 19 December 2026, for the Waveshare ESP32-S3 LCD 1.69 in landscape, wit
 A controller for a ToneX One with the **original IK Multimedia firmware**. Nothing has to be installed on the pedal.
 The same firmware as the ToneX Stage Controller for the Waveshare 4.3B, with a screen made for 1.69 inches.
 
-## What is new in 1.1.2
+## What is new in 1.1.3
+
+- **Wi-Fi icon** beside the Bluetooth one: grey when the Wi-Fi is off, white when it is on and waits for a phone,
+  **green when a phone is connected**.
+- **Both footswitches held for 3 seconds switch the Wi-Fi on or off**, without a restart. Switched on again, it
+  stays on for 3 minutes for a phone to connect, as after start.
+- For the app: the command "n 0" (POST /stage/set) switches the Wi-Fi off, "n 1" on.
+
+## What was new in 1.1.2
 
 - **Fixed: the effect editor of the app said the firmware has no /stage/catalog.** The catalog of 1.1.1 did not
   follow the format the app reads (CATALOG.md of the app, version 1): categories by name, ids up to 127. It does
@@ -101,7 +109,15 @@ Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 LCD 1.69 w poziomie, bez dotyku
 Sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba niczego instalować. Ten sam
 firmware co ToneX Stage Controller dla Waveshare 4.3B, z ekranem zrobionym na 1,69 cala.
 
-## Co nowego w 1.1.2
+## Co nowego w 1.1.3
+
+- **Ikonka Wi-Fi** obok Bluetooth: szara, gdy Wi-Fi jest wyłączone, biała, gdy jest włączone i czeka na
+  telefon, **zielona, gdy telefon jest połączony**.
+- **Przytrzymanie obu przycisków nożnych przez 3 sekundy włącza lub wyłącza Wi-Fi**, bez restartu. Po ponownym
+  włączeniu czeka 3 minuty na telefon, tak jak po starcie.
+- Dla aplikacji: komenda „n 0” (POST /stage/set) wyłącza Wi-Fi, „n 1” włącza.
+
+## Co nowego w 1.1.2 (poprzednio)
 
 - **Poprawione: edytor efektów w aplikacji pisał, że firmware nie ma /stage/catalog.** Katalog z 1.1.1 nie miał
   formatu, który czyta aplikacja (CATALOG.md aplikacji, wersja 1): kategorie po nazwie, numery do 127. Teraz ma.

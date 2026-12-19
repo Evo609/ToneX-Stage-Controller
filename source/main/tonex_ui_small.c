@@ -33,6 +33,7 @@ limitations under the License.
 #include "openrig_icons.h"
 #include "openrig_skins.h"
 #include "openrig_usb.h"
+#include "wifi_config.h"
 
 LV_FONT_DECLARE(openrig_bold_52);
 LV_FONT_DECLARE(openrig_bold_36);
@@ -54,6 +55,8 @@ LV_FONT_DECLARE(openrig_bold_18);
 #define COLOR_ICON_OFF          0x5E564E       // an effect that is off: grey, but still clear
 #define COLOR_BYPASS            0xD83A3A
 #define COLOR_BT                0x4DA3FF
+#define COLOR_WIFI_ON           0x3CCF6E       // a phone is connected
+#define COLOR_WIFI_WAIT         0xB8B2A8       // on, waiting for a phone
 
 #define CATEGORY_AMP            32
 #define CATEGORY_CAB            33
@@ -110,6 +113,8 @@ static lv_obj_t* count_label;
 static lv_obj_t* name_label;
 static lv_obj_t* bypass_label;
 static lv_obj_t* bt_label;
+static lv_obj_t* wifi_label;
+static uint8_t wifi_shown = 0xFF;
 static lv_obj_t* beat_dot;
 static lv_obj_t* bpm_label;
 static lv_obj_t* fx_tile[FX_COUNT];
@@ -312,6 +317,9 @@ void openrig_ui_init(void)
     bt_label = make_label(lv_scr_act(), &lv_font_montserrat_16, COLOR_BT, 250, 42, 20, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(bt_label, LV_SYMBOL_BLUETOOTH);
     set_hidden(bt_label, !bt_connected);
+    // grey: off, white: waiting for a phone, green: a phone is connected; both switches held 3 s switch it
+    wifi_label = make_label(lv_scr_act(), &lv_font_montserrat_16, COLOR_ICON_OFF, 226, 42, 22, LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(wifi_label, LV_SYMBOL_WIFI);
 
     refresh_message();
     initialized = 1;
@@ -324,10 +332,25 @@ void openrig_ui_set_bt_status(uint8_t connected)
         set_hidden(bt_label, !bt_connected);
 }
 
+static void refresh_wifi(void)
+{
+    uint8_t state = wifi_config_state();
+
+    if (state == wifi_shown)
+        return;
+    wifi_shown = state;
+    lv_obj_set_style_text_color(wifi_label, lv_color_hex((state == WIFI_STATE_CONNECTED) ? COLOR_WIFI_ON :
+                                                         (state == WIFI_STATE_ON) ? COLOR_WIFI_WAIT : COLOR_ICON_OFF),
+                                LV_PART_MAIN);
+}
+
 void openrig_ui_refresh(void)
 {
     uint32_t now = now_ms();
     uint8_t ready;
+
+    if (initialized)
+        refresh_wifi();
 
     if (!initialized || ((now - last_refresh_ms) < REFRESH_MS))
         return;

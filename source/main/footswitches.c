@@ -545,6 +545,9 @@ static void __attribute__((unused)) footswitch_handle_dual_mode(tFootswitchHandl
     }
 }
 
+#if OPENRIG_FOOTSWITCH_HANDLER && CONFIG_TONEX_CONTROLLER_IK_STAGE
+#include "wifi_config.h"
+#endif
 #if OPENRIG_FOOTSWITCH_HANDLER
 // Each switch has an action for a press and one for a hold (openrig_buttons.h). Without a hold
 // action the press acts at once; with one it has to wait for the release.
@@ -556,6 +559,8 @@ static void openrig_footswitch_press(uint8_t button)
     else
         openrig_button_run(button);
 }
+
+#define OPENRIG_WIFI_HOLD_MS    3000
 
 static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, uint8_t right, uint32_t now)
 {
@@ -584,8 +589,10 @@ static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, ui
 
             if (is_left ? right : left)
             {
-                // both at once: nothing more
+                // both at once: no action of a switch; held, they switch the Wi-Fi
                 control->state = OPENRIG_FOOTSWITCH_WAIT_RELEASE;
+                control->press_ms = now;
+                control->fired = 0;
             }
             else if (is_left ? left : right)
             {
@@ -613,6 +620,14 @@ static void openrig_footswitch_run(tOpenRigFootswitch* control, uint8_t left, ui
         case OPENRIG_FOOTSWITCH_WAIT_RELEASE:
         default:
         {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+            // both held for 3 seconds: the Wi-Fi on or off, once until they are released
+            if (left && right && !control->fired && (held >= OPENRIG_WIFI_HOLD_MS))
+            {
+                control->fired = 1;
+                wifi_config_set_enabled(wifi_config_state() == WIFI_STATE_OFF);
+            }
+#endif
             if (!left && !right)
                 control->state = OPENRIG_FOOTSWITCH_IDLE;
         } break;

@@ -88,6 +88,10 @@ static volatile uint8_t ap_rearm = 0;
 // how long the access point stays on after the last phone left
 #define AP_GRACE_MSEC   90000
 
+// The Wi-Fi switch of the settings, the footswitches of the 1.69 and the app: asked from any task, done here
+static volatile uint8_t ap_request = 0;     // 1 on, 2 off
+static volatile uint8_t ap_running = 0;
+
 static uint8_t stations_connected(void)
 {
     wifi_sta_list_t list;
@@ -1931,6 +1935,8 @@ static esp_err_t stop_webserver(void)
     if (http_server != NULL)
     {
         httpd_stop(http_server);
+        // started again when the Wi-Fi is switched back on
+        http_server = NULL;
     }
 
     return ESP_OK;
@@ -2300,7 +2306,26 @@ static void wifi_kill_all(void)
     vTaskDelay(pdMS_TO_TICKS(5000));
 
     esp_wifi_stop();
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    ap_running = 0;
+    client_connected = 0;
+    control_set_wifi_status(0);
+#endif
 }
+
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+void wifi_config_set_enabled(uint8_t on)
+{
+    ap_request = on ? 1 : 2;
+}
+
+uint8_t wifi_config_state(void)
+{
+    if (!ap_running)
+        return WIFI_STATE_OFF;
+    return (client_connected || wifi_connect_status) ? WIFI_STATE_CONNECTED : WIFI_STATE_ON;
+}
+#endif
 
 /****************************************************************************
 * NAME:        
@@ -2482,6 +2507,9 @@ static void wifi_config_task(void *arg)
 
     // start web server
     http_server_init();
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+    ap_running = 1;
+#endif
 
     // reset timers
     tick_timer = xTaskGetTickCount();
@@ -2489,6 +2517,32 @@ static void wifi_config_task(void *arg)
 
     while (1) 
     {
+#if CONFIG_TONEX_CONTROLLER_IK_STAGE
+        if (ap_request == 2)
+        {
+            ap_request = 0;
+            if (ap_running)
+            {
+                // the answer to the app goes out first
+                vTaskDelay(pdMS_TO_TICKS(500));
+                wifi_kill_all();
+            }
+        }
+        else if (ap_request == 1)
+        {
+            ap_request = 0;
+            if (!ap_running)
+            {
+                ESP_LOGI(TAG, "Wifi config starting again");
+                esp_wifi_start();
+                http_server_init();
+                ap_running = 1;
+                // the same 3 minutes as at start to find it, longer while a phone is connected
+                tick_timer = xTaskGetTickCount();
+                wifi_kill_checked = 0;
+            }
+        }
+#endif
         if (wifi_mode == WIFI_MODE_ACCESS_POINT_TIMED)
         {            
 #if CONFIG_TONEX_CONTROLLER_IK_STAGE

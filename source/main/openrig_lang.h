@@ -143,6 +143,7 @@ enum OpenRigText
     TR_DIRECT_MONITOR,
     TR_TEMPO_SOURCE,
     TR_GLOBAL,
+    TR_WIFI,
     TR_COUNT
 };
 
