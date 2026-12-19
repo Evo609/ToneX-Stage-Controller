@@ -90,6 +90,9 @@ Waveshare screens) are not covered here: use the [original project](https://gith
 |---|---|
 | ![Presets](docs/tonex-stage/presets.png) | ![Blocks](docs/tonex-stage/blocks.png) |
 | ![Effect editor](docs/tonex-stage/editor.png) | ![Tone](docs/tonex-stage/tone.png) |
+| ![Pedal](docs/tonex-stage/pedal.png) | ![Buttons: footswitches and M-Vave Chocolate](docs/tonex-stage/buttons.png) |
+
+The Pedal page (left) and its **Buttons** page (right): the actions of the footswitches, hold actions, swap left / right, and the 16 buttons of an M-Vave Chocolate, all set on the controller. Pictures drawn by the firmware's own interface code on a computer, with sample assignments.
 
 ## Wi-Fi, the phone panel and the Android app
 
