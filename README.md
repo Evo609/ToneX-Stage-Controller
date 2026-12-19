@@ -1,6 +1,13 @@
 # ToneX Stage Controller
 
+<p align="center"><img src="docs/tonex-stage/interface.gif" alt="The controller interface in 5 seconds: Stage, Presets, Blocks, Tone" width="640"></p>
+
 **English** · [Polski](#polski)
+
+> [!TIP]
+> **New here?** ToneX Stage Controller is a small touchscreen and footswitch box that you plug into an IK Multimedia ToneX One by USB to switch presets and effects without touching the pedal; you build it from a ready-made Waveshare ESP32-S3 board and the firmware from [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases), and the supported boards and wiring are described in the original project: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
+>
+> **Nowy tutaj?** ToneX Stage Controller to mały sterownik z ekranem dotykowym i przyciskami nożnymi, który podłączasz przez USB do IK Multimedia ToneX One, żeby zmieniać presety i efekty bez dotykania pedału; budujesz go z gotowej płytki Waveshare ESP32-S3 i firmware z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases), a obsługiwane płytki i okablowanie opisuje oryginalny projekt: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
 
 A touch and footswitch controller for the **IK Multimedia ToneX One** with its **original firmware**. Nothing is
 installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
