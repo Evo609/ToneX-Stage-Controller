@@ -6,6 +6,8 @@ A touch and footswitch controller for the **IK Multimedia ToneX One** with its *
 installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
 presets and effects. An Android app and a phone panel control it over Wi-Fi.
 
+**Download:** [Android app (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.7) · [Controller 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.3) · [Controller 1.69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Project page](https://evo609.github.io/ToneX-Stage-Controller/)
+
 ![Stage page](docs/tonex-stage/stage.png)
 
 ![The 4.3B controller on a pedalboard](docs/tonex-stage/controller-photo.jpg)
@@ -15,7 +17,7 @@ presets and effects. An Android app and a phone panel control it over Wi-Fi.
 > [OpenRig port by buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Thank you. See [Credits](#credits).
 
 Current version: **1.1.3**. Release notes: [4.3B](RELEASE_NOTES_TONEX.md), [1.69″](RELEASE_NOTES_TONEX169.md).
-Project page: see the `docs` folder (GitHub Pages).
+Project page: <https://evo609.github.io/ToneX-Stage-Controller/>. All downloads: [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases).
 
 ## Two editions
 
@@ -153,6 +155,8 @@ Sterownik dotykowy i nożny do **IK Multimedia ToneX One** z **oryginalnym firmw
 mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Aplikacja na Androida i panel w
 telefonie sterują nim przez Wi-Fi.
 
+**Pobierz:** [Aplikacja na Androida (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.7) · [Sterownik 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.3) · [Sterownik 1,69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Strona projektu](https://evo609.github.io/ToneX-Stage-Controller/)
+
 > **Projekt oparty na [Tonex Controller Grega Smitha (Builty)](https://github.com/Builty/TonexOneController)**, licencja
 > Apache 2.0. Obsługa sprzętu i połączenie z pedałem pochodzą z jego projektu, przez
 > [port OpenRig autorstwa buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Dziękuję.
@@ -166,7 +170,7 @@ telefonie sterują nim przez Wi-Fi.
 - **Wi-Fi:** sieć `TonexConfig` (hasło `12345678`) działa 3 minuty od startu i nie gaśnie, gdy telefon jest połączony.
   Ikona obok Bluetooth: szara – wyłączone, biała – czeka na telefon, **zielona – telefon połączony**. Wi-Fi włączysz
   lub wyłączysz bez restartu na stronie Pedał (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
-- **Panel w telefonie:** <http://tonex.local/stage>. **Aplikacja ToneX Stage na Androida** (z [wydań](../../releases)):
+- **Panel w telefonie:** <http://tonex.local/stage>. **Aplikacja ToneX Stage na Androida** (z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases)):
   Scena, setlista, edytory efektów i wzmacniacza, kopia i przywracanie ustawień, aktualizacja firmware przez Wi-Fi (4.3B).
 - **Instalacja:** pobierz paczkę z [wydań](../../releases), uruchom uploader, przytrzymaj **BOOT**, podłącz USB, kliknij
   **Połącz**. *Aktualizuj* zachowuje ustawienia, *Pełna instalacja* je kasuje.
