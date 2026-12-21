@@ -33,6 +33,11 @@ final class Link {
     interface Listener {
         void onLinkUp();
         void onLinkDown(String why);
+
+        /** The search ran out of time (the request was not answered): the listener may try again. */
+        default void onSearchFailed(String why) {
+            onLinkDown(why);
+        }
     }
 
     interface Reply {
@@ -52,6 +57,12 @@ final class Link {
     private ConnectivityManager.NetworkCallback callback;
     private volatile Network network;
     private Listener listener;
+    private int timeoutMs = 60000;
+
+    /** How long one request for the network waits before it gives up. */
+    void setTimeout(int ms) {
+        timeoutMs = ms;
+    }
 
     Link(Context c) {
         context = c.getApplicationContext();
@@ -64,6 +75,7 @@ final class Link {
 
     /** Asks Android for the network of the controller; it finds it and joins it on its own. */
     void connect(String ssid, String password, Listener l) {
+        Journal.add("request by name: " + ssid + ", waits " + timeoutMs / 1000 + " s");
         WifiNetworkSpecifier.Builder spec = new WifiNetworkSpecifier.Builder().setSsid(ssid);
         if (password != null && password.length() >= 8)
             spec.setWpa2Passphrase(password);
@@ -75,8 +87,14 @@ final class Link {
      * the user picks the network of the controller there.
      */
     void choose(String password, Listener l) {
+        choose("", password, l);
+    }
+
+    /** The same list, only the networks whose name starts with the given text (the controller's own). */
+    void choose(String prefix, String password, Listener l) {
+        Journal.add("request by list of Android, names starting with '" + prefix + "', waits " + timeoutMs / 1000 + " s");
         WifiNetworkSpecifier.Builder spec = new WifiNetworkSpecifier.Builder()
-                .setSsidPattern(new PatternMatcher("", PatternMatcher.PATTERN_PREFIX));
+                .setSsidPattern(new PatternMatcher(prefix, PatternMatcher.PATTERN_PREFIX));
         if (password != null && password.length() >= 8)
             spec.setWpa2Passphrase(password);
         request(spec.build(), l);
@@ -92,9 +110,10 @@ final class Link {
                 .build();
         callback = watcher();
         try {
-            manager.requestNetwork(request, callback, 60000);
+            manager.requestNetwork(request, callback, timeoutMs);
         } catch (RuntimeException e) {
             callback = null;
+            Journal.add("request refused by Android: " + e);
             main.post(() -> l.onLinkDown(e.getMessage()));
         }
     }
@@ -124,6 +143,7 @@ final class Link {
                 }
             }
             final Network n = hit;
+            Journal.add("current Wi-Fi networks of the phone: " + (n == null ? "the controller does not answer on any" : "the controller answers"));
             main.post(() -> {
                 if (n == null) {
                     found.accept(false);
@@ -158,12 +178,14 @@ final class Link {
         return new ConnectivityManager.NetworkCallback() {
             @Override
             public void onAvailable(Network n) {
+                Journal.add("network available" + (requested(this) ? " (requested)" : " (watched)"));
                 // a watched (not requested) callback hears of every Wi-Fi: only the requested one is adopted
                 if (requested(this)) adopt(n);
             }
 
             @Override
             public void onLost(Network n) {
+                Journal.add("network lost" + (n.equals(network) ? " (the one in use)" : ""));
                 if (n.equals(network)) {
                     network = null;
                     manager.bindProcessToNetwork(null);
@@ -173,7 +195,8 @@ final class Link {
 
             @Override
             public void onUnavailable() {
-                main.post(() -> { if (listener != null) listener.onLinkDown(Ui.t(
+                Journal.add("request ran out of time: network of the controller not found");
+                main.post(() -> { if (listener != null) listener.onSearchFailed(Ui.t(
                         "Nie znaleziono sieci sterownika. Włącz go ponownie: Wi-Fi działa 3 minuty od włączenia.",
                         "The network of the controller was not found. Switch it on again: its Wi-Fi runs for 3 minutes after start.")); });
             }

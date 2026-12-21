@@ -84,6 +84,8 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     private TextView statusLine;
     private View connectScreen;
     private TextView connectButton, connectInfo;
+    private int connectGen, tries, reconnects;
+    private boolean forceMode, reconnectPending;
     private final TextView[] steps = new TextView[3];
     private StageView stage;
     private WebView panel;
@@ -138,6 +140,12 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (reconnectPending && !link.up() && !fromWifiSettings) {
+            reconnectPending = false;
+            main.postDelayed(() -> {
+                if (!link.up() && !busy && resumed) startConnect();
+            }, 800);
+        }
         if (fromWifiSettings && !link.up()) {
             fromWifiSettings = false;
             connecting();
@@ -240,7 +248,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         dot.setShape(GradientDrawable.OVAL);
         dot.setColor(Ui.ACCENT);
         Ui.pressable(connectButton, dot);
-        connectButton.setOnClickListener(v -> startConnect());
+        connectButton.setOnClickListener(v -> startConnect(true));
         int big = Ui.dp(this, 170);
         ring.addView(connectButton, new FrameLayout.LayoutParams(big, big, Gravity.CENTER));
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(Ui.dp(this, 214), Ui.dp(this, 214));
@@ -276,13 +284,20 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         settings.setOnClickListener(v -> openWifiSettings());
         manual.addView(settings, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         c.addView(manual, Ui.wide(this, 18));
+        LinearLayout second = Ui.row(this);
         TextView upd = Ui.text(this, Ui.t("SPRAWDŹ AKTUALIZACJE", "CHECK FOR UPDATES"), 12, Ui.ACCENT, true);
         upd.setGravity(Gravity.CENTER);
         upd.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 14));
         upd.setOnClickListener(v -> {
             if (!fetching && !busy) withInternet(this::checkJob, this::showUpdatesDialog);
         });
-        c.addView(upd, Ui.wide(this, 0));
+        second.addView(upd, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView logButton = Ui.text(this, Ui.t("KOPIUJ LOG", "COPY LOG"), 12, Ui.ACCENT, true);
+        logButton.setGravity(Gravity.CENTER);
+        logButton.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 14));
+        logButton.setOnClickListener(v -> copyLog());
+        second.addView(logButton, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        c.addView(second, Ui.wide(this, 0));
         ScrollView s = new ScrollView(this);
         s.setFillViewport(true);
         s.addView(c);
@@ -307,6 +322,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         setStageMode(false);
         connectButton.setText(Ui.t("POŁĄCZ", "CONNECT"));
         connectButton.setEnabled(true);
+        connectButton.setAlpha(1f);
         for (TextView t : steps) { t.setTextColor(Ui.OFF); }
         connectInfo.setTextColor(error ? Ui.BAD : Ui.MUTED);
         connectInfo.setText(why != null ? why : Ui.t(
@@ -315,6 +331,14 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     }
 
     private void startConnect() {
+        startConnect(false);
+    }
+
+    /**
+     * force: the button of the screen. The search by the name alone sometimes hangs, so it goes straight to
+     * the list of networks of Android (only the controller's, with the saved password).
+     */
+    private void startConnect(boolean force) {
         if (busy) return;
         wifiOff = false;
         List<String> need = new ArrayList<>();
@@ -334,11 +358,58 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
             return;
         }
         connecting();
+        String wifi = "?";
+        try {
+            wifi = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).isWifiEnabled() ? "on" : "off";
+        } catch (RuntimeException ignored) {
+        }
+        Journal.add("connect" + (force ? " (button)" : " (automatic)") + ", Wi-Fi of the phone: " + wifi
+                + ", network of the controller: " + prefs.getString("ssid", "TonexConfig"));
+        // a tap on the button while searching starts again: only the newest search may go on
+        final int gen = ++connectGen;
         // the phone may still be (or already be) on the network of the controller: then no request is needed
         link.useCurrent(this, found -> {
-            if (!found)
-                link.connect(prefs.getString("ssid", "TonexConfig"), prefs.getString("password", "12345678"), this);
+            if (gen != connectGen) return;
+            if (found) return;
+            tries = 1;
+            forceMode = force;
+            searchNetwork();
         });
+    }
+
+    /** One request for the network of the controller; a request that is not answered is repeated, as a tap would. */
+    private void searchNetwork() {
+        String ssid = prefs.getString("ssid", "TonexConfig"), pw = prefs.getString("password", "12345678");
+        link.setTimeout(forceMode ? 20000 : 12000);
+        if (forceMode) link.choose(ssid, pw, this);
+        else link.connect(ssid, pw, this);
+    }
+
+    @Override
+    public void onSearchFailed(String why) {
+        int max = forceMode ? 3 : 4;
+        Journal.add("search failed, try " + tries + " of " + max);
+        if (!busy && !link.up() && tries < max && connectScreen.getVisibility() == View.VISIBLE) {
+            tries++;
+            connectInfo.setTextColor(Ui.MUTED);
+            connectInfo.setText(Ui.t("Szukam sieci sterownika… próba " + tries + " z " + max,
+                    "Looking for the controller… try " + tries + " of " + max));
+            final int gen = connectGen;
+            main.postDelayed(() -> {
+                if (gen == connectGen && !link.up()) searchNetwork();
+            }, 400);
+            return;
+        }
+        onLinkDown(why);
+    }
+
+    /** The log of the connection (no password in it) goes to the clipboard, to paste in a message. */
+    private void copyLog() {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("ToneX Stage log", Journal.dump(this)));
+        android.widget.Toast.makeText(this, Ui.t("Log skopiowany. Wklej go w wiadomości.", "Log copied. Paste it in a message."),
+                android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** Manual: the list of networks of Android, for a controller with another name or after a failed search. */
@@ -362,6 +433,10 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
                     String pw = pass.getText().toString();
                     prefs.edit().putString("password", pw).apply();
                     connecting();
+                    ++connectGen;
+                    Journal.add("connect (choose network)");
+                    tries = 99;          // the list of Android waits for the user: no repeating
+                    link.setTimeout(60000);
                     link.choose(pw, this);
                 })
                 .setNegativeButton(Ui.t("Anuluj", "Cancel"), null)
@@ -381,8 +456,10 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     private void connecting() {
         connectScreen.setVisibility(View.VISIBLE);
         connected.setVisibility(View.GONE);
-        connectButton.setText("…");
-        connectButton.setEnabled(false);
+        // stays a button while searching: a tap starts the search again (see startConnect)
+        connectButton.setText(Ui.t("POŁĄCZ", "CONNECT"));
+        connectButton.setEnabled(true);
+        connectButton.setAlpha(0.6f);
         connectInfo.setTextColor(Ui.MUTED);
         connectInfo.setText(Ui.t("Android może zapytać o połączenie z urządzeniem: wybierz Połącz.",
                 "Android may ask to connect to the device: choose Connect."));
@@ -399,6 +476,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     public void onLinkUp() {
         setStep(2);
         failures = 0;
+        Journal.add("network joined, asking the controller for its state");
         link.state((text, error) -> {
             if (text != null) {
                 try {
@@ -406,6 +484,9 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
                 } catch (Exception ignored) {
                 }
                 pendingSlot = -1;
+                reconnects = 0;
+                reconnectPending = false;
+                Journal.add("connected: the controller answers");
                 loadCatalog();
                 setStep(3);
                 connectScreen.setVisibility(View.GONE);
@@ -421,15 +502,31 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
 
     @Override
     public void onLinkDown(String why) {
+        Journal.add("link down: " + why);
         if (busy) return;   // an update restarts the controller: expected
         if (wifiOff) {
             wifiIsOff();
             return;
         }
+        boolean wasUp = rig != null;
         rig = null;
         catalog = null;
         if (editor != null) editor.close();
         showConnect(why);
+        // a connection that was there and is lost: the app joins again by itself, a few times
+        if (wasUp && prefs.getBoolean("auto", true) && reconnects < 3) {
+            reconnects++;
+            Journal.add("automatic reconnect " + reconnects + " of 3" + (resumed ? "" : " (when the app is back)"));
+            if (resumed) {
+                connectInfo.setTextColor(Ui.MUTED);
+                connectInfo.setText(Ui.t("Połączenie utracone. Łączę ponownie…", "Connection lost. Joining again…"));
+                main.postDelayed(() -> {
+                    if (!link.up() && !busy && resumed) startConnect();
+                }, 2500);
+            } else {
+                reconnectPending = true;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- connected
@@ -1257,10 +1354,14 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         s.addView((View) net.getParent());
         toolsBox.addView(s, Ui.wide(this, 10));
 
+        toolsBox.addView(Ui.button(this, Ui.t("Kopiuj log połączenia", "Copy the connection log"), false,
+                v -> copyLog()), Ui.wide(this, 22));
         toolsBox.addView(Ui.button(this, Ui.t("Rozłącz", "Disconnect"), false, v -> {
+            Journal.add("disconnected by the user");
+            rig = null;          // no automatic reconnect after this
             link.disconnect();
             showConnect(null);
-        }), Ui.wide(this, 22));
+        }), Ui.wide(this, 10));
         String app = "";
         try {
             app = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;

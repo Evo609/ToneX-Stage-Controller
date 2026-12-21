@@ -70,6 +70,8 @@ final class StageView extends View {
     private final RectF prevBox = new RectF(), nextBox = new RectF();
     private final RectF[] barBox = new RectF[5];
     private final RectF[] tileBox = new RectF[8];
+    private int tiles = 8;          // the blocks of the chain the controller sends (7 without the EQ)
+    private int viewW, viewH;
     private float numberSize, nameSize, subtitleY, tempoY, textX;
     private boolean landscape;
 
@@ -120,6 +122,11 @@ final class StageView extends View {
         }
         if (r != null && r.ready)
             shownSlot = r.slot;
+        int n = r != null && r.ready && !r.blocks.isEmpty() ? Math.min(8, r.blocks.size()) : 8;
+        if (n != tiles) {
+            tiles = n;
+            if (viewW > 0) onSizeChanged(viewW, viewH, viewW, viewH);
+        }
         rig = r;
         invalidate();
     }
@@ -153,6 +160,8 @@ final class StageView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
+        viewW = w;
+        viewH = h;
         landscape = w > h;
         float pad = 16 * d;
         if (landscape) {
@@ -172,8 +181,8 @@ final class StageView extends View {
             ampBox.right = ox + 750 * s;
             for (int i = 0; i < 5; i++)
                 barBox[i].set(ox + (20 + i * 152) * s, oy + 196 * s, ox + (164 + i * 152) * s, oy + 230 * s);
-            float tw = 86 * s, gap = (800 * s - 28 * s - 8 * tw) / 7;
-            for (int i = 0; i < 8; i++) {
+            float tw = 86 * s, gap = tiles > 1 ? (800 * s - 28 * s - tiles * tw) / (tiles - 1) : 0;
+            for (int i = 0; i < tiles; i++) {
                 float x = ox + 14 * s + i * (tw + gap);
                 tileBox[i].set(x, oy + 280 * s, x + tw, oy + 280 * s + 100 * s);
             }
@@ -200,7 +209,7 @@ final class StageView extends View {
             float ty = by + 34 * d + 30 * d;
             float tw = (w - 2 * pad - 3 * 10 * d) / 4;
             float th = Math.min(tw, (h - ty - 2 * 26 * d - 12 * d) / 2);
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < tiles; i++) {
                 float tx = pad + (i % 4) * (tw + 10 * d);
                 float y = ty + (i / 4) * (th + 30 * d);
                 tileBox[i].set(tx, y, tx + tw, y + th);
@@ -300,9 +309,19 @@ final class StageView extends View {
         }
 
         // the effects in the order of the signal, the model under each
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < tiles; i++) {
             Rig.Block blk = ready && i < r.blocks.size() ? r.blocks.get(i) : null;
             drawTile(c, tileBox[i], blk);
+        }
+        if (locked && ready) {
+            TextPaint lp = new TextPaint(small);
+            lp.setTextSize(13 * d);
+            lp.setColor(Ui.ACCENT);
+            lp.setTextAlign(Paint.Align.CENTER);
+            lp.setFakeBoldText(true);
+            float y = Math.min(getHeight() - 10 * d, tileBox[Math.max(0, tiles - 1)].bottom + 46 * d);
+            c.drawText(Ui.t("ZABLOKOWANE · przytrzymaj numer, by odblokować", "LOCKED · hold the number to unlock"),
+                    getWidth() / 2f, y, lp);
         }
     }
 
@@ -437,7 +456,7 @@ final class StageView extends View {
     }
 
     private int tileAt(float x, float y) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < tiles; i++) {
             RectF b = tileBox[i];
             if (b.contains(x, y) || (x >= b.left && x <= b.right && y >= b.bottom && y <= b.bottom + 24 * d)) return i;
         }
@@ -458,6 +477,14 @@ final class StageView extends View {
         invalidate();
     }
 
+    private boolean locked;     // taps and swipes ignored; the big number held toggles it
+    private final Runnable lockToggle = () -> {
+        locked = !locked;
+        swiping = false;
+        dragging = -2;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        invalidate();
+    };
     private final Runnable longPress = this::onLongPress;
     private Rig.Block held;     // the block of the tile held, null for the picture of the amp
 
@@ -476,6 +503,13 @@ final class StageView extends View {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX();
                 downY = e.getY();
+                if (ready && numberBox.contains(downX, downY))
+                    postDelayed(lockToggle, 700);
+                if (locked) {
+                    dragging = -1;
+                    swiping = false;
+                    return true;
+                }
                 dragging = ready ? barAt(downX, downY) : -1;
                 swiping = dragging < 0;
                 if (dragging >= 0) {
@@ -493,13 +527,20 @@ final class StageView extends View {
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (Math.abs(e.getX() - downX) > 12 * d || Math.abs(e.getY() - downY) > 12 * d)
+                if (Math.abs(e.getX() - downX) > 12 * d || Math.abs(e.getY() - downY) > 12 * d) {
                     removeCallbacks(longPress);
+                    removeCallbacks(lockToggle);
+                }
                 if (dragging >= 0)
                     dragTo(dragging, e.getX());
                 return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
+                removeCallbacks(lockToggle);
+                if (locked) {
+                    dragging = -1;
+                    return true;
+                }
                 float dx = e.getX() - downX, dy = e.getY() - downY;
                 if (dragging >= 0) {
                     int id = BARS[dragging];
@@ -533,6 +574,7 @@ final class StageView extends View {
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);
+                removeCallbacks(lockToggle);
                 dragging = -1;
                 invalidate();
                 return true;
