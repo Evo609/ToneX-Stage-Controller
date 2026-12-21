@@ -3,14 +3,19 @@ package io.github.tonexstage;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -37,6 +42,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -108,6 +114,9 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         });
         setContentView(root);
         registerBack();
+        IntentFilter installed = new IntentFilter(Updater.INSTALL_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installResult, installed, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(installResult, installed);
         buildConnect();
         buildConnected();
         editor = new BlockEditor(this, this);
@@ -151,6 +160,10 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null)
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+        try {
+            unregisterReceiver(installResult);
+        } catch (RuntimeException ignored) {
+        }
         link.disconnect();
         super.onDestroy();
     }
@@ -263,6 +276,13 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         settings.setOnClickListener(v -> openWifiSettings());
         manual.addView(settings, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         c.addView(manual, Ui.wide(this, 18));
+        TextView upd = Ui.text(this, Ui.t("SPRAWDŹ AKTUALIZACJE", "CHECK FOR UPDATES"), 12, Ui.ACCENT, true);
+        upd.setGravity(Gravity.CENTER);
+        upd.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 14));
+        upd.setOnClickListener(v -> {
+            if (!fetching && !busy) withInternet(this::checkJob, this::showUpdatesDialog);
+        });
+        c.addView(upd, Ui.wide(this, 0));
         ScrollView s = new ScrollView(this);
         s.setFillViewport(true);
         s.addView(c);
@@ -836,13 +856,345 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
                 }).show();
     }
 
+
+    // ---------------------------------------------------------------- updates from GitHub
+
+    private interface Job {
+        void run(Network internet) throws Exception;
+    }
+
+    private LinearLayout updBox;
+    private ProgressBar getBar;
+    // the last message of the updates card (an error, or what happened), and whether a fetch runs
+    private String updNote;
+    private boolean updNoteBad, fetching;
+
+    private final BroadcastReceiver installResult = new BroadcastReceiver() {
+        @Override
+        @SuppressWarnings("deprecation")
+        public void onReceive(Context c, Intent i) {
+            int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                alert(Ui.t("Nie udało się zainstalować", "The installation failed"), m == null ? "" : m);
+            }
+        }
+    };
+
+    private List<Updater.Release> releases() {
+        String json = prefs.getString("releases", null);
+        if (json == null) return null;
+        try {
+            return Updater.parse(json);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String appVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void updateRow(String head, String body, String button, boolean primary, View.OnClickListener click) {
+        updBox.addView(Ui.text(this, head, 14, Ui.TEXT, true), Ui.wide(this, updBox.getChildCount() == 0 ? 0 : 14));
+        if (body != null && !body.isEmpty()) {
+            TextView t = Ui.text(this, body, 13, Ui.MUTED, false);
+            t.setLineSpacing(0, 1.3f);
+            updBox.addView(t, Ui.wide(this, 4));
+        }
+        if (button != null) updBox.addView(Ui.button(this, button, primary, click), Ui.wide(this, 10));
+    }
+
+    /** The first lines of the notes of a release, without the markdown marks */
+    private static String shortNotes(String notes) {
+        String n = notes == null ? "" : notes.replaceAll("[#*`>]", "").replaceAll("\\r", "").trim();
+        if (n.length() > 280) n = n.substring(0, 280).replaceAll("\\s+\\S*$", "") + "…";
+        return n;
+    }
+
+    private void renderUpdates() {
+        if (updBox == null) return;
+        updBox.removeAllViews();
+        List<Updater.Release> list = releases();
+        boolean available = false;
+
+        if (list == null) {
+            updateRow(Ui.t("Nie sprawdzano jeszcze", "Not checked yet"),
+                    Ui.t("Aplikacja zagląda na GitHub po nowe wydania firmware i aplikacji. Sprawdza raz na dobę, gdy telefon ma internet.",
+                            "The app looks on GitHub for new releases of the firmware and of itself. It checks once a day when the phone has internet."),
+                    null, false, null);
+        } else {
+            // the firmware of the controller
+            String running = rig != null ? rig.version : "";
+            int[] rv = versionOf(running);
+            String board = running.lastIndexOf('-') > 0 ? running.substring(0, running.lastIndexOf('-')) : "";
+            if (rv != null && !board.isEmpty()) {
+                Updater.Release r = Updater.newest(list, board + "-v");
+                if (r != null && Updater.compare(r.ver, rv) > 0) {
+                    available = true;
+                    Updater.Asset bin = r.ending("-update-0x10000.bin");
+                    File have = bin != null ? Updater.cached(this, bin) : null;
+                    String head = Ui.t("Firmware ", "Firmware ") + Updater.text(r.ver) + Ui.t(" (masz ", " (you have ") + Updater.text(rv) + ")";
+                    if (bin == null) {
+                        updateRow(head, shortNotes(r.notes) + "\n\n" + Ui.t("Dla tej płytki wydanie nie ma pliku do wgrania z aplikacji. Pobierz go na komputer i wgraj przez USB.",
+                                "The release has no file for this board to install from the app. Download it on a computer and flash it over USB."),
+                                Ui.t("Otwórz stronę wydania", "Open the release page"), false, v -> openPage(r.page));
+                    } else if (have != null) {
+                        updateRow(head, shortNotes(r.notes) + "\n\n" + Ui.t("Plik jest pobrany i sprawdzony.", "The file is fetched and checked."),
+                                Ui.t("Wgraj do sterownika", "Install on the controller"), true, v -> {
+                                    try {
+                                        checkFirmware(readFile(have));
+                                    } catch (Exception e) {
+                                        alert(Ui.t("Błąd pliku", "File error"), e.getMessage());
+                                    }
+                                });
+                    } else {
+                        updateRow(head, shortNotes(r.notes),
+                                Ui.t("Pobierz", "Download") + " (" + (bin.size / 1024) + " KB)", true, v -> getFile(r, bin, false));
+                    }
+                } else {
+                    updateRow(Ui.t("Firmware jest aktualny", "The firmware is up to date"), running, null, false, null);
+                }
+            }
+            // this app
+            int[] av = versionOf(appVersionName());
+            Updater.Release a = Updater.newest(list, "app-v");
+            if (av != null && a != null && Updater.compare(a.ver, av) > 0) {
+                available = true;
+                Updater.Asset apk = a.ending(".apk");
+                String head = Ui.t("Aplikacja ", "App ") + Updater.text(a.ver) + Ui.t(" (masz ", " (you have ") + Updater.text(av) + ")";
+                if (apk == null) {
+                    updateRow(head, shortNotes(a.notes), Ui.t("Otwórz stronę wydania", "Open the release page"), false, v -> openPage(a.page));
+                } else {
+                    File have = Updater.cached(this, apk);
+                    updateRow(head, shortNotes(a.notes) + (have != null ? "\n\n" + Ui.t("Plik jest pobrany i sprawdzony.", "The file is fetched and checked.") : ""),
+                            have != null ? Ui.t("Zainstaluj", "Install") : Ui.t("Pobierz i zainstaluj", "Download and install") + " (" + (apk.size / 1024) + " KB)",
+                            true, v -> {
+                                if (have != null) installApk(have);
+                                else getFile(a, apk, true);
+                            });
+                }
+            } else if (av != null && a != null) {
+                updateRow(Ui.t("Aplikacja jest aktualna", "The app is up to date"), "ToneX Stage " + appVersionName(), null, false, null);
+            }
+        }
+
+        if (updNote != null)
+            updBox.addView(Ui.text(this, updNote, 13, updNoteBad ? Ui.BAD : Ui.MUTED, false), Ui.wide(this, 12));
+        long at = prefs.getLong("checked", 0);
+        String when = at == 0 ? "" : Ui.t("Sprawdzono ", "Checked ") + android.text.format.DateFormat.format("d.MM HH:mm", at) + ". ";
+        if (!fetching)
+            updateRow(when.isEmpty() ? Ui.t("Sprawdź teraz", "Check now") : when.trim(), null,
+                    Ui.t("Sprawdź nowe wersje", "Check for updates"), false, v -> checkNow());
+        else
+            updBox.addView(Ui.text(this, Ui.t("Pracuję…", "Working…"), 13, Ui.MUTED, false), Ui.wide(this, 12));
+
+        if (tabs != null && tabs.getChildCount() > 3) {
+            ((TextView) tabs.getChildAt(3)).setText(Ui.t("NARZĘDZIA", "TOOLS") + (available ? " •" : ""));
+        }
+    }
+
+    /** The result of a check made on the connect screen, where the board of the controller is not known yet */
+    private void showUpdatesDialog() {
+        List<Updater.Release> list = releases();
+        if (list == null) return;
+        StringBuilder msg = new StringBuilder();
+        int[] av = versionOf(appVersionName());
+        Updater.Release a = Updater.newest(list, "app-v");
+        Updater.Asset apk = a != null ? a.ending(".apk") : null;
+        boolean appNew = av != null && a != null && Updater.compare(a.ver, av) > 0;
+        msg.append(Ui.t("Aplikacja: ", "App: ")).append(appNew ? Ui.t("jest ", "there is ") + Updater.text(a.ver) + " (" + Ui.t("masz ", "you have ") + Updater.text(av) + ")"
+                : Ui.t("aktualna", "up to date")).append("\n");
+        Updater.Release w = Updater.newest(list, "tonex-ws43b-v"), n = Updater.newest(list, "tonex-ws169l-v");
+        if (w != null) msg.append("Firmware 4.3B: ").append(Updater.text(w.ver)).append("\n");
+        if (n != null) msg.append("Firmware 1,69″: ").append(Updater.text(n.ver)).append("\n");
+        msg.append("\n").append(Ui.t("Czy firmware sterownika jest nowszy, aplikacja pokaże po połączeniu w Narzędziach.",
+                "Whether the controller needs the new firmware, the app shows once connected, in Tools."));
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Aktualizacje", "Updates")).setMessage(msg.toString())
+                .setNegativeButton(Ui.t("Zamknij", "Close"), null);
+        if (appNew && apk != null) {
+            File have = Updater.cached(this, apk);
+            b.setPositiveButton(have != null ? Ui.t("Zainstaluj aplikację", "Install the app") : Ui.t("Pobierz i zainstaluj", "Download and install"),
+                    (d, x) -> { if (have != null) installApk(have); else getFile(a, apk, true); });
+        }
+        Updater.Asset bin = w != null ? w.ending("-update-0x10000.bin") : null;
+        if (bin != null && Updater.cached(this, bin) == null) {
+            b.setNeutralButton(Ui.t("Pobierz firmware 4.3B", "Fetch firmware 4.3B"), (d, x) -> getFile(w, bin, false));
+        }
+        b.show();
+    }
+
+    private void openPage(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException e) {
+            toast(url);
+        }
+    }
+
+    private byte[] readFile(File f) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    /** Once a day, when the phone has internet without leaving the controller (mobile data or another network) */
+    private void autoCheck() {
+        if (fetching || System.currentTimeMillis() - prefs.getLong("checked", 0) < 24L * 3600 * 1000) return;
+        Network n = Updater.internet(this);
+        if (n != null) runJob(n, this::checkJob, null, false);
+    }
+
+    private void checkJob(Network n) throws Exception {
+        String json = Updater.fetchText(n, Updater.API);
+        Updater.parse(json);   // refuses a text that is no list of releases
+        prefs.edit().putString("releases", json).putLong("checked", System.currentTimeMillis()).apply();
+    }
+
+    private void checkNow() {
+        updNote = null;
+        withInternet(this::checkJob, null);
+    }
+
+    private void getFile(Updater.Release r, Updater.Asset a, boolean apk) {
+        updNote = null;
+        withInternet(n -> {
+            File f = Updater.download(this, n, r, a, (done, total) -> main.post(() -> {
+                getBar.setVisibility(View.VISIBLE);
+                getBar.setProgress((int) (done * 1000 / Math.max(1, total)));
+            }));
+            main.post(() -> {
+                getBar.setVisibility(View.GONE);
+                updNote = apk ? null : Ui.t("Pobrane i sprawdzone. Stuknij „Wgraj do sterownika”.", "Fetched and checked. Tap \"Install on the controller\".");
+                updNoteBad = false;
+                if (apk) installApk(f);
+                else toast(Ui.t("Firmware pobrany. Wgrasz go w Narzędziach po połączeniu.", "Firmware fetched. Install it in Tools once connected."));
+            });
+        }, null);
+    }
+
+    private void installApk(File f) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(Ui.t("Zezwól na instalację", "Allow installing"))
+                    .setMessage(Ui.t("Android prosi o jednorazową zgodę, żeby ToneX Stage mogła zainstalować własną nową wersję. Włącz ją i wróć.",
+                            "Android asks for a one-time permission so that ToneX Stage can install its own new version. Turn it on and come back."))
+                    .setPositiveButton(Ui.t("Ustawienia", "Settings"), (d, w) -> startActivity(
+                            new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show();
+            return;
+        }
+        try {
+            Updater.install(this, f);
+        } catch (Exception e) {
+            alert(Ui.t("Nie udało się zainstalować", "The installation failed"), e.getMessage());
+        }
+    }
+
+    /** Runs the job over a network with internet. The Wi-Fi of the controller has none: then the app offers to let it go. */
+    private void withInternet(Job job, Runnable ok) {
+        if (fetching) return;
+        Network n = Updater.internet(this);
+        if (n != null) {
+            runJob(n, job, ok, false);
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(Ui.t("Brak internetu", "No internet"))
+                .setMessage(Ui.t("Sieć sterownika nie ma internetu, a dane komórkowe są wyłączone. Rozłączyć sterownik na czas pobierania? Telefon wróci do domowego Wi-Fi, a potem sam połączy się ze sterownikiem.",
+                        "The network of the controller has no internet and mobile data is off. Let the controller go while fetching? The phone returns to the Wi-Fi at home and then joins the controller again."))
+                .setPositiveButton(Ui.t("Rozłącz i pobierz", "Let go and fetch"), (d, w) -> {
+                    fetching = true;
+                    main.removeCallbacks(poller);
+                    link.disconnect();
+                    rig = null;
+                    catalog = null;
+                    if (editor != null) editor.close();
+                    wifiOff = true;   // the controller going is no error now
+                    showConnect(Ui.t("Pobieram przez Wi-Fi telefonu…\nPo pobraniu połączę się ze sterownikiem.",
+                            "Fetching over the Wi-Fi of the phone…\nI join the controller afterwards."), false);
+                    waitInternet(0, job, ok);
+                })
+                .setNegativeButton(Ui.t("Anuluj", "Cancel"), null).show();
+    }
+
+    private void waitInternet(int tries, Job job, Runnable ok) {
+        Network n = Updater.internet(this);
+        if (n != null) {
+            fetching = false;
+            runJob(n, job, ok, true);
+        } else if (tries > 40) {
+            fetching = false;
+            wifiOff = false;
+            updNote = Ui.t("Telefon nie ma internetu. Włącz domowe Wi-Fi albo dane komórkowe i spróbuj jeszcze raz.",
+                    "The phone has no internet. Turn on the Wi-Fi at home or mobile data and try again.");
+            updNoteBad = true;
+            startConnect();
+        } else {
+            main.postDelayed(() -> waitInternet(tries + 1, job, ok), 500);
+        }
+    }
+
+    private void runJob(Network n, Job job, Runnable ok, boolean leftController) {
+        fetching = true;
+        renderUpdates();
+        new Thread(() -> {
+            String err = null;
+            try {
+                job.run(n);
+            } catch (Exception e) {
+                err = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String error = err;
+            main.post(() -> {
+                fetching = false;
+                if (leftController) {
+                    wifiOff = false;
+                    startConnect();
+                }
+                getBar.setVisibility(View.GONE);
+                if (error != null) {
+                    updNote = Ui.t("Nie udało się: ", "Failed: ") + error;
+                    updNoteBad = true;
+                } else if (ok != null) {
+                    ok.run();
+                }
+                renderUpdates();
+            });
+        }).start();
+    }
+
     // ---------------------------------------------------------------- the tools
 
     private ProgressBar updateBar;
     private TextView updateText;
 
     private void buildTools() {
-        toolsBox.addView(Ui.label(this, Ui.t("Kopia ustawień", "Settings backup")), Ui.wide(this, 8));
+        toolsBox.addView(Ui.label(this, Ui.t("Aktualizacje", "Updates")), Ui.wide(this, 8));
+        LinearLayout uc = Ui.card(this);
+        updBox = Ui.column(this);
+        uc.addView(updBox);
+        getBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        getBar.setMax(1000);
+        getBar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+        getBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF2A2622));
+        getBar.setVisibility(View.GONE);
+        uc.addView(getBar, Ui.wide(this, 10));
+        toolsBox.addView(uc, Ui.wide(this, 10));
+        renderUpdates();
+
+        toolsBox.addView(Ui.label(this, Ui.t("Kopia ustawień", "Settings backup")), Ui.wide(this, 22));
         LinearLayout b = Ui.card(this);
         TextView bt = Ui.text(this, Ui.t("Wi-Fi, MIDI, przyciski i Chocolate, obrazki wzmacniaczy, język. Plik zostaje w telefonie.",
                 "Wi-Fi, MIDI, buttons and Chocolate, amp pictures, language. The file stays on the phone."), 13, Ui.MUTED, false);
@@ -972,6 +1324,8 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
 
     private void refreshTools() {
         if (rig != null) versionLine.setText(Ui.t("Firmware sterownika: ", "Controller firmware: ") + rig.version);
+        renderUpdates();
+        autoCheck();
     }
 
     private void pick(int code, String type) {
