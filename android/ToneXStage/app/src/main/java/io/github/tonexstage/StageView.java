@@ -33,6 +33,8 @@ final class StageView extends View {
         void step(int direction);
         void toggle(Rig.Block block);
         void param(int id, int value);
+        /** A tap on a tone bar: the big slider with minus and plus (value 0 to 127) */
+        void adjust(int id, String name, int value);
         void ampPicture();
         /** Held: the settings of a block; null for the picture of the amp */
         void edit(Rig.Block block);
@@ -477,6 +479,15 @@ final class StageView extends View {
         invalidate();
     }
 
+    private boolean barMoved;   // the finger moved on a bar: a drag, not a tap
+
+    /** The value shown on a bar while it is being set from the big slider. */
+    void hold(int id, int v) {
+        dragValue[id] = v;
+        dragUntil = SystemClock.uptimeMillis() + 1500;
+        invalidate();
+    }
+
     private boolean locked;     // taps and swipes ignored; the big number held toggles it
     private final Runnable lockToggle = () -> {
         locked = !locked;
@@ -512,9 +523,9 @@ final class StageView extends View {
                 }
                 dragging = ready ? barAt(downX, downY) : -1;
                 swiping = dragging < 0;
+                barMoved = false;
                 if (dragging >= 0) {
                     getParent().requestDisallowInterceptTouchEvent(true);
-                    dragTo(dragging, downX);
                 } else if (ready && ampBox.contains(downX, downY)) {
                     held = null;
                     postDelayed(longPress, 500);
@@ -531,8 +542,10 @@ final class StageView extends View {
                     removeCallbacks(longPress);
                     removeCallbacks(lockToggle);
                 }
-                if (dragging >= 0)
-                    dragTo(dragging, e.getX());
+                if (dragging >= 0) {
+                    if (!barMoved && Math.abs(e.getX() - downX) > 12 * d) barMoved = true;
+                    if (barMoved) dragTo(dragging, e.getX());
+                }
                 return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress);
@@ -544,7 +557,14 @@ final class StageView extends View {
                 float dx = e.getX() - downX, dy = e.getY() - downY;
                 if (dragging >= 0) {
                     int id = BARS[dragging];
-                    actions.param(id, dragValue[id]);
+                    if (barMoved) {
+                        actions.param(id, dragValue[id]);
+                    } else {
+                        // a tap: the big slider of this value
+                        int raw = SystemClock.uptimeMillis() < dragUntil ? dragValue[id] : (ready && r.known[id] ? r.params[id] : 0);
+                        actions.adjust(id, BAR_NAMES[dragging], raw);
+                    }
+                    barMoved = false;
                     dragging = -1;
                     invalidate();
                     return true;

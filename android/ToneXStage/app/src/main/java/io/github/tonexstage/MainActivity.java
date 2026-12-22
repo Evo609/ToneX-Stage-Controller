@@ -23,6 +23,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -35,6 +36,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -777,6 +779,129 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     @Override
     public void param(int id, int value) {
         link.command("p " + id + " " + value);
+    }
+
+    /** A tap on a tone bar of the Stage: a big slider with minus and plus, for setting the value exactly. */
+    @Override
+    public void adjust(int id, String label, int raw) {
+        final int[] pct = { Math.max(0, Math.min(100, Math.round(raw * 100 / 127f))) };
+        final long[] last = { 0 };
+        final boolean[] dirty = { false };
+        LinearLayout box = Ui.column(this);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        TextView big = Ui.text(this, String.valueOf(pct[0]), 72, Ui.ACCENT, true);
+        big.setGravity(Gravity.CENTER);
+        box.addView(big);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(100);
+        bar.setProgress(pct[0]);
+        bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), Ui.dp(this, 18), Ui.dp(this, 22));
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setColor(Ui.ACCENT);
+        thumb.setSize(Ui.dp(this, 34), Ui.dp(this, 34));
+        bar.setThumb(thumb);
+        bar.setThumbOffset(0);
+        bar.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF3A3530));
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // sends the value now, or (when one went a moment ago) a little later: only the last one counts
+        final Runnable send = new Runnable() {
+            @Override
+            public void run() {
+                dirty[0] = false;
+                last[0] = android.os.SystemClock.uptimeMillis();
+                param(id, Math.round(pct[0] * 127 / 100f));
+            }
+        };
+        final Runnable change = () -> {
+            big.setText(String.valueOf(pct[0]));
+            if (bar.getProgress() != pct[0]) bar.setProgress(pct[0]);
+            stage.hold(id, Math.round(pct[0] * 127 / 100f));
+            main.removeCallbacks(send);
+            dirty[0] = true;
+            long wait = last[0] + 70 - android.os.SystemClock.uptimeMillis();
+            if (wait <= 0) send.run();
+            else main.postDelayed(send, wait);
+        };
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                if (!fromUser) return;
+                pct[0] = p;
+                change.run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+            }
+        });
+
+        LinearLayout row = Ui.row(this);
+        row.addView(stepButton("−", -1, pct, change), new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
+        View gap = new View(this);
+        row.addView(gap, new LinearLayout.LayoutParams(Ui.dp(this, 14), 1));
+        row.addView(stepButton("+", 1, pct, change), new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
+        box.addView(row, Ui.wide(this, 6));
+        TextView hint = Ui.text(this, Ui.t("Przytrzymaj − lub +, żeby zmieniać szybciej.", "Hold − or + to change faster."), 12, Ui.MUTED, false);
+        hint.setGravity(Gravity.CENTER);
+        box.addView(hint, Ui.wide(this, 10));
+
+        AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(label)
+                .setView(box)
+                .setPositiveButton(Ui.t("Gotowe", "Done"), null)
+                .create();
+        dialog.setOnDismissListener(d -> {
+            main.removeCallbacks(send);
+            if (dirty[0]) send.run();       // the last value always goes to the controller
+        });
+        dialog.show();
+    }
+
+    /** The big minus or plus: one step for a tap, repeating while it is held. */
+    private View stepButton(String sign, int dir, int[] pct, Runnable change) {
+        TextView b = Ui.text(this, sign, 34, 0xFF111111, true);
+        b.setGravity(Gravity.CENTER);
+        Ui.pressable(b, Ui.round(Ui.ACCENT, 0, 16, this));
+        final Runnable repeat = new Runnable() {
+            @Override
+            public void run() {
+                int v = Math.max(0, Math.min(100, pct[0] + dir));
+                if (v != pct[0]) {
+                    pct[0] = v;
+                    change.run();
+                }
+                main.postDelayed(this, 80);
+            }
+        };
+        b.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    int first = Math.max(0, Math.min(100, pct[0] + dir));
+                    if (first != pct[0]) {
+                        pct[0] = first;
+                        change.run();
+                    }
+                    main.postDelayed(repeat, 420);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    main.removeCallbacks(repeat);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        return b;
     }
 
     @Override
