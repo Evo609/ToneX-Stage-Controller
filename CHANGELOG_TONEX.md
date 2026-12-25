@@ -1,7 +1,68 @@
 # Changelog
 
-ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One with the original IK Multimedia firmware.
+ToneX Stage Controller for the Waveshare ESP32-S3 4.3B, for a ToneX One, ToneX One+ or TONEX Pedal with the original IK
+Multimedia firmware.
 Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.1.7] - 2026-12-25
+
+### Added
+- TONEX Pedal: 150 presets in banks 00A to 49C, loading progress, its settings written as one block and read back.
+- ToneX One+: named on the screen, 20 presets. Uses the driver of TonexOneController; not confirmed on a real pedal.
+- SYNC and note divisions for both delays and all five modulations.
+- PRE / POST for gate, compressor, modulation, delay and reverb. Units in the effect editor.
+- Phone panel: the numbers of the pedal, banks, SYNC, notes and PRE / POST. /stage/state has "pedal", "banks" and "num", in a
+  block "post", "sync" and "note", in a knob "t", "u", "lo", "hi" and "d". New commands "o", "y" and "v".
+
+### Changed
+- Tempo, tone knobs and levels show the number of the pedal; the values of "params", the commands and MIDI stay 0 to 127.
+- The name of the preset has eight sizes and takes the largest that fits.
+- "Global Cab Bypass" in place of "Cabinet": ON means bypassed. Tempo says GLOBAL or PRESET. FREQ and EQ FREQ.
+- Tap tempo sends whole BPM.
+
+### Fixed
+- The two choices of the tempo source were the wrong way round.
+- TONEX Pedal: the cab bypass is stored as "cabinet active" and was read the wrong way round (screen, web page, MIDI CC 117).
+- "s" and "g" of /stage/set refused presets above 128, and "g" refused 255 (no picture).
+- The tempo of the BIG view was cut off; the effect editor flashed the last effect when it opened.
+
+## [1.1.6] - 2026-12-22
+
+### Added
+- EQ button on the Tone page: a panel with Bass Freq, Mid Q, Mid Freq, Treble Freq, a Pre/Post button and DEFAULT
+  (300 Hz, 0.7, 750 Hz, 1900 Hz, the start values of the parameter table).
+
+### Changed
+- The ACTIVE button of the Tone page is gone. A red BYPASSED over the preset name shows only while the pedal is
+  bypassed; a tap ends the bypass.
+
+## [1.1.5] - 2026-12-21
+
+### Fixed
+- Values changed fast (+ and - in the panel, or a drag) no longer jump back to an older value: for 1.5 s after a
+  touch the screen keeps what was set, and the small bar under the panel follows the panel.
+- Changes could be lost on the way to the pedal. The queue to the pedal holds 10 messages and dropped the newest
+  when full, and a tap back to the old value was taken for "no change". Now a change waits for room in the queue,
+  the last value always arrives, and what was asked for is remembered for 1.5 s.
+
+### Changed
+- The EQ is no longer a block in the chain or on the Blocks page: the ToneX has no switch for it, and its Bass, Mid
+  and Treble are the tone knobs of the Stage and Tone pages. /stage/state does not send the empty place.
+
+## [1.1.4] - 2026-12-21
+
+### Added
+- Stage view BIG (choice in the settings, kept in the NVS key "bigview"): a huge preset number, the name of the
+  preset in place of the amp, the tempo with the beat dot, the five tone bars. Swipe changes the preset.
+- A page for the time without a pedal: USB symbol, "Waiting for the pedal" or "Connecting...", Wi-Fi and
+  Bluetooth icons.
+
+### Changed
+- The preset change no longer slides or flashes the number and the name (the heaviest drawing of the display).
+- The Pedal tab is a cog (the settings page); the names of the other tabs are bigger.
+
+### Fixed
+- Without a pedal the number showed "--", which the new big font cannot draw (tall thin lines).
 
 ## [1.1.3] - 2026-12-19
 

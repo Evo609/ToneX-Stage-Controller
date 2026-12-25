@@ -1,11 +1,83 @@
-# ToneX Stage Controller 1.1.3
+# ToneX Stage Controller 1.1.7
 
-Released 19 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
+Released 25 December 2026, for the Waveshare ESP32-S3 4.3B. [Polska wersja niżej](#polski).
 
-A touch controller for a ToneX One with the **original IK Multimedia firmware**.
-Nothing has to be installed on the pedal.
+A do-it-yourself touch controller for a ToneX One, a ToneX One+ or the big TONEX Pedal with the **original IK
+Multimedia firmware**. Nothing has to be installed on the pedal. Unofficial, not made or endorsed by IK Multimedia.
 
-## What is new in 1.1.3
+## What is new in 1.1.7
+
+- **Three pedals, one firmware.** The controller recognises the pedal on its own and changes the screen to match:
+
+  | Pedal | Presets on the screen | Tested |
+  |---|---|---|
+  | ToneX One | 20, numbered 1 to 20 | the pedal this project is made for |
+  | **ToneX One+** (new) | 20, numbered 1 to 20, no banks | **not yet confirmed on a real pedal**, please report |
+  | **TONEX Pedal** (new) | 150 in banks, 00A to 49C | on a real pedal, by a user |
+
+- **SYNC for both delays and all five modulations.** Hold the effect and tap **SYNC**: the first bar then chooses a note
+  from 1/32 to 1/1 that follows the tempo. D is dotted, T is a triplet.
+- **The numbers of the pedal.** 58 BPM is shown as 58, Gain as 0.0 to 10.0, and the effects show dB, ms, Hz and %.
+  Plus and minus move by 0.1. Tap tempo sends whole BPM.
+- **PRE / POST** for the gate, compressor, modulation, delay and reverb, next to the ON button.
+- **Fixed: Tempo** had its two choices the wrong way round. It now says **GLOBAL** (one tempo for all presets) or
+  **PRESET**.
+- **"Global Cab Bypass" in place of "Cabinet"** on the settings page. **ON now means that the cabinet is bypassed**,
+  the opposite of before.
+- The button on the Tone page is **FREQ** and its page is **EQ FREQ**. BIG view: a larger tempo that is not cut off. An
+  effect opens without a flash of the last one.
+- **The name of the preset is as large as it fits**, in eight sizes instead of three.
+- **The phone panel** (http://tonex.local/stage) shows the same numbers as the screen, the banks of a TONEX Pedal and all of
+  its 150 presets, SYNC with the note, PRE / POST and the name of the pedal.
+
+Good to know:
+
+- **TONEX Pedal:** changes are not saved by themselves. To save, press MODEL and PRESET together on the pedal. Bypass and
+  direct monitoring cannot be switched from the controller. The names of 150 presets take a moment to load after the start.
+- The Android app (1.0.10) works as before with a ToneX One, but still shows 0 to 100 and may show the tempo 1 BPM off. It
+  does not know the banks of a TONEX Pedal yet: it numbers its presets 1 to 150. It has not been checked with a ToneX One+.
+- If a preset does not change on a ToneX One+, or something else looks wrong, please write which mode the pedal is in
+  (Dual or Stomp).
+
+**Thank you** to [bee_eom](https://www.instagram.com/bee_eom/) (Instagram) for testing on a real TONEX Pedal and for the very
+accurate suggestions. Much of this version comes from them.
+
+## What was new in 1.1.6
+
+- **EQ is back, on the Tone page.** The **EQ** button opens **Bass Freq, Mid Q, Mid Freq and Treble Freq**, with a
+  **PRE/POST** button and **DEFAULT**, which sets 300 Hz, 0.7, 750 Hz and 1900 Hz (the start values of the firmware,
+  not the ones saved in your preset).
+- **Bypass is shown only when it is on**: the ACTIVE button is gone, a red **BYPASSED** lies over the preset name
+  while the pedal is bypassed. Tap it to end the bypass.
+
+## What was new in 1.1.5
+
+- **Fixed: values jumping back** when you press + or - fast in the panel, or drag a value. The screen showed an
+  older value of the pedal for a moment and the next presses started from it. Now it keeps what you set for a
+  moment, and **the small bar under the panel follows the panel**.
+- **Fixed: changes lost on the way to the pedal.** The queue to the pedal holds 10 messages and dropped the newest
+  one when full, and a tap back to the old value was taken for "no change". A change now waits for room in the
+  queue, so **the last value always reaches the pedal**.
+- **The EQ is no longer a block.** The ToneX has no switch for its EQ, so the tile with an ON that did nothing is
+  gone from the Stage and the Blocks page. Bass, Mid and Treble stay on the Stage and Tone pages. The frequencies
+  and Mid Q of the EQ are not offered any more.
+
+## What was new in 1.1.4
+
+- **Two Stage views, chosen in the settings (the cog)**: **PEDALS** is the Stage as before. **BIG** shows a huge
+  preset number, the **name of the preset** where the amp was, the **tempo with a dot that lights on every beat**
+  and the five bars of Gain, Bass, Mid, Treble and Volume. It is made to be read from a distance on a dark stage.
+  Swiping left or right changes the preset in both views. The choice is kept after a restart.
+- **Smoother preset changes**: the slide and the flash of the name were the heaviest drawing the display did.
+  They are gone, the new preset is drawn at once, and fast scrolling through the presets feels much lighter.
+  In the simulator a preset change in PEDALS draws about 8 times fewer pixels than before; on the controller it is clearly
+  smoother.
+- **The Pedal page is now the Settings page (a cog)**, and the four other tabs have bigger names.
+  The page itself is unchanged, with the new choice of the Stage view.
+- **A new screen while there is no pedal**: a USB symbol with "Waiting for the pedal" or "Connecting...", and the
+  Wi-Fi and Bluetooth icons below, in place of the half empty Stage.
+
+## What was new in 1.1.3
 
 - **Wi-Fi icon on the Stage**, beside the Bluetooth one: grey when the Wi-Fi is off, white when it is on and waits
   for a phone, **green when a phone is connected**.
@@ -120,12 +192,13 @@ This version prepares the controller for the **ToneX Stage app for Android**.
   as pictures in the order of the signal. Swipe left or right for the next or previous preset.
   Tap a value for a large slider with - and +, tap an effect to switch it on or off.
   Hold the amp to choose its picture for this preset, from the 28 amps of the original TonexOneController.
-- **Presets**: the 20 presets of the pedal.
-- **Blocks**: Gate, Comp, EQ, Amp, Cab, Mod, Delay and Reverb. Tap to switch on or off, hold to change the
+- **Presets**: the 20 presets of a ToneX One or One+, or the 150 presets of a TONEX Pedal.
+- **Blocks**: Gate, Comp, Amp, Cab, Mod, Delay and Reverb. Tap to switch on or off, hold to change the
   model and its settings.
-- **Tone**: Gain, Bass, Mid, Treble, Volume, Presence and Depth.
-- **Pedal**: input level, master volume, tempo, bypass, cabinet, direct monitoring, shared or preset tempo,
-  button assignments (footswitches and M-Vave Chocolate) and the language.
+- **Tone**: Gain, Bass, Mid, Treble, Volume, Presence and Depth, and the FREQ button for the EQ frequencies.
+- **Settings (the cog)**: the Stage view (PEDALS or BIG), input level, master volume, tempo, bypass, global cab
+  bypass, direct monitoring, global or preset tempo, button assignments (footswitches and M-Vave Chocolate), the Wi-Fi
+  and the language.
 
 Phone panel: join the Wi-Fi "TonexConfig" (password 12345678) within 3 minutes of
 starting the controller and open http://tonex.local/stage. The pins of external footswitches are set there.
@@ -138,7 +211,8 @@ happened. Use a separate 9 V supply with at least 1 A.
 
 ## What the IK firmware does not offer
 
-- No tuner, looper or freeze: the original firmware has no commands for them.
+- No looper or freeze: the original firmware has no commands for them. The tuner is not shown either; the ToneX One+ has
+  its own.
 - The pedal does not send the names of the tone models, so the Stage shows the preset names and the amp picture
   that you choose.
 
@@ -150,16 +224,86 @@ happened. Use a separate 9 V supply with at least 1 A.
 
 To go back to other firmware, install it with its own tool.
 
-This version was tested in a simulator with a model of the pedal, not yet on the hardware. Please report what you
-find.
+The new parts of 1.1.7 were tried as a test build with a TONEX Pedal before the release. The ToneX One+ is untested. Please
+report what you find.
 
 ---
 
 # Polski
 
-Wydanie z 19 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
+Wydanie z 25 grudnia 2026 dla Waveshare ESP32-S3 4.3B.
 
-## Co nowego w 1.1.3
+## Co nowego w 1.1.7
+
+- **Trzy pedały, jedno firmware.** Sterownik sam rozpoznaje pedał i dopasowuje ekran:
+
+  | Pedał | Presety na ekranie | Sprawdzone |
+  |---|---|---|
+  | ToneX One | 20, numery od 1 do 20 | pedał, dla którego powstał ten projekt |
+  | **ToneX One+** (nowość) | 20, numery od 1 do 20, bez banków | **jeszcze niepotwierdzone na prawdziwym pedale**, daj znać |
+  | **TONEX Pedal** (nowość) | 150 w bankach, od 00A do 49C | na prawdziwym pedale, przez użytkownika |
+
+- **SYNC w obu delayach i wszystkich pięciu modulacjach.** Przytrzymaj efekt i dotknij **SYNC**: pierwszy suwak wybiera
+  wtedy nutę od 1/32 do 1/1, która idzie za tempem. D to nuta z kropką, T to triola.
+- **Liczby takie jak w pedale.** 58 BPM to 58, Gain jest od 0,0 do 10,0, a efekty pokazują dB, ms, Hz i %. Plus i minus
+  zmieniają o 0,1. Tap tempo wysyła pełne BPM.
+- **PRE / POST** dla bramki, kompresora, modulacji, delaya i reverbu, obok przycisku ON.
+- **Poprawka: Tempo** miało zamienione dwa ustawienia. Teraz jest **GLOBALNE** (jedno tempo dla wszystkich presetów)
+  albo **PRESET**.
+- **„Globalny bypass kolumny” zamiast „Kolumna”** w ustawieniach. **ON oznacza teraz, że kolumna jest wyłączona**,
+  odwrotnie niż dotąd.
+- Przycisk na stronie Brzmienie to **FREQ**, a jego strona to **EQ FREQ**. Widok BIG: większe tempo, które nie jest ucięte.
+  Efekt otwiera się bez mignięcia poprzedniego.
+- **Nazwa presetu jest tak duża, jak się mieści**, w ośmiu rozmiarach zamiast trzech.
+- **Panel w telefonie** (http://tonex.local/stage) pokazuje te same liczby co ekran, banki TONEX Pedal i wszystkie jego 150
+  presetów, SYNC z wyborem nuty, PRE / POST i nazwę pedału.
+
+Warto wiedzieć:
+
+- **TONEX Pedal:** zmiany nie zapisują się same. Żeby zapisać, naciśnij na pedale razem MODEL i PRESET. Bypassu i odsłuchu
+  bezpośredniego nie przełączysz ze sterownika. Nazwy 150 presetów wczytują się przez chwilę po starcie.
+- Aplikacja na Androida (1.0.10) działa z ToneX One jak dotąd, ale nadal pokazuje 0–100 i może różnić się o 1 BPM. Nie zna
+  jeszcze banków TONEX Pedal: numeruje jego presety od 1 do 150. Z ToneX One+ nie była sprawdzana.
+- Jeśli na ToneX One+ preset się nie zmienia albo coś innego nie działa, napisz, w jakim trybie jest pedał (Dual czy Stomp).
+
+**Dziękuję** [bee_eom](https://www.instagram.com/bee_eom/) (Instagram) za testy na prawdziwym TONEX Pedal i bardzo trafne
+poprawki. Duża część tej wersji powstała dzięki nim.
+
+## Co nowego w 1.1.6 (poprzednio)
+
+- **EQ wraca, na stronie Brzmienie.** Przycisk **EQ** otwiera **Bass Freq, Mid Q, Mid Freq i Treble Freq**, z
+  przyciskiem **PRE/POST** i **DEFAULT**, który ustawia 300 Hz, 0,7, 750 Hz i 1900 Hz (wartości startowe firmware,
+  nie te zapisane w presecie).
+- **Bypass widać tylko wtedy, gdy jest włączony**: przycisk ACTIVE zniknął, czerwony napis **BYPASSED** leży na
+  nazwie presetu, dopóki pedał jest w bypassie. Stuknięcie go wyłącza.
+
+## Co nowego w 1.1.5 (poprzednio)
+
+- **Poprawione: wartości skaczące wstecz** przy szybkim naciskaniu + i - w panelu albo przeciąganiu wartości. Ekran
+  na chwilę pokazywał starszą wartość z pedału, a kolejne naciśnięcia liczyły się od niej. Teraz przez chwilę
+  trzyma to, co ustawiłeś, a **mały pasek pod panelem idzie za panelem**.
+- **Poprawione: zmiany ginące w drodze do pedału.** Kolejka do pedału mieści 10 wiadomości i przy zapełnieniu gubiła
+  najnowszą, a powrót do starej wartości był brany za „bez zmiany”. Zmiana czeka teraz na miejsce w kolejce, więc
+  **ostatnia wartość zawsze dochodzi do pedału**.
+- **EQ nie jest już blokiem.** ToneX nie ma przełącznika swojego EQ, więc kafelek z ON, który nic nie robił, zniknął
+  ze Sceny i ze strony Efekty. Bass, Mid i Treble zostają na Scenie i na stronie Brzmienie. Częstotliwości i Mid Q
+  EQ nie są już oferowane.
+
+## Co nowego w 1.1.4 (poprzednio)
+
+- **Dwa widoki Sceny, wybierane w ustawieniach (koło zębate)**: **PEDALS** to Scena jak dotąd. **BIG** pokazuje
+  ogromny numer presetu, **nazwę presetu** w miejscu wzmacniacza, **tempo z kropką, która zapala się na każde
+  uderzenie** oraz pięć pasków Gain, Bass, Mid, Treble i Volume. Jest zrobiony do odczytu z daleka na ciemnej
+  scenie. Przesunięcie w lewo lub w prawo zmienia preset w obu widokach. Wybór zostaje po restarcie.
+- **Płynniejsza zmiana presetu**: przesuwanie i błysk nazwy były najcięższym rysowaniem na wyświetlaczu.
+  Zniknęły, nowy preset pojawia się od razu, a szybkie przewijanie presetów jest dużo lżejsze.
+  W symulatorze zmiana presetu w PEDALS rysuje około 8 razy mniej pikseli niż wcześniej, na sterowniku jest wyraźnie płynniej.
+- **Strona Pedał to teraz Ustawienia (koło zębate)**, a cztery pozostałe zakładki mają większe nazwy.
+  Sama strona bez zmian, doszedł wybór widoku Sceny.
+- **Nowy ekran, gdy nie ma pedału**: symbol USB z napisem „Czekam na pedał” lub „Łączę...” oraz ikonki Wi-Fi
+  i Bluetooth, zamiast na wpół pustej Sceny.
+
+## Co nowego w 1.1.3 (poprzednio)
 
 - **Ikonka Wi-Fi na Scenie** obok Bluetooth: szara, gdy Wi-Fi jest wyłączone, biała, gdy jest włączone i czeka
   na telefon, **zielona, gdy telefon jest połączony**.
@@ -270,7 +414,8 @@ Ta wersja przygotowuje sterownik do **aplikacji ToneX Stage na Androida**.
   Flanger lub Rotary (Mod), Spring 1 do 4, Room lub Plate (Reverb), Digital lub Tape (Delay) oraz kolumnę.
 - Panel w telefonie i ekran: głośność główna zaokrągla się tak jak w pedale.
 
-Dotykowy sterownik dla ToneX One z **oryginalnym firmware IK Multimedia**. Na pedale nie trzeba
+Dotykowy sterownik do samodzielnego zbudowania, dla ToneX One, ToneX One+ i TONEX Pedal z **oryginalnym firmware IK
+Multimedia**. Na pedale nie trzeba
 niczego instalować.
 
 ## Strony
@@ -280,12 +425,13 @@ niczego instalować.
   Dotknięcie wartości otwiera duży suwak z - i +, dotknięcie efektu włącza go lub wyłącza.
   Przytrzymanie wzmacniacza pozwala wybrać jego obrazek dla tego presetu, spośród 28 wzmacniaczy z oryginalnego
   TonexOneController.
-- **Presety**: 20 presetów pedału.
-- **Efekty**: Gate, Comp, EQ, Amp, Cab, Mod, Delay i Reverb. Dotknięcie włącza lub wyłącza, przytrzymanie
+- **Presety**: 20 presetów ToneX One lub One+ albo 150 presetów TONEX Pedal.
+- **Efekty**: Gate, Comp, Amp, Cab, Mod, Delay i Reverb. Dotknięcie włącza lub wyłącza, przytrzymanie
   otwiera model i jego ustawienia.
-- **Brzmienie**: Gain, Bass, Mid, Treble, Volume, Presence i Depth.
-- **Pedał**: poziom wejścia, głośność główna, tempo, bypass, kolumna, odsłuch bezpośredni, tempo wspólne lub
-  z presetu, przypisanie przycisków (footswitche i M-Vave Chocolate) oraz język.
+- **Brzmienie**: Gain, Bass, Mid, Treble, Volume, Presence i Depth oraz przycisk FREQ dla częstotliwości EQ.
+- **Ustawienia (koło zębate)**: widok Sceny (PEDALS lub BIG), poziom wejścia, głośność główna, tempo, bypass,
+  globalny bypass kolumny, odsłuch bezpośredni, tempo globalne lub z presetu, przypisanie przycisków (footswitche i M-Vave Chocolate),
+  Wi-Fi oraz język.
 
 Panel w telefonie: w ciągu 3 minut od włączenia sterownika połącz się z Wi-Fi
 "TonexConfig" (hasło 12345678) i otwórz http://tonex.local/stage. Tam ustawia się piny zewnętrznych footswitchy.
@@ -298,7 +444,7 @@ Użyj osobnego zasilacza 9 V, minimum 1 A.
 
 ## Czego nie ma w firmware IK
 
-- Brak tunera, loopera i freeze: oryginalny firmware nie ma do nich komend.
+- Brak loopera i freeze: oryginalny firmware nie ma do nich komend. Tunera też tu nie ma; ToneX One+ ma własny.
 - Pedał nie wysyła nazw modeli brzmień, więc Scena pokazuje nazwy presetów i wybrany przez Ciebie obrazek
   wzmacniacza.
 
@@ -310,4 +456,5 @@ Użyj osobnego zasilacza 9 V, minimum 1 A.
 
 Powrót do innego firmware: wgraj go jego własnym narzędziem.
 
-Ta wersja była testowana w symulatorze z modelem pedału, jeszcze nie na sprzęcie. Daj znać, co zauważysz.
+Nowe rzeczy z 1.1.7 sprawdzono przed wydaniem jako wersję testową z TONEX Pedal. ToneX One+ jest niesprawdzony. Daj znać,
+co zauważysz.

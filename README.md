@@ -5,23 +5,24 @@
 **English** · [Polski](#polski)
 
 > [!TIP]
-> **New here?** This is a **do-it-yourself project, not a ready-made product you can buy**, and an **unofficial community project: it is not made, sold or endorsed by IK Multimedia**. ToneX is a trademark of IK Multimedia, used here only to say which pedal it works with. The project is a small touchscreen and footswitch box that you build yourself and plug into a ToneX One by USB, to switch presets and effects without touching the pedal. To build it you first buy the parts (a Waveshare ESP32-S3 board, footswitches, cables and a power supply), connect and, depending on the board, solder them, and put everything in an enclosure, for example one printed on a 3D printer. The ready firmware comes from [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases), and the supported boards and wiring are described in the original project: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
+> **New here?** This is a **do-it-yourself project, not a ready-made product you can buy**, and an **unofficial community project: it is not made, sold or endorsed by IK Multimedia**. ToneX is a trademark of IK Multimedia, used here only to say which pedal it works with. The project is a small touchscreen and footswitch box that you build yourself and plug by USB into a ToneX One, ToneX One+ or TONEX Pedal, to switch presets and effects without touching the pedal. To build it you first buy the parts (a Waveshare ESP32-S3 board, footswitches, cables and a power supply), connect and, depending on the board, solder them, and put everything in an enclosure, for example one printed on a 3D printer. The ready firmware comes from [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases), and the supported boards and wiring are described in the original project: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
 >
 > **What about Pirate MIDI Polar (Pico, Mini, Plus, Max)?** Those are ready-made boxes sold by Pirate MIDI, with the open-source firmware of the original project by Builty already on board; the original project lists them as supported assembled devices. This project is a different, separate firmware built on the same original project for the DIY boards below. Pirate MIDI also publishes a free DIY build guide for the Polar controllers, with the 3D-printable enclosures, schematics and a parts list: [Polar DIY Build Guide](https://github.com/Pirate-MIDI/Polar/blob/main/BuildGuide.md). The Polar Max is built around the same Waveshare 4.3B board as the 4.3B edition here, but its footswitches go through Pirate MIDI's own circuit board, so **this firmware has not been tested on a Polar Max, and it is not known whether its footswitches would work. Try it only if you are ready to reflash the original firmware afterwards.**
 >
 > **For now it works with only two boards, the Waveshare 4.3B and the Waveshare 1.69″.** More boards may follow once it has been tested more by users.
 >
-> **Nowy tutaj?** To **projekt do samodzielnego zbudowania, a nie gotowy produkt do kupienia**, oraz **nieoficjalny projekt społeczności: nie jest tworzony, sprzedawany ani popierany przez IK Multimedia**. ToneX jest znakiem towarowym IK Multimedia, użytym tu tylko po to, żeby wskazać, z jakim pedałem działa. Projekt to mały sterownik z ekranem dotykowym i przyciskami nożnymi, który budujesz sam i podłączasz przez USB do ToneX One, żeby zmieniać presety i efekty bez dotykania pedału. Najpierw kupujesz części (płytkę Waveshare ESP32-S3, przyciski nożne, kable i zasilacz), łączysz je i, zależnie od płytki, lutujesz, a całość wkładasz w obudowę, na przykład wydrukowaną na drukarce 3D. Gotowe firmware pobierasz z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases), a obsługiwane płytki i okablowanie opisuje oryginalny projekt: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
+> **Nowy tutaj?** To **projekt do samodzielnego zbudowania, a nie gotowy produkt do kupienia**, oraz **nieoficjalny projekt społeczności: nie jest tworzony, sprzedawany ani popierany przez IK Multimedia**. ToneX jest znakiem towarowym IK Multimedia, użytym tu tylko po to, żeby wskazać, z jakim pedałem działa. Projekt to mały sterownik z ekranem dotykowym i przyciskami nożnymi, który budujesz sam i podłączasz przez USB do ToneX One, ToneX One+ albo TONEX Pedal, żeby zmieniać presety i efekty bez dotykania pedału. Najpierw kupujesz części (płytkę Waveshare ESP32-S3, przyciski nożne, kable i zasilacz), łączysz je i, zależnie od płytki, lutujesz, a całość wkładasz w obudowę, na przykład wydrukowaną na drukarce 3D. Gotowe firmware pobierasz z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases), a obsługiwane płytki i okablowanie opisuje oryginalny projekt: [Multiple hardware devices](https://github.com/Builty/TonexOneController#multiple-hardware-devices-) · [Hardware platforms and wiring](https://github.com/Builty/TonexOneController#hardware-platforms-and-wiring-).
 >
 > **A Pirate MIDI Polar (Pico, Mini, Plus, Max)?** To gotowe urządzenia sprzedawane przez Pirate MIDI, z otwartym firmware oryginalnego projektu Builty'ego już w środku; oryginalny projekt wymienia je jako obsługiwane gotowe urządzenia. Ten projekt to osobne, inne firmware zbudowane na tym samym oryginalnym projekcie dla płytek DIY opisanych niżej. Pirate MIDI publikuje też darmową instrukcję budowy własnego sterownika Polar, z plikami do wydruku obudów, schematami i listą części: [Polar DIY Build Guide](https://github.com/Pirate-MIDI/Polar/blob/main/BuildGuide.md). Polar Max jest zbudowany na tej samej płytce Waveshare 4.3B co wersja 4.3B tutaj, ale jego przyciski nożne idą przez własną płytkę drukowaną Pirate MIDI, więc **to firmware nie było testowane na Polar Max i nie wiadomo, czy jego przyciski nożne by działały. Próbuj tylko wtedy, gdy jesteś gotowy wgrać potem z powrotem oryginalne firmware.**
 >
 > **Na razie działa tylko z dwiema płytkami: Waveshare 4.3B i Waveshare 1,69″.** Kolejne płytki mogą dojść po dalszych testach z użytkownikami.
 
-A touch and footswitch controller for the **IK Multimedia ToneX One** with its **original firmware**. Nothing is
+A touch and footswitch controller for the **IK Multimedia ToneX One, ToneX One+ and TONEX Pedal** with their **original
+firmware**. Nothing is
 installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
 presets and effects. An Android app and a phone panel control it over Wi-Fi.
 
-**Download:** [Android app (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.10) · [Controller 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.3) · [Controller 1.69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Project page](https://evo609.github.io/ToneX-Stage-Controller/)
+**Download:** [Android app (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.10) · [Controller 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Controller 1.69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Project page](https://evo609.github.io/ToneX-Stage-Controller/)
 
 ![Stage page](docs/tonex-stage/stage.png)
 
@@ -31,8 +32,18 @@ presets and effects. An Android app and a phone panel control it over Wi-Fi.
 > The hardware support, the connection with the pedal and much of the base come from his project, through the
 > [OpenRig port by buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Thank you. See [Credits](#credits).
 
-Current version: **1.1.3**. Release notes: [4.3B](RELEASE_NOTES_TONEX.md), [1.69″](RELEASE_NOTES_TONEX169.md).
+Current version: **1.1.7** for the 4.3B, **1.1.3** for the 1.69″. Release notes: [4.3B](RELEASE_NOTES_TONEX.md), [1.69″](RELEASE_NOTES_TONEX169.md).
 Project page: <https://evo609.github.io/ToneX-Stage-Controller/>. All downloads: [Releases](https://github.com/Evo609/ToneX-Stage-Controller/releases).
+
+## Supported pedals
+
+The same firmware recognises the pedal on its own (from version 1.1.7, 4.3B).
+
+| Pedal | Presets | State |
+|---|---|---|
+| **ToneX One** | 20, numbered 1 to 20 | the pedal this project is made for |
+| **ToneX One+** | 20, numbered 1 to 20 | new in 1.1.7, **not yet confirmed on a real pedal** |
+| **TONEX Pedal** (large) | 150, in banks 00A to 49C | new in 1.1.7, tried on a real pedal by a user; save on the pedal (MODEL + PRESET) |
 
 ## Two editions
 
@@ -90,8 +101,8 @@ the web configuration. What is new here:
 - **Firmware update over Wi-Fi from the app** (4.3B) and **an uploader for Windows and macOS** with the firmware
   inside, which keeps your settings on an update.
 
-**Scope.** Only the ToneX One with its original firmware, on the two boards above, is what this project builds and
-documents. The other pedals and boards of the original (for example the ToneX Pedal, the Valeton GP5 and the other
+**Scope.** Only the three pedals above with their original firmware, on the two boards above, are what this project builds
+and documents. The other pedals and boards of the original (for example the Valeton GP5 and the other
 Waveshare screens) are not covered here: use the [original project](https://github.com/Builty/TonexOneController) for them.
 
 | | |
@@ -174,7 +185,7 @@ Without the uploader: the packages also hold the raw `.bin` files for esptool (`
 ## Hardware
 
 Wiring, power and footswitch connection: [4.3B](HardwarePlatform_Waveshare4.3B.md), [1.69″](HardwarePlatform_Waveshare_1.69.md).
-The board is connected to the ToneX One by USB, as in the original project.
+The board is connected to the pedal by USB, as in the original project.
 
 ## Build
 
@@ -198,7 +209,8 @@ to sign the macOS app.
 
 ## Status
 
-A hobby project, made for my own pedal. It is used with a ToneX One on the 4.3B and the 1.69″ board; the screens in
+A hobby project, made for my own pedal. It is used with a ToneX One on the 4.3B and the 1.69″ board, and a user tried the
+4.3B with a TONEX Pedal; the ToneX One+ is untested; the screens in
 this page are drawn by the firmware's own interface code on a computer. **No warranty**: flashing firmware can
 make a board unusable until you flash it again (the BOOT procedure above always works). Keep the original
 firmware image of your board at hand.
@@ -226,16 +238,19 @@ the amplifier skin images is owned by IK Multimedia; they are not covered by thi
 
 ## Polski
 
-Sterownik dotykowy i nożny do **IK Multimedia ToneX One** z **oryginalnym firmware**. Na pedale nic się nie instaluje:
+Sterownik dotykowy i nożny do **IK Multimedia ToneX One, ToneX One+ i TONEX Pedal** z **oryginalnym firmware**. Na pedale nic się nie instaluje:
 mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Aplikacja na Androida i panel w
 telefonie sterują nim przez Wi-Fi.
 
-**Pobierz:** [Aplikacja na Androida (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.10) · [Sterownik 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.3) · [Sterownik 1,69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Strona projektu](https://evo609.github.io/ToneX-Stage-Controller/)
+**Pobierz:** [Aplikacja na Androida (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.10) · [Sterownik 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Sterownik 1,69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Strona projektu](https://evo609.github.io/ToneX-Stage-Controller/)
 
 > **Projekt oparty na [Tonex Controller Grega Smitha (Builty)](https://github.com/Builty/TonexOneController)**, licencja
 > Apache 2.0. Obsługa sprzętu i połączenie z pedałem pochodzą z jego projektu, przez
 > [port OpenRig autorstwa buzzyc](https://github.com/buzzyc/TonexOneController-OpenRig). Dziękuję.
 
+- **Obsługiwane pedały (od 1.1.7, wersja 4.3B):** ToneX One (20 presetów), ToneX One+ (20 presetów, **jeszcze
+  niepotwierdzony na prawdziwym pedale**) i duży TONEX Pedal (150 presetów w bankach 00A–49C, sprawdzony przez użytkownika;
+  zapis na pedale: MODEL + PRESET). Sterownik sam rozpoznaje pedał.
 - **Dwie wersje:** 4.3B (dotyk, 800 × 480) i 1,69″ (poziomo, bez dotyku, dwa przyciski nożne). Aktualizacja przez Wi-Fi
   jest tylko w 4.3B: 1,69″ ma 8 MB flasha, na jeden program.
 - **Scena do grania na żywo:** duży numer presetu, nazwa w dwóch liniach, obraz wzmacniacza, pięć gałek tonu i kafelek
@@ -260,8 +275,8 @@ telefonie sterują nim przez Wi-Fi.
   poziomo z dwoma przyciskami nożnymi; panel w telefonie i aplikacja na Androida (scena, setlista, edytory efektów i
   wzmacniacza, kopia i przywracanie ustawień); wygodniejsze Wi-Fi (ikona stanu, włączanie bez restartu, nie gaśnie przy
   połączonym telefonie); aktualizacja firmware przez Wi-Fi z aplikacji (4.3B) i uploader dla Windows i macOS, który przy
-  aktualizacji zostawia ustawienia. **Zakres:** projekt buduje i opisuje tylko ToneX One z oryginalnym firmware na tych
-  dwóch płytkach. Inne pedały i płytki z oryginału (np. ToneX Pedal, Valeton GP5, inne ekrany Waveshare) nie są tu
+  aktualizacji zostawia ustawienia. **Zakres:** projekt buduje i opisuje tylko te trzy pedały z oryginalnym firmware na tych
+  dwóch płytkach. Inne pedały i płytki z oryginału (np. Valeton GP5, inne ekrany Waveshare) nie są tu
   objęte: dla nich użyj [oryginalnego projektu](https://github.com/Builty/TonexOneController).
 - **Instalacja:** opis krok po kroku jest niżej, w sekcji [Instalacja krok po kroku](#instalacja-krok-po-kroku).
 - **Bez gwarancji.** Projekt hobbystyczny. Niezależny od IK Multimedia, Waveshare, M-Vave i Valeton. TONEX jest znakiem
