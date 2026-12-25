@@ -232,7 +232,10 @@ final class StageView extends View {
         number.setTextSize(numberSize);
         number.setLetterSpacing(-0.04f);
         number.setColor(blend(Ui.ACCENT, 0xFFFFB36B, flash));
-        String num = ready ? String.format(Locale.ROOT, "%02d", r.slot + 1) : "--";
+        String num = ready ? r.label(r.slot) : "--";
+        // "00A" is wider than two digits: smaller, to the width of the box
+        float fit = number.measureText(num);
+        if (fit > numberBox.width() * 1.02f) number.setTextSize(numberSize * numberBox.width() * 1.02f / fit);
         Paint.FontMetrics fm = number.getFontMetrics();
         Rect bounds = new Rect();
         number.getTextBounds("0", 0, 1, bounds);
@@ -247,8 +250,10 @@ final class StageView extends View {
         small.setTextSize((landscape ? 14 : 13) * d * (landscape ? Math.min(getWidth() / 800f / d * 1.4f, 1.2f) : 1));
         small.setColor(Ui.MUTED);
         if (ready) {
-            c.drawText(String.format(Locale.ROOT, "ToneX One · %d / %d", r.slot + 1, r.presetCount()), textX + shift * 0.5f,
-                    subtitleY, small);
+            String sub = r.banks
+                    ? String.format(Locale.ROOT, "%s · %s / %s", r.pedalName(), r.label(r.slot), r.label(r.presetCount() - 1))
+                    : String.format(Locale.ROOT, "%s · %d / %d", r.pedalName(), r.slot + 1, r.presetCount());
+            c.drawText(sub, textX + shift * 0.5f, subtitleY, small);
             if (r.known[Rig.BPM]) {
                 String t = r.bpm() + " BPM";
                 c.drawText(t, textX, tempoY, small);
@@ -261,7 +266,7 @@ final class StageView extends View {
             if (r.known[Rig.BYPASS] && r.params[Rig.BYPASS] > 63) {
                 fill.setColor(Ui.BAD);
                 small.setColor(Ui.TEXT);
-                float bx = textX + small.measureText("ToneX One · 20 / 20") + 12 * d;
+                float bx = textX + small.measureText(sub) + 12 * d;
                 c.drawRoundRect(bx, subtitleY - 14 * d, bx + 70 * d, subtitleY + 4 * d, 4 * d, 4 * d, fill);
                 c.drawText("BYPASS", bx + 8 * d, subtitleY, small);
             }
@@ -297,7 +302,10 @@ final class StageView extends View {
             if (known) {
                 fill.setColor(i == 4 ? 0xFFB5562A : Ui.ACCENT);
                 c.drawRect(b.left, b.top, b.left + b.width() * v / 127f, b.bottom, fill);
-                c.drawText(String.valueOf(Math.round(v * 100 / 127f)), b.centerX(), b.centerY() + value.getTextSize() * 0.36f, value);
+                // 0.0-10.0 as the pedal shows it (its own number, and v * 10 / 127 while a finger moves the bar);
+                // 0-100 with a firmware that sends no numbers
+                boolean moving = SystemClock.uptimeMillis() < dragUntil && dragValue[id] >= 0;
+                c.drawText(r.knobShown(id, v, moving), b.centerX(), b.centerY() + value.getTextSize() * 0.36f, value);
             }
             if (dragging == i) {
                 stroke.setColor(Ui.TEXT);

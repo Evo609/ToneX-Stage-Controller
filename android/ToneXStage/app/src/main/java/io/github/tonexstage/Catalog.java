@@ -16,6 +16,38 @@ final class Catalog {
         double lo, hi;
         String[] options;
 
+        // ---- what the editor shows by its own buttons with firmware 1.1.7 (PRE/POST, SYNC, the note)
+
+        private static String low(String s) {
+            return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+        }
+
+        /** The position of the block: Pre | Post */
+        boolean isPrePost() {
+            if (options != null && options.length == 2 && low(options[0]).equals("pre") && low(options[1]).equals("post"))
+                return true;
+            return low(name).equals("pre/post");
+        }
+
+        /** The switch of the sync with the tempo */
+        boolean isSyncSwitch() {
+            return low(name).equals("sync") && max - min == 1;
+        }
+
+        /** The list of the notes (the time signature) */
+        boolean isSignature() {
+            String n = low(name);
+            if (n.contains("signature") || n.contains("metrum") || n.contains("division")) return true;
+            // a list of fractions: 1/4, 1/8 ...
+            return options != null && options.length >= 6 && low(options[0]).matches("\\d+/\\d+.*");
+        }
+
+        /** What the note replaces while the sync is on: Time of a delay, Rate or Speed of a modulation */
+        boolean isTimeLike() {
+            String n = low(name);
+            return n.equals("time") || n.equals("rate") || n.equals("speed");
+        }
+
         /** The value as the pedal shows it: "4.5 s", "Post", "37 %". */
         String show(int raw) {
             if (options != null) {
@@ -57,6 +89,23 @@ final class Catalog {
     }
 
     final List<Kind> kinds = new ArrayList<>();
+
+    /**
+     * What the editor leaves out of a block: with firmware 1.1.7 the buttons PRE/POST and SYNC with the note stand in
+     * place of the same switches of the catalog (and Time, Rate or Speed while the sync is on), and the ToneX Pedal
+     * has no bypass of the pedal (19) and no direct monitoring (26): they are not in its state.
+     */
+    static boolean hides(Param p, Rig.Block block, Rig state) {
+        boolean newer = state != null && (state.hasNum || !state.pedal.isEmpty());
+        if (newer && (p.id == Rig.BYPASS || p.id == 26) && !state.known[p.id]) return true;
+        if (block == null) return false;
+        if (block.post >= 0 && p.isPrePost()) return true;
+        if (block.sync >= 0) {
+            if (p.isSyncSwitch() || p.isSignature()) return true;
+            if (block.sync == 1 && p.isTimeLike()) return true;
+        }
+        return false;
+    }
 
     static int clamp(int id) {
         return Math.max(0, Math.min(Rig.IDS - 1, id));

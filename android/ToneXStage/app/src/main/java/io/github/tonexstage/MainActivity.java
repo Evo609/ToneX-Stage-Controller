@@ -708,6 +708,8 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
                 for (int id = Rig.GAIN; id <= Rig.TREBLE; id++) {
                     r.params[id] = old.params[id];
                     r.known[id] = old.known[id];
+                    String t = old.num.get(id);
+                    if (t != null) r.num.put(id, t);
                 }
         }
         return r;
@@ -741,8 +743,12 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     private void refresh() {
         stage.show(rig);
         if (editor != null) editor.update(rig);
-        statusLine.setText(Ui.t("Połączono ze sterownikiem · internet z danych komórkowych",
-                "Connected to the controller · internet over mobile data"));
+        String status = Ui.t("Połączono ze sterownikiem · internet z danych komórkowych",
+                "Connected to the controller · internet over mobile data");
+        // the ToneX Pedal keeps nothing by itself; the One and the One+ save what is changed
+        if (rig != null && rig.banks)
+            status += "\n" + Ui.t("Zapis na pedale: MODEL + PRESET.", "Save on the pedal: MODEL + PRESET.");
+        statusLine.setText(status);
         if (tab == 1) updateSetlistHeader();
         if (versionLine != null && rig != null)
             versionLine.setText(Ui.t("Firmware sterownika: ", "Controller firmware: ") + rig.version);
@@ -769,6 +775,12 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         }
     }
 
+    /** "o" before or after the amp, "y" the sync with the tempo, "v" the note (firmware 1.1.7) */
+    @Override
+    public void blockSet(char command, int block, int value) {
+        link.command(command + " " + block + " " + value);
+    }
+
     @Override
     public void toggle(Rig.Block block) {
         pendingOn.put(block.id, block.on);
@@ -784,13 +796,23 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
     /** A tap on a tone bar of the Stage: a big slider with minus and plus, for setting the value exactly. */
     @Override
     public void adjust(int id, String label, int raw) {
+        // with firmware 1.1.7 the knobs are 0.0-10.0 (the bar counts tenths, - and + move 0.1); before it 0-100
+        final boolean tenths = rig != null && rig.knobsInTenths() && Rig.isKnob(id);
         final int[] pct = { Math.max(0, Math.min(100, Math.round(raw * 100 / 127f))) };
+        if (tenths && rig.num.get(id) != null) {
+            try {
+                // the number of the pedal itself, when it agrees with the value (within a tenth)
+                int t = (int) Math.round(Double.parseDouble(rig.num.get(id).trim()) * 10);
+                if (Math.abs(t - pct[0]) <= 1) pct[0] = Math.max(0, Math.min(100, t));
+            } catch (NumberFormatException ignored) {
+            }
+        }
         final long[] last = { 0 };
         final boolean[] dirty = { false };
         LinearLayout box = Ui.column(this);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
-        TextView big = Ui.text(this, String.valueOf(pct[0]), 72, Ui.ACCENT, true);
+        TextView big = Ui.text(this, tenths ? Rig.tenths(pct[0]) : String.valueOf(pct[0]), 72, Ui.ACCENT, true);
         big.setGravity(Gravity.CENTER);
         box.addView(big);
         SeekBar bar = new SeekBar(this);
@@ -817,7 +839,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
             }
         };
         final Runnable change = () -> {
-            big.setText(String.valueOf(pct[0]));
+            big.setText(tenths ? Rig.tenths(pct[0]) : String.valueOf(pct[0]));
             if (bar.getProgress() != pct[0]) bar.setProgress(pct[0]);
             stage.hold(id, Math.round(pct[0] * 127 / 100f));
             main.removeCallbacks(send);
@@ -849,7 +871,11 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         row.addView(gap, new LinearLayout.LayoutParams(Ui.dp(this, 14), 1));
         row.addView(stepButton("+", 1, pct, change), new LinearLayout.LayoutParams(0, Ui.dp(this, 76), 1));
         box.addView(row, Ui.wide(this, 6));
-        TextView hint = Ui.text(this, Ui.t("Przytrzymaj − lub +, żeby zmieniać szybciej.", "Hold − or + to change faster."), 12, Ui.MUTED, false);
+        String holdHint = tenths ? Ui.t("Krok 0,1. Przytrzymaj − lub +, żeby zmieniać szybciej.", "Step 0.1. Hold − or + to change faster.")
+                : Ui.t("Przytrzymaj − lub +, żeby zmieniać szybciej.", "Hold − or + to change faster.");
+        if (rig != null && rig.banks)
+            holdHint += "\n" + Ui.t("Zapis na pedale: MODEL + PRESET.", "Save on the pedal: MODEL + PRESET.");
+        TextView hint = Ui.text(this, holdHint, 12, Ui.MUTED, false);
         hint.setGravity(Gravity.CENTER);
         box.addView(hint, Ui.wide(this, 10));
 
@@ -948,7 +974,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         items[AMPS.length] = Ui.t("Bez obrazka", "No picture");
         final int slot = rig.slot;
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(Ui.t("Wzmacniacz presetu ", "Amp of preset ") + (slot + 1))
+                .setTitle(Ui.t("Wzmacniacz presetu ", "Amp of preset ") + rig.label(slot))
                 .setItems(items, (dlg, which) -> link.command("g " + slot + " " + (which < AMPS.length ? which : 255)))
                 .show();
     }
@@ -1002,7 +1028,7 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
             r.setOnClickListener(v -> { prefs.edit().putInt("setpos", index).apply(); select(l.get(index)); buildSetlist(); });
             TextView n = Ui.text(this, (i + 1) + ".", 14, Ui.MUTED, true);
             r.addView(n, new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
-            TextView p = Ui.text(this, String.format(Locale.ROOT, "%02d  ", l.get(i) + 1), 15, Ui.ACCENT, true);
+            TextView p = Ui.text(this, (rig != null ? rig.label(l.get(i)) : Rig.slotLabel(false, l.get(i))) + "  ", 15, Ui.ACCENT, true);
             r.addView(p);
             TextView name = Ui.text(this, rig != null ? rig.presetName(l.get(i)) : "", 15, Ui.TEXT, true);
             r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -1063,19 +1089,28 @@ public final class MainActivity extends Activity implements Link.Listener, Stage
         if (rig == null) return;
         List<String> names = new ArrayList<>();
         List<Integer> slots = new ArrayList<>();
+        int open = 0;
         for (int i = 0; i < rig.presets.size(); i++) {
             if (!rig.presets.get(i).on) continue;
-            names.add(String.format(Locale.ROOT, "%02d  %s", i + 1, rig.presetName(i)));
+            // the list opens at the preset that plays now (or the first one after it)
+            if (i <= rig.slot) open = names.size();
+            names.add(String.format(Locale.ROOT, "%s  %s", rig.label(i), rig.presetName(i)));
             slots.add(i);
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        final int first = open;
+        AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(Ui.t("Dodaj do setlisty", "Add to the setlist"))
                 .setItems(names.toArray(new String[0]), (d, which) -> {
                     List<Integer> l = setlist();
                     l.add(slots.get(which));
                     saveSetlist(l);
                     buildSetlist();
-                }).show();
+                }).create();
+        dialog.show();
+        // up to 150 presets: a list that scrolls with a fast handle, opened at the preset that plays
+        android.widget.ListView list = dialog.getListView();
+        list.setFastScrollEnabled(names.size() > 30);
+        if (names.size() > 20) list.setSelectionFromTop(first, Ui.dp(this, 80));
     }
 
 

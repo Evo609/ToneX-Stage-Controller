@@ -4,7 +4,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /** What the controller reports at /stage/state. */
 final class Rig {
@@ -18,6 +21,9 @@ final class Rig {
     static final class Block {
         int id;
         boolean on;
+        // firmware 1.1.7, only in blocks that have them: 0 before the amp, 1 after it; the sync with the tempo
+        // and the note it follows (0-17). -1: the block has none (older firmware).
+        int post = -1, sync = -1, note = -1;
         int category;
         String categoryName;
         String model;
@@ -27,6 +33,12 @@ final class Rig {
     boolean connected;
     int slot;
     String version = "";
+    // firmware 1.1.7: the name of the pedal, the banks of the ToneX Pedal (00A to 49C), the exact numbers of the pedal
+    // as text (key = parameter id: 14-18, 20, 21 knobs 0.0-10.0, 27 the tempo). Without them: as before.
+    String pedal = "";
+    boolean banks;
+    boolean hasNum;
+    final Map<Integer, String> num = new HashMap<>();
     final List<Preset> presets = new ArrayList<>();
     // ids 0-99 as before, 100 and on every parameter of the pedal (firmware 1.1.1)
     static final int IDS = 256;
@@ -42,6 +54,21 @@ final class Rig {
         r.connected = o.optInt("connected") != 0;
         r.slot = o.optInt("slot");
         r.version = o.optString("version", "");
+        r.pedal = o.optString("pedal", "");
+        r.banks = o.optInt("banks") != 0;
+        JSONObject nums = o.optJSONObject("num");
+        if (nums != null) {
+            r.hasNum = true;
+            JSONArray keys = nums.names();
+            for (int i = 0; keys != null && i < keys.length(); i++) {
+                String key = keys.getString(i);
+                String text = nums.optString(key, "");
+                try {
+                    if (!text.isEmpty()) r.num.put(Integer.parseInt(key), text);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
         JSONArray p = o.optJSONArray("presets");
         for (int i = 0; p != null && i < p.length(); i++) {
             JSONObject x = p.getJSONObject(i);
@@ -69,6 +96,9 @@ final class Rig {
             q.on = x.optInt("on") != 0;
             q.categoryName = x.optString("category", "");
             q.model = x.optString("model", "");
+            q.post = x.has("post") ? x.optInt("post") : -1;
+            q.sync = x.has("sync") ? x.optInt("sync") : -1;
+            q.note = x.has("note") ? Math.max(0, Math.min(17, x.optInt("note"))) : -1;
             q.category = category(q.categoryName);
             r.blocks.add(q);
         }
@@ -120,8 +150,61 @@ final class Rig {
         return slot;
     }
 
+    /** The tempo: the number of the pedal when the controller sends it, else counted from the value 0-127 */
     int bpm() {
+        String t = num.get(BPM);
+        if (t != null) {
+            try {
+                int v = (int) Math.round(Double.parseDouble(t.trim()));
+                if (v > 0) return v;
+            } catch (NumberFormatException ignored) {
+            }
+        }
         return 40 + (params[BPM] * 200 + 63) / 127;
+    }
+
+    // ---- the pedal, its presets and its numbers
+
+    /** "ToneX One", "ToneX One+" or "ToneX Pedal"; before firmware 1.1.7 it is always the One */
+    String pedalName() {
+        return pedal.isEmpty() ? "ToneX One" : pedal;
+    }
+
+    /** A preset as the pedal numbers it: 01-20, or the bank and the letter of the ToneX Pedal, 00A-49C */
+    static String slotLabel(boolean banks, int slot) {
+        if (banks) return String.format(Locale.ROOT, "%02d%c", slot / 3, (char) ('A' + slot % 3));
+        return String.format(Locale.ROOT, "%02d", slot + 1);
+    }
+
+    String label(int slot) {
+        return slotLabel(banks, slot);
+    }
+
+    /** The knobs with numbers 0.0-10.0 (Gain, Bass, Mid, Treble, Volume, Presence, Depth) */
+    static boolean isKnob(int id) {
+        return (id >= GAIN && id <= VOLUME) || id == 20 || id == 21;
+    }
+
+    /** A knob value 0-127 as the pedal shows it while it is moved: value * 10 / 127, one decimal */
+    static String knobText(int raw) {
+        return String.format(Locale.ROOT, "%.1f", raw * 10f / 127f);
+    }
+
+    /** Tenths 0-100 as "0.0"-"10.0" */
+    static String tenths(int t) {
+        return (t / 10) + "." + (t % 10);
+    }
+
+    /** Whether the knobs are shown as 0.0-10.0 (the controller sends the numbers) or as 0-100 (older firmware) */
+    boolean knobsInTenths() {
+        return hasNum;
+    }
+
+    /** What a tone value shows: the number of the pedal, else counted from the value 0-127 */
+    String knobShown(int id, int raw, boolean moving) {
+        if (!hasNum || !isKnob(id)) return String.valueOf(Math.round(raw * 100 / 127f));
+        String t = moving ? null : num.get(id);
+        return t != null ? t : knobText(raw);
     }
 
     int skin(int preset) {
