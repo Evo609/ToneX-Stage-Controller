@@ -1,6 +1,6 @@
 # ToneX Stage Controller
 
-<p align="center"><img src="docs/tonex-stage/interface.gif" alt="The controller interface in 5 seconds: Stage, Presets, Blocks, Tone" width="640"></p>
+<p align="center"><img src="docs/tonex-stage/interface.gif" alt="A short tour of the controller: Stage, Presets, Blocks, the effect editor with SYNC, Tone, the big view and a TONEX Pedal" width="640"></p>
 
 **English** · [Polski](#polski)
 
@@ -22,7 +22,7 @@ firmware**. Nothing is
 installed on the pedal: a small ESP32-S3 board sits between you and the pedal, shows what is going on and switches
 presets and effects. An Android app and a phone panel control it over Wi-Fi.
 
-**Download:** [Android app (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.11) · [Controller 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Controller 1.69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Project page](https://evo609.github.io/ToneX-Stage-Controller/)
+**Download:** [Android app (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases?q=app-v&expanded=true) · [Controller 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Controller 1.69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Project page](https://evo609.github.io/ToneX-Stage-Controller/)
 
 ![Stage page](docs/tonex-stage/stage.png)
 
@@ -65,18 +65,19 @@ The same firmware recognises the pedal on its own (from version 1.1.7, 4.3B).
 ## What it does
 
 - **Stage page for playing live.** A big preset number, the preset name on two lines, the amp picture, five tone
-  bars (Gain, Bass, Mid, Treble, Volume) and a tile for every effect in the chain with its model name under it.
-  A dot blinks on the tempo. The preset change is animated.
+  bars (Gain, Bass, Mid, Treble, Volume, with the numbers of the pedal, 0.0 to 10.0) and a tile for every effect in the
+  chain with its model name under it. A dot blinks on the tempo. A second view, **BIG**, is made to be read from a distance.
 - **Footswitches.** Left = previous preset, right = next. The two can be swapped in the settings.
 - **Everything is set on the controller itself** (4.3B touchscreen, no phone needed): tap an effect icon to switch the
   effect on or off, hold it to choose its model and set every parameter, tap a tone value for a large slider, swipe for
-  the next or previous preset. On the Pedal page you **assign the buttons** of the footswitches and of the
+  the next or previous preset. On the settings page (the cog) you **assign the buttons** of the footswitches and of the
   **M-Vave Chocolate**, **switch the Wi-Fi on and off**, and **change the language**.
 - **Presets page** with the amp picture of each preset, **Blocks page** (tap to switch an effect, hold for its
-  settings), **Tone page** with large bars, **Pedal page** (input trim, master volume, tempo, bypass, cabinet,
-  direct monitoring, tempo source, Wi-Fi, buttons, language).
+  settings), **Tone page** with large bars and the EQ frequencies (FREQ), **settings page** (input trim, master volume, tempo,
+  bypass, global cab bypass, direct monitoring, global or preset tempo, Wi-Fi, buttons, language, the view of the Stage).
 - **Effect editor.** Hold an effect: choose its model (for example Spring 1–4, Room, Plate for the reverb) and set
-  every parameter.
+  every parameter in its own unit (ms, dB, %, Hz). **SYNC** lets a delay or a modulation follow the tempo with a note from 1/32
+  to 1/1, **PRE / POST** moves an effect before or after the amp.
 - **Screen lock** for the stage, with the footswitches still working.
 - **Six languages**: English, Polish, German, Spanish, French, Italian.
 - **Bluetooth footswitches** such as the M-Vave Chocolate and the other features of the original project.
@@ -89,15 +90,15 @@ support, the display and touch, the footswitches, the Bluetooth footswitches, th
 the web configuration. What is new here:
 
 - **A new touch interface** for playing live: the Stage page, Presets with amp pictures, Blocks with an effect editor,
-  Tone and Pedal pages, screen lock. Everything is set **on the controller itself**, without a phone: tap an effect
-  icon to switch it on or off, hold it to choose its model and set every parameter, and on the Pedal page **assign the
+  Tone and settings pages, screen lock. Everything is set **on the controller itself**, without a phone: tap an effect
+  icon to switch it on or off, hold it to choose its model and set every parameter, and on the settings page **assign the
   buttons** of the footswitches and of the **M-Vave Chocolate**, **switch the Wi-Fi on and off** and **change the
   language** (six languages).
 - **A second edition**, the Waveshare 1.69″ landscape board with two footswitches and no touch.
 - **A phone panel** (`http://tonex.local/stage`) and **an Android app** (ToneX Stage): stage view, setlist, effect and
   amp editors for every parameter of the pedal, settings backup and restore.
 - **Wi-Fi that is easier to live with**: a state icon (grey, white, green with a phone connected), a switch without a
-  restart (Pedal page or both footswitches held for 3 s), and it stays on while a phone is connected.
+  restart (settings page or both footswitches held for 3 s), and it stays on while a phone is connected.
 - **Firmware update over Wi-Fi from the app** (4.3B) and **an uploader for Windows and macOS** with the firmware
   inside, which keeps your settings on an update.
 
@@ -109,20 +110,26 @@ Waveshare screens) are not covered here: use the [original project](https://gith
 |---|---|
 | ![Presets](docs/tonex-stage/presets.png) | ![Blocks](docs/tonex-stage/blocks.png) |
 | ![Effect editor](docs/tonex-stage/editor.png) | ![Tone](docs/tonex-stage/tone.png) |
-| ![Pedal](docs/tonex-stage/pedal.png) | ![Buttons: footswitches and M-Vave Chocolate](docs/tonex-stage/buttons.png) |
+| ![Settings](docs/tonex-stage/pedal.png) | ![Buttons: footswitches and M-Vave Chocolate](docs/tonex-stage/buttons.png) |
 
-The Pedal page (left) and its **Buttons** page (right): the actions of the footswitches, hold actions, swap left / right, and the 16 buttons of an M-Vave Chocolate, all set on the controller. Pictures drawn by the firmware's own interface code on a computer, with sample assignments.
+The settings page (left) and its **Buttons** page (right): the actions of the footswitches, hold actions, swap left / right, and the 16 buttons of an M-Vave Chocolate, all set on the controller.
+
+| BIG view of the Stage | TONEX Pedal: Stage | TONEX Pedal: 150 presets in banks |
+|---|---|---|
+| ![Big view](docs/tonex-stage/stage-big.png) | ![TONEX Pedal, Stage](docs/tonex-stage/tonex-pedal-stage.png) | ![TONEX Pedal, presets](docs/tonex-stage/tonex-pedal-presets.png) |
+
+Pictures of version 1.1.7, drawn by the firmware's own interface code on a computer, with sample presets.
 
 ## Wi-Fi, the phone panel and the Android app
 
 The controller makes its own network **`TonexConfig`** (password `12345678`, change it if that matters where you
 play). It is on for 3 minutes after start, and **stays on while a phone is connected**. An icon beside the
 Bluetooth one shows it: grey when it is off, white when it waits for a phone, **green when a phone is connected**.
-Switch it off or on without a restart on the Pedal page (4.3B), or by holding **both footswitches for 3 seconds**.
+Switch it off or on without a restart on the settings page (4.3B), or by holding **both footswitches for 3 seconds**.
 
 - **Phone panel:** join the network and open <http://tonex.local/stage>. It is the Stage page, with arrows and a
-  swipe for the preset.
-- **ToneX Stage for Android** (version 1.0.11, from the [releases](../../releases); source in [android/ToneXStage](android/ToneXStage)): joins the controller's network by itself and keeps mobile
+  swipe for the preset, and it sets the tone, the effects and the settings with the same numbers as the screen.
+- **ToneX Stage for Android** (the newest version is in the [releases](https://github.com/Evo609/ToneX-Stage-Controller/releases?q=app-v&expanded=true); source in [android/ToneXStage](android/ToneXStage)): joins the controller's network by itself and keeps mobile
   data on. It has the Stage page in portrait and landscape, a setlist, the effect and amp editors, the phone panel,
   backup and restore of the settings, firmware update over Wi-Fi (4.3B), a check for new firmware and app releases on GitHub (it contacts only github.com for this) and a quick-settings tile. Android 10 or
   newer. It is not on Google Play: allow installation from this source, and if Play Protect warns, choose
@@ -242,7 +249,7 @@ Sterownik dotykowy i nożny do **IK Multimedia ToneX One, ToneX One+ i TONEX Ped
 mała płytka ESP32-S3 pokazuje, co się dzieje, i przełącza presety i efekty. Aplikacja na Androida i panel w
 telefonie sterują nim przez Wi-Fi.
 
-**Pobierz:** [Aplikacja na Androida (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/app-v1.0.11) · [Sterownik 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Sterownik 1,69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Strona projektu](https://evo609.github.io/ToneX-Stage-Controller/)
+**Pobierz:** [Aplikacja na Androida (APK)](https://github.com/Evo609/ToneX-Stage-Controller/releases?q=app-v&expanded=true) · [Sterownik 4.3B](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws43b-v1.1.7) · [Sterownik 1,69″](https://github.com/Evo609/ToneX-Stage-Controller/releases/tag/tonex-ws169l-v1.1.3) · [Strona projektu](https://evo609.github.io/ToneX-Stage-Controller/)
 
 > **Projekt oparty na [Tonex Controller Grega Smitha (Builty)](https://github.com/Builty/TonexOneController)**, licencja
 > Apache 2.0. Obsługa sprzętu i połączenie z pedałem pochodzą z jego projektu, przez
@@ -253,25 +260,26 @@ telefonie sterują nim przez Wi-Fi.
   zapis na pedale: MODEL + PRESET). Sterownik sam rozpoznaje pedał.
 - **Dwie wersje:** 4.3B (dotyk, 800 × 480) i 1,69″ (poziomo, bez dotyku, dwa przyciski nożne). Aktualizacja przez Wi-Fi
   jest tylko w 4.3B: 1,69″ ma 8 MB flasha, na jeden program.
-- **Scena do grania na żywo:** duży numer presetu, nazwa w dwóch liniach, obraz wzmacniacza, pięć gałek tonu i kafelek
-  każdego efektu z nazwą modelu. Lewy przycisk nożny to poprzedni preset, prawy następny (można je zamienić).
-- **Edytor efektów:** przytrzymaj efekt, wybierz model i ustaw wszystkie parametry. Presety, bloki, ton, strona Pedał,
+- **Scena do grania na żywo:** duży numer presetu, nazwa w dwóch liniach, obraz wzmacniacza, pięć gałek tonu (liczby jak w pedale, 0,0–10,0) i kafelek
+  każdego efektu z nazwą modelu. Drugi widok, **BIG**, jest do czytania z daleka. Lewy przycisk nożny to poprzedni preset, prawy następny (można je zamienić).
+- **Edytor efektów:** przytrzymaj efekt, wybierz model i ustaw wszystkie parametry w ich jednostkach. **SYNC** łączy delay lub modulację
+  z tempem (nuta od 1/32 do 1/1), a **PRE / POST** stawia efekt przed lub za wzmacniaczem. Presety, bloki, ton, ustawienia,
   blokada ekranu, sześć języków.
 - **Wszystko ustawiasz na samym sterowniku** (ekran dotykowy 4.3B, bez telefonu): dotknij ikony efektu, żeby go
   włączyć lub wyłączyć, przytrzymaj, żeby wybrać model i ustawić każdy parametr, dotknij wartości tonu dla dużego
-  suwaka, przesuń palcem na następny lub poprzedni preset. Na stronie Pedał **przypisujesz przyciski** footswitchy i
+  suwaka, przesuń palcem na następny lub poprzedni preset. W ustawieniach (koło zębate) **przypisujesz przyciski** footswitchy i
   **M-Vave Chocolate**, **włączasz i wyłączasz Wi-Fi** i **zmieniasz język**.
 - **Wi-Fi:** sieć `TonexConfig` (hasło `12345678`) działa 3 minuty od startu i nie gaśnie, gdy telefon jest połączony.
   Ikona obok Bluetooth: szara – wyłączone, biała – czeka na telefon, **zielona – telefon połączony**. Wi-Fi włączysz
-  lub wyłączysz bez restartu na stronie Pedał (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
+  lub wyłączysz bez restartu w ustawieniach (4.3B) albo przytrzymując **oba przyciski nożne przez 3 s**.
 - **Panel w telefonie:** <http://tonex.local/stage>. **Aplikacja ToneX Stage na Androida** (z [wydań](https://github.com/Evo609/ToneX-Stage-Controller/releases)):
   Scena, setlista, edytory efektów i wzmacniacza, kopia i przywracanie ustawień, aktualizacja firmware przez Wi-Fi (4.3B), sprawdzanie nowych wydań firmware i aplikacji na GitHubie (łączy się w tym celu tylko z github.com).
 - **Czym różni się od oryginału:** projekt powstał na bazie [Tonex Controller Builty'ego](https://github.com/Builty/TonexOneController) (przez port OpenRig).
   Z oryginału zostały: obsługa płytek, ekranu i dotyku, przyciski nożne, przyciski Bluetooth, połączenie z pedałem
   przez USB i konfiguracja przez stronę. **Nowe tutaj:** nowy interfejs dotykowy do grania na żywo (Scena, Presety z
-  obrazami wzmacniaczy, Efekty z edytorem, Ton, Pedał, blokada ekranu), w którym wszystko ustawiasz na samym sterowniku,
-  bez telefonu: dotknięcie ikony efektu włącza go lub wyłącza, przytrzymanie wybiera model i parametry, a na stronie
-  Pedał przypisujesz przyciski footswitchy i M-Vave Chocolate, włączasz i wyłączasz Wi-Fi i zmieniasz język (sześć języków); druga wersja, płytka 1,69″
+  obrazami wzmacniaczy, Efekty z edytorem, Ton, ustawienia, blokada ekranu), w którym wszystko ustawiasz na samym sterowniku,
+  bez telefonu: dotknięcie ikony efektu włącza go lub wyłącza, przytrzymanie wybiera model i parametry, a w
+  ustawieniach przypisujesz przyciski footswitchy i M-Vave Chocolate, włączasz i wyłączasz Wi-Fi i zmieniasz język (sześć języków); druga wersja, płytka 1,69″
   poziomo z dwoma przyciskami nożnymi; panel w telefonie i aplikacja na Androida (scena, setlista, edytory efektów i
   wzmacniacza, kopia i przywracanie ustawień); wygodniejsze Wi-Fi (ikona stanu, włączanie bez restartu, nie gaśnie przy
   połączonym telefonie); aktualizacja firmware przez Wi-Fi z aplikacji (4.3B) i uploader dla Windows i macOS, który przy
